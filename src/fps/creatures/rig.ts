@@ -229,7 +229,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
     const flash = state === "death" ? 0 : 1 - smooth(0, .09, hitAge);
     // No more than what its sculpt allows for, in its own units: thin bones are all a skeleton has.
     const cut = Math.min(far * (SPECK + (CRUMB - SPECK) * smooth(8, 22, far)),
-      scale * (1.9 * smooth(6, 20, far) + 1.15 * smooth(20, 34, far)));
+      scale * (1.9 * smooth(6, 20, far) + 1.15 * smooth(25, 36, far)));
     const stretch = 1 + (.77 * smooth(15, 35, far) + .8 * load) * smooth(12, 17, far);
     const lost = 1 - (input.health ?? 1);
     const struck = body && hitAge < .3 ? body.struck : null;
@@ -259,14 +259,14 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
       // Bone is pale and shows from further away.
       const least = b.glow ? 0 : cut * (b.finish === .63 ? .74 : 1);
       const dissolved = shown[owner[i]];
-      if (dissolved < 0 || width <= least) continue;
+      if (dissolved < 0 || width <= least * .75) continue;
       const threshold = chipped.get(i) ?? 1;
       const broken = lost > threshold;
       if (!burst && broken && (hitAge >= .38 || lost - threshold > .3)) continue;
       const chip = broken && hitAge < .38;
       world.multiplyMatrices(direct && !chip ? placed[owner[i]] : b.part.matrixWorld, b.matrix);
       // It shrinks away before it is gone, so nothing pops.
-      const k = b.glow ? (width < .25 ? stretch : 1) : Math.min(1, (width - least) / (.25 * least));
+      const k = b.glow ? (width < .25 ? stretch : 1) : Math.min(1, (width / least - .75) * 4);
       if (k !== 1) {
         const v = world.elements;
         for (let j = 0; j < 11; j++) v[j] *= k;

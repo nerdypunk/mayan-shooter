@@ -184,6 +184,9 @@ const shot = async (name) => {
   fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(data.split(",")[1], "base64"));
 };
 
+// The game's own loop takes a moment to end up in our hands.
+for (let ran = 0; ran < 40; ) ran += (await step(5)).filter((f) => f.calls > 0).length;
+
 const client = await page.createCDPSession();
 await client.send("HeapProfiler.enable");
 await client.send("Profiler.enable");
