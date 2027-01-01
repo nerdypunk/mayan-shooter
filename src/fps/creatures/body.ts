@@ -142,6 +142,10 @@ export class Body {
   struck = new Vector3(0, -99, 0);
   /** Flat, where the last shot pushed it: it falls that way. */
   fall = new Vector3(0, 0, 1);
+  /** Its last pose, for the frames it goes without a new one (see `append`), and when that was. */
+  held = new Float32Array(0);
+  shown = new Float32Array(0);
+  beat = -1;
   private clock = -1;
   private dt = 0;
   private t: number;
@@ -180,6 +184,12 @@ export class Body {
     this.steps = anatomy.feet.map(() => ({ at: new Vector3(), from: new Vector3(), u: 1, time: .2, beat: 0, grip: 1 }));
   }
 
+  hold(parts: Object3D[], shown: Float32Array) {
+    if (!this.held.length) this.held = new Float32Array(parts.length * 16);
+    parts.forEach((part, i) => part.matrixWorld.toArray(this.held, i * 16));
+    if (this.shown.length) this.shown.set(shown); else this.shown = shown.slice();
+  }
+
   private write(from: Float32Array) {
     this.joints.forEach((part, i) => {
       const k = i * 6;
@@ -198,6 +208,8 @@ export class Body {
     // The sculpt finds its joints as it left them, not where their weight took them.
     this.write(this.want);
     const first = this.clock < 0;
+    const away = input.clock! - this.clock > .25;
+    if (away) this.fresh = true;
     const dt = this.dt = first ? 0 : clamp(input.clock! - this.clock, 0, .1);
     this.clock = input.clock!;
     const { feet, period, height } = this.anatomy;
@@ -205,7 +217,8 @@ export class Body {
     p.copy(this.place);
     if (input.place) this.place.copy(input.place);
     else this.place.addScaledVector(q.set(Math.sin(input.facing), 0, Math.cos(input.facing)), pose.run * input.velocity * dt);
-    const jumped = first || p.distanceTo(this.place) > 3;
+    // Nobody was looking for a while: it picks up from where it is now.
+    const jumped = first || away || p.distanceTo(this.place) > 3;
     if (jumped) {
       this.speed.set(0, 0, 0);
       this.pull.set(0, 0, 0);

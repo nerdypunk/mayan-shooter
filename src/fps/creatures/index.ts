@@ -10,6 +10,7 @@ import { coloso } from "./coloso";
 import { guerrero } from "./guerrero";
 import { sacerdote } from "./sacerdote";
 import { descarnado } from "./descarnado";
+import type { Pile } from "./pile";
 import { createRig } from "./rig";
 import { rusher } from "./rusher";
 
@@ -29,9 +30,12 @@ export const profiles = {
   descarnado: { sculpt: descarnado, scale: .047, windup: .4, radius: .4, height: 1.8, weakRadius: .24 },
 } as const;
 
+/** Kinds whose sculpt makes a different body each time, in turn: how many there are. */
+export const bodies: Partial<Record<Kind, number>> = { descarnado: 3 };
+
 export type Kind = keyof typeof profiles;
 
-export function createCreature(kind: Kind, capacity = 1) {
+export function createCreature(kind: Kind, pile?: Pile) {
   const profile = profiles[kind];
-  return createRig(profile.sculpt, profile.scale, profile.windup, capacity);
+  return createRig(profile.sculpt, profile.scale, profile.windup, pile);
 }

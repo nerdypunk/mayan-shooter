@@ -1,4 +1,4 @@
-// Draws every live enemy with the look registered for its kind.
+// Draws every live enemy: the creatures all together, the rest with the look registered for their kind.
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
@@ -7,16 +7,17 @@ import { FRAME } from "../core/system";
 import { enemies, enemyList } from "../enemies/enemies";
 import type { Enemy } from "../enemies/types";
 import { CREATURES } from "./registry";
-import { Swarm } from "./Creature";
+import { inHerd, Swarm } from "./Creature";
 import { contactShadows } from "./contact";
 
-function Contacts({ capacity }: { capacity: number }) {
-  const shadows = useMemo(() => contactShadows(capacity), [capacity]);
+const MOST_SHADOWS = 128;
+function Contacts() {
+  const shadows = useMemo(() => contactShadows(MOST_SHADOWS), []);
   useEffect(() => () => shadows.mesh.dispose(), [shadows]);
   useFrame(() => {
     shadows.begin();
     for (const e of enemies) {
-      if (e.def.flying || (!e.grounded && !e.passive) || shadows.mesh.count >= capacity) continue;
+      if (e.def.flying || (!e.grounded && !e.passive) || shadows.mesh.count >= MOST_SHADOWS) continue;
       const { x, y, z } = e.renderPos;
       const scale = e.state === "dying" ? Math.max(0, 1 - e.stateTime / Math.max(.01, e.def.dyingTime)) : 1;
       shadows.add(x, y, z, e.def.radius * scale);
@@ -42,12 +43,14 @@ function One({ enemy }: { enemy: Enemy }) {
   );
 }
 
+/** Changes only when one with a component of its own comes or goes: a wave arriving doesn't wake React. */
+const loners = () => enemies.reduce((ids, e) => (inHerd(e.def.kind) ? ids : `${ids},${e.id}`), "");
+
 export function EnemyVisuals() {
-  useSyncExternalStore(enemyList.subscribe, enemyList.getVersion);
-  const pack = enemies.filter(e => e.def.kind === "cria");
+  useSyncExternalStore(enemyList.subscribe, loners);
   return <>
-    {enemies.length > 0 && <Contacts capacity={Math.max(48, enemies.length)} />}
-    {pack.length > 0 && <CharacterLayer><Swarm pack={pack} /></CharacterLayer>}
-    {enemies.map(e => e.def.kind !== "cria" && <One key={e.id} enemy={e} />)}
+    <Contacts />
+    <Swarm />
+    {enemies.map(e => !inHerd(e.def.kind) && <One key={e.id} enemy={e} />)}
   </>;
 }
