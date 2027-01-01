@@ -22,7 +22,7 @@ export const ascua: EnemyDef = {
   maxHealth: 80,
   radius: 0.62,
   height: 1.4,
-  weak: { at: [0, 1.07, -1], radius: 0.38, times: 2 },
+  weak: [{ at: [0, 1.07, -1], radius: 0.38, times: 2 }],
   staggerBelow: 30,
   staggerTime: 3,
   spawnTime: 0.6,

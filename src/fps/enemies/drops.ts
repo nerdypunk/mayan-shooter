@@ -34,11 +34,17 @@ function scatter(kind: PickupKind, amount: number, count: number, pos: Vector3, 
 }
 
 let kills = 0;
-on("session:reset", () => void (kills = 0));
+let small = 0;
+on("session:reset", () => void (kills = small = 0));
 on("enemy:died", ({ enemy, pos, cause }) => {
   const e = enemies.find((x) => x.id === enemy);
   if (!e || e.passive) return;
   const { def } = e;
+  // Crías come by the dozen: one in six leaves something, and the called ones never do.
+  if (def.swarm) {
+    if (e.memory.summoned || ++small % 6) return;
+    return scatter(cause === TOOL_CAUSE ? "ammo" : "health", cause === TOOL_CAUSE ? AMMO_ORB : HEALTH_ORB, 1, pos, 0);
+  }
   if (cause === FINISHER_CAUSE) return scatter("health", HEALTH_ORB, Math.min(10, Math.max(4, Math.round(def.maxHealth / 30))), pos, 1.1);
   if (cause === TOOL_CAUSE) return scatter("ammo", AMMO_ORB, def.maxHealth > 300 ? 10 : 6, pos, 1.1);
   const health = useView.getState().health < LOW_HEALTH || ++kills % 2 === 0;

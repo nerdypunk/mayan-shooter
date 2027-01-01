@@ -16,9 +16,14 @@ import { WAVES } from "./waves";
 
 const FIRST_WAVE_DELAY = 1.2;
 const NEXT_WAVE_DELAY = 1;
-const SPAWN_GAP = 0.25;
-/** The rest of the wave waits until there is room. */
-const MAX_ALIVE = 9;
+const SPAWN_GAP = 0.2;
+/** The rest of a wave waits until there is room. Swarms have a limit of their own. */
+const MAX_ALIVE = 14;
+const MAX_SWARM = 20;
+/** All of them together. */
+const MAX_TOTAL = 38;
+/** A swarm arrives this many at a time, at one point. */
+const PACK = 5;
 const PRACTICE_RESPAWN = 3;
 /** Flyers at a ground spawn point, in arenas without air points. */
 const AIR_HEIGHT = 7;
@@ -26,7 +31,7 @@ const AIR_HEIGHT = 7;
 let arena: ArenaDef | null = null;
 let wave = -1;
 let nextWaveAt = 0;
-let queue: { kind: string; at?: string[] }[] = [];
+let queue: { kind: string; at?: string[]; count: number }[] = [];
 let nextSpawnAt = 0;
 let lastPoint = "";
 const cleared = new Set<string>();
@@ -35,11 +40,17 @@ const inside = (b: Box) => {
   const p = player.pos;
   return p.x > b[0] && p.y > b[1] && p.z > b[2] && p.x < b[3] && p.y < b[4] && p.z < b[5];
 };
+const swarms = (kind: string) => !!ENEMIES.find((d) => d.kind === kind)?.swarm;
+const room = (kind: string) => {
+  if (alive() >= MAX_TOTAL) return false;
+  const same = enemies.filter((e) => e.arena === arena?.id && e.state !== "dying" && !!e.def.swarm === swarms(kind)).length;
+  return same < (swarms(kind) ? MAX_SWARM : (WAVES[arena!.id][wave].crowd ?? MAX_ALIVE));
+};
 const alive = () => enemies.filter((e) => e.arena === arena?.id && e.state !== "dying").length;
 
 function showProgress() {
   if (!arena) return setView({ arena: null });
-  const next = { id: arena.id, wave: Math.max(0, wave) + 1, waves: WAVES[arena.id].length, remaining: alive() + queue.length };
+  const next = { id: arena.id, wave: Math.max(0, wave) + 1, waves: WAVES[arena.id].length, remaining: alive() + queue.reduce((n, q) => n + q.count, 0) };
   const now = useView.getState().arena;
   if (!now || now.id !== next.id || now.wave !== next.wave || now.remaining !== next.remaining) setView({ arena: next });
 }
@@ -48,14 +59,21 @@ function startWave(a: ArenaDef) {
   wave++;
   const { spawns } = WAVES[a.id][wave];
   queue = [];
-  for (let i = 0; i < Math.max(...spawns.map((s) => s.count)); i++) for (const s of spawns) if (i < s.count) queue.push({ kind: s.kind, at: s.at });
+  const groups = spawns.map((s) => {
+    const size = swarms(s.kind) ? PACK : 1;
+    return Array.from({ length: Math.ceil(s.count / size) }, (_, i) => ({ kind: s.kind, at: s.at, count: Math.min(size, s.count - i * size) }));
+  });
+  for (let i = 0; i < Math.max(...groups.map((g) => g.length)); i++) for (const g of groups) if (g[i]) queue.push(g[i]);
   nextSpawnAt = clock.time;
   nextWaveAt = Infinity;
   emit("arena:wave", { arena: a.id, wave: wave + 1, waves: WAVES[a.id].length });
 }
 
 function spawnNext(a: ArenaDef) {
-  const s = queue.shift()!;
+  // The first that fits: a full crowd doesn't hold back a swarm, nor the other way round.
+  const next = queue.findIndex((q) => room(q.kind));
+  if (next < 0) return;
+  const [s] = queue.splice(next, 1);
   const type = ENEMIES.find((d) => d.kind === s.kind)?.flying ? "air" : "ground";
   const suits = a.spawns.filter((p) => p.type === type);
   const usable = suits.length ? suits : a.spawns;
@@ -68,7 +86,11 @@ function spawnNext(a: ArenaDef) {
   lastPoint = point.id;
   const [x, y, z] = point.at;
   const up = type === "air" && !suits.length ? (groundY(x, z, y) ?? y) + AIR_HEIGHT : y;
-  spawnEnemy(s.kind, x, up, z, { arena: a.id, yaw: Math.atan2(x - player.pos.x, z - player.pos.z) });
+  for (let i = 0; i < s.count; i++) {
+    const turn = (i / s.count) * Math.PI * 2;
+    const r = s.count > 1 ? 1.1 : 0;
+    spawnEnemy(s.kind, x + Math.cos(turn) * r, up, z + Math.sin(turn) * r, { arena: a.id, yaw: Math.atan2(x - player.pos.x, z - player.pos.z) });
+  }
   nextSpawnAt = clock.time + SPAWN_GAP;
 }
 
@@ -96,7 +118,7 @@ function scout() {
       box[i + 3] = Math.max(box[i + 3], b[i + 3]);
     }
   setNavArea(box, a.barriers);
-  setPressure(Math.min(1, cleared.size));
+  setPressure(Math.min(2, cleared.size));
 }
 
 /** Practice targets: enemy id → index, and when the fallen ones stand up. */
@@ -134,7 +156,7 @@ export const encounterSystem: System = {
       lockArena(a.id);
     }
     if (clock.time >= nextWaveAt) startWave(arena);
-    if (queue.length && clock.time >= nextSpawnAt && alive() < MAX_ALIVE) spawnNext(arena);
+    if (queue.length && clock.time >= nextSpawnAt) spawnNext(arena);
     showProgress();
     if (wave < 0 || queue.length || nextWaveAt !== Infinity) return;
     const waves = WAVES[arena.id];

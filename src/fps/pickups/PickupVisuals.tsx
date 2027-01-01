@@ -10,7 +10,7 @@ const COLORS: Record<PickupKind, THREE.Color> = {
   armor: new THREE.Color("#4aa8ff"),
   ammo: new THREE.Color("#ffb02e"),
 };
-const MAX = 64;
+const MAX = 160;
 
 export function PickupVisuals() {
   const ref = useRef<THREE.InstancedMesh>(null);

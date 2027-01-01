@@ -6,7 +6,7 @@ import { clock } from "../core/system";
 import { player } from "../player/player";
 import { claimAttack } from "./director";
 import { setAction } from "./enemies";
-import { chase, eyeOf, face, look, walk } from "./senses";
+import { chase, eyeOf, face, keepRange, look } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
 const SPEED = 5.5;
@@ -39,7 +39,7 @@ export const astilla: EnemyDef = {
   maxHealth: 120,
   radius: 0.48,
   height: 2.12,
-  weak: { at: [0, 1.75, -0.32], radius: 0.31, times: 2 },
+  weak: [{ at: [0, 1.75, -0.32], radius: 0.31, times: 2 }],
   staggerBelow: 40,
   staggerTime: 3,
   spawnTime: 0.7,
@@ -63,20 +63,6 @@ export const astilla: EnemyDef = {
     }
     if (!clear || dist > FAR + 6) return chase(e, SPEED, 8, dt);
     if (e.grounded && clock.time > m.nextAt && claimAttack(e, "shot")) return setAction(e, "windup");
-
-    if (!(clock.time < m.turnAt)) {
-      m.turnAt = clock.time + 1.2 + Math.random() * 1.4;
-      m.side = Math.random() < 0.5 ? 1 : -1;
-    }
-    const pull = dist < NEAR ? -1.4 : dist > FAR ? 1 : 0;
-    const back = dist < NEAR;
-    if (!walk(e, -dir.z * m.side + dir.x * pull, dir.x * m.side + dir.z * pull, SPEED * (back ? 1.15 : 0.75))) {
-      // Something behind: slide along it, the other way next time.
-      if (!walk(e, -dir.z * m.side, dir.x * m.side, SPEED)) {
-        m.side *= -1;
-        setAction(e, "idle");
-      }
-    }
-    face(e, dir.x, dir.z, 8, dt);
+    keepRange(e, NEAR, FAR, SPEED, dt);
   },
 };

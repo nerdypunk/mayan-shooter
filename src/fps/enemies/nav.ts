@@ -216,16 +216,17 @@ export function navHeight(x: number, z: number) {
   return c < 0 || heights[c] === VOID ? null : heights[c];
 }
 
-/** Can it walk in a straight line, without walls or falls? */
+/** Can it walk in a straight line, without walls or falls? Off the grid nobody knows, so it may try. */
 export function clearWalk(a: Vector3, bx: number, bz: number) {
   let c = cellAt(a.x, a.z);
-  if (c < 0 || sampled < w * d) return false;
+  if (c < 0 || sampled < w * d) return true;
   const len = Math.hypot(bx - a.x, bz - a.z);
   const n = Math.ceil(len / 0.5);
   for (let i = 1; i <= n; i++) {
     const to = cellAt(a.x + ((bx - a.x) * i) / n, a.z + ((bz - a.z) * i) / n);
     if (to === c) continue;
-    if (to < 0 || !walkable(c, to, 1.2) || heights[c] - heights[to] > 2) return false;
+    if (to < 0) return true;
+    if (!walkable(c, to, 1.2) || heights[c] - heights[to] > 2) return false;
     c = to;
   }
   return true;

@@ -82,6 +82,24 @@ export function walk(e: Enemy, x: number, z: number, speed: number) {
   return true;
 }
 
+/** Stay between `near` and `far` from the player, strafing, always facing them. */
+export function keepRange(e: Enemy, near: number, far: number, speed: number, dt: number) {
+  const m = e.memory;
+  const { dir, dist } = seen;
+  if (!(clock.time < m.turnAt)) {
+    m.turnAt = clock.time + 1.2 + Math.random() * 1.4;
+    m.side = Math.random() < 0.5 ? 1 : -1;
+  }
+  const pull = dist < near ? -1.4 : dist > far ? 1 : 0;
+  const pace = speed * (dist < near ? 1.15 : 0.75);
+  // Something behind: slide along it, and the other way next time.
+  if (!walk(e, -dir.z * m.side + dir.x * pull, dir.x * m.side + dir.z * pull, pace) && !walk(e, -dir.z * m.side, dir.x * m.side, speed)) {
+    m.side *= -1;
+    setAction(e, "idle");
+  }
+  face(e, dir.x, dir.z, 8, dt);
+}
+
 /** Go to the player: straight if nothing is in the way, else along the flow field. */
 export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   if (e.airborne) return;

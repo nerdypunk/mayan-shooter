@@ -34,7 +34,7 @@ export const puas: EnemyDef = {
   maxHealth: 70,
   radius: 0.51,
   height: 1.26,
-  weak: { at: [0, 0.69, -0.35], radius: 0.27, times: 2 },
+  weak: [{ at: [0, 0.69, -0.35], radius: 0.27, times: 2 }],
   staggerBelow: 26,
   staggerTime: 3.2,
   spawnTime: 0.6,

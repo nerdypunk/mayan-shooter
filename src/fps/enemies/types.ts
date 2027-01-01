@@ -33,8 +33,20 @@ export interface Enemy {
   passive: boolean;
   /** Arena it counts toward, or null. */
   arena: string | null;
+  /** 0 = solid, 1 = as hidden as it gets. For looks; shots always connect. */
+  fade: number;
+  /** Bosses: 1, 2, 3… Everything else stays at 1. */
+  phase: number;
+  /** Which of the def's weak points are open right now, by index. Closed ones are armour. */
+  exposed: boolean[];
   /** Free space for the def's own timers. */
   memory: Record<string, number>;
+}
+
+export interface WeakPoint {
+  at: [number, number, number];
+  radius: number;
+  times: number;
 }
 
 /** Numbers and behaviour of an enemy. Its look is a CreatureDef with the same kind. */
@@ -45,8 +57,15 @@ export interface EnemyDef {
   radius: number;
   height: number;
   flying?: boolean;
-  /** Sphere that takes `times` the damage when shot from the front. Offset from the feet, facing -z. */
-  weak?: { at: [number, number, number]; radius: number; times: number };
+  /** Spheres that take `times` the damage. Offset from the feet, facing -z. */
+  weak?: WeakPoint[];
+  /**
+   * Multiplies each hit that doesn't land on a weak point (default 1); 0 = blocked. `facing` goes
+   * from -1 (hit square in the front) to 1 (in the back); `splash` = from an explosion.
+   */
+  guard?(e: Enemy, facing: number, splash: boolean): number;
+  /** Too small to count for attack turns, the arena's crowd limit, and most drops. */
+  swarm?: boolean;
   /** Share of the push it takes from hits (default 1). */
   knockback?: number;
   /** Below this health it is staggered once, open to a finisher. 0 = never. */

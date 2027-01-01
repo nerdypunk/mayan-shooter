@@ -15,12 +15,20 @@ declare module "../core/events" {
   interface GameEvents {
     /** A shot hit the weak point; comes just before its hit:enemy. */
     "enemy:weakspot": { enemy: number; kind: string; point: Vector3 };
+    /** A shot did nothing (a shield); its hit:enemy follows with damage 0. */
+    "enemy:blocked": { enemy: number; kind: string; point: Vector3 };
+    /** A hidden creature shows itself to attack. */
+    "enemy:revealed": { enemy: number; kind: string; pos: Vector3 };
+    /** A lobbed shot is on its way: it bursts at `point` in `time` seconds. */
+    "enemy:lobbed": { enemy: number; kind: string; point: Vector3; radius: number; time: number };
+    /** A boss enters phase `phase`. */
+    "enemy:phase": { enemy: number; kind: string; pos: Vector3; phase: number };
   }
 }
 
 interface Live extends Enemy {
   body: RigidBody;
-  /** The capsule, then the weak point if it has one. */
+  /** The capsule, then the weak points. */
   colliders: Collider[];
   fall: number;
   push: Vector3;
@@ -104,15 +112,15 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
     rapier.ColliderDesc.capsule(Math.max(0.01, half - def.radius), def.radius).setCollisionGroups(ENEMY_GROUPS),
     body,
   );
-  // The weak point sticks out of the capsule (a snout, a chest): it gets its own collider, for shots only.
-  const weak =
-    def.weak &&
+  // Weak points can stick out of the capsule (a snout, a chest): each gets its own collider, for shots only.
+  const weak = (def.weak ?? []).map((p) =>
     world.createCollider(
-      rapier.ColliderDesc.ball(def.weak.radius)
-        .setTranslation(def.weak.at[0], def.weak.at[1] - half, def.weak.at[2])
+      rapier.ColliderDesc.ball(p.radius)
+        .setTranslation(p.at[0], p.at[1] - half, p.at[2])
         .setCollisionGroups(ENEMY_GROUPS),
       body,
-    );
+    ),
+  );
   const e: Live = {
     id: nextId++,
     def,
@@ -133,7 +141,10 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
     arena: o.arena ?? null,
     memory: {},
     body,
-    colliders: weak ? [collider, weak] : [collider],
+    fade: 0,
+    phase: 1,
+    exposed: weak.map(() => true),
+    colliders: [collider, ...weak],
     fall: 0,
     push: new Vector3(),
     air: new Vector3(),
@@ -154,23 +165,31 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
 
 const weakAt = new Vector3();
 const UP = new Vector3(0, 1, 0);
-/** Does the shot's line cross the weak point, coming from the front? Splash arrives at the centre and doesn't count. */
-function hitsWeak(e: Live, d: Damage) {
-  const { weak, height } = e.def;
-  if (!weak || Math.hypot(d.point.x - e.pos.x, d.point.y - e.pos.y - height / 2, d.point.z - e.pos.z) < 0.01) return false;
-  if (-d.dir.x * Math.sin(e.yaw) - d.dir.z * Math.cos(e.yaw) > 0.3) return false;
-  weakAt.set(...weak.at).applyAxisAngle(UP, e.yaw).add(e.pos).sub(d.point);
-  const along = weakAt.dot(d.dir);
-  return weakAt.addScaledVector(d.dir, -along).length() <= weak.radius;
+/** What a hit is multiplied by. Splash arrives exactly at the centre, which is how it is told apart. */
+function multiplier(e: Live, d: Damage) {
+  const { def, pos } = e;
+  const splash = Math.hypot(d.point.x - pos.x, d.point.y - pos.y - def.height / 2, d.point.z - pos.z) < 0.01;
+  const facing = -d.dir.x * Math.sin(e.yaw) - d.dir.z * Math.cos(e.yaw);
+  if (!splash)
+    for (const [i, p] of (def.weak ?? []).entries()) {
+      // Only from the side it is on: a shot through the body doesn't count.
+      if (!e.exposed[i] || facing * Math.sign(p.at[2]) < -0.3) continue;
+      weakAt.set(...p.at).applyAxisAngle(UP, e.yaw).add(pos).sub(d.point);
+      const along = weakAt.dot(d.dir);
+      if (weakAt.addScaledVector(d.dir, -along).length() > p.radius) continue;
+      emit("enemy:weakspot", { enemy: e.id, kind: def.kind, point: d.point });
+      return p.times;
+    }
+  const k = e.state === "staggered" ? 1 : (def.guard?.(e, facing, splash) ?? 1);
+  if (k === 0) emit("enemy:blocked", { enemy: e.id, kind: def.kind, point: d.point });
+  return k;
 }
 
 function hurt(e: Live, d: Damage) {
   if (e.state === "dying") return false;
-  if (hitsWeak(e, d)) {
-    // Written back, so hit:enemy reports what it really took.
-    d.amount *= e.def.weak!.times;
-    emit("enemy:weakspot", { enemy: e.id, kind: e.def.kind, point: d.point });
-  }
+  // Written back, so hit:enemy reports what it really took.
+  d.amount *= multiplier(e, d);
+  if (d.amount <= 0) return false;
   e.health -= d.amount;
   e.hurtAt = clock.time;
   if (!e.passive) e.push.addScaledVector(d.dir, (d.knockback ?? 0) * (e.def.knockback ?? 1));
@@ -274,6 +293,7 @@ export const enemySystem: System = {
       if (e.state === "spawning" && e.stateTime > e.def.spawnTime) setState(e, "active");
       if (e.state === "staggered" && e.stateTime > e.def.staggerTime) setState(e, "active");
       e.vel.set(0, 0, 0);
+      if (e.state !== "active") e.fade = 0;
       if (e.passive) continue;
       if (e.state === "active") e.def.think(e, dt);
       separate(e);
