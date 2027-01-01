@@ -24,6 +24,7 @@ export const ROSTER: Recruit[] = [
   { kind: "acechador", weight: 3, from: 1, share: 4, most: [2, 4] },
   { kind: "escudo", weight: 3.5, from: 0.5, share: 4.5, most: [2, 4] },
   { kind: "invocador", weight: 4, from: 2.5, share: 2.5, most: [1, 2] },
+  { kind: "guerrero", weight: 2.5, from: 1, share: 5, most: [2, 4] },
   { kind: "caldera", weight: 7, from: 2.5, share: 3, most: [1, 3] },
 ];
 

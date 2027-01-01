@@ -7,9 +7,10 @@ import { caldera } from "./caldera";
 import { coloso } from "./coloso";
 import { cria } from "./cria";
 import { escudo } from "./escudo";
+import { guerrero } from "./guerrero";
 import { invocador } from "./invocador";
 import { placeholder } from "./placeholder";
 import { puas } from "./puas";
 import type { EnemyDef } from "./types";
 
-export const ENEMIES: EnemyDef[] = [placeholder, ascua, astilla, puas, caldera, cria, acechador, escudo, bombardero, invocador, coloso];
+export const ENEMIES: EnemyDef[] = [placeholder, ascua, astilla, puas, caldera, cria, acechador, escudo, bombardero, invocador, coloso, guerrero];
