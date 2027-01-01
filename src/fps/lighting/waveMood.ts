@@ -8,6 +8,7 @@ import { on } from "../core/events";
 import { getPhase } from "../core/session";
 import { useSettings } from "../core/settings";
 import { mood } from "./mood";
+import { player } from "../player/player";
 
 type RGB = [number, number, number];
 interface Look {
@@ -237,9 +238,14 @@ function strike(dt: number, camera: Camera) {
     const a = Math.atan2(bolt.dir.z, bolt.dir.x) + (Math.random() - 0.5) * (Math.random() < 0.7 ? 1.5 : 6);
     bolt.dir.set(Math.cos(a), 0.42, Math.sin(a)).normalize();
     bolt.seed = Math.random() * 90;
-    const away = 0.6 + Math.random() * 1.4;
-    // Silent until a sound has this name.
-    setTimeout(() => getPhase() === "playing" && playSound("ambient.thunder", { volume: 1.2 - away * 0.4 }), away * 1000);
+    // Sound takes three seconds per kilometre: the later it arrives, the softer and lower the roll.
+    const away = 1.2 + Math.random() * 2.6;
+    const at = bolt.dir.clone();
+    setTimeout(() => {
+      if (getPhase() !== "playing") return;
+      const pan = (at.x * Math.cos(player.yaw) - at.z * Math.sin(player.yaw)) * 0.6;
+      playSound("ambient.thunder", { volume: 1.25 - away * 0.2, rate: 1.06 - away * 0.05, pan });
+    }, away * 1000);
   }
   // Two strokes and an afterglow. Never more: quick flashes are dangerous to some people.
   const calm = useSettings.getState().reducedMotion;

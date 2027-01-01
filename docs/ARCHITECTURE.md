@@ -130,10 +130,11 @@ can pay with a power (`powers.ts`): it lasts until `ActivePower.until` and is li
 - `mood.ts`: time of day and haze. `LightingRig.tsx` applies it to the shared uniforms every frame.
 - `lights.ts`: `flashLight` (fades out) and `addLight` (stays) put point lights on the voxel world. The
   best 8 near the camera are used. The world's shaders ignore three.js lights.
+- `Fires.tsx`: the braziers and torches and the light they give; `flames.ts` draws their flames, smoke and embers.
 - `RenderPipeline.tsx`: draws background, world, then viewmodel. Nothing else renders. Post-processing goes here.
 
 ### Effects: `vfx/`
-Listens to hits, deaths, tracers and explosions. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
+Listens to hits, deaths, tracers and explosions. `specks.ts` draws small burning crumbs, soft and in one draw call. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
 
 ### HUD: `hud/`
 Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`; the
@@ -184,6 +185,7 @@ Names the game asks for (`<weapon>` = jaguar, serpiente, eclipse; `<kind>` = ene
 | `pickup.health`, `.armor`, `.ammo`, `.weapon` | |
 | `arena.lock`, `arena.wave`, `arena.clear`, `victory`, `ui.move`, `ui.press` | |
 | `player.step.<surface>`, `hit.<surface>` | stone, earth, grass, wood (`surface.ts`); without a file, `player.step` and `hit.world` |
+| `ambient.thunder` | 1 to 4 s after a flash of lightning |
 | `ambient.night` | `loop: true`, all the time while playing (optional) |
 
 Anything else from code: `playSound(name, { distance, pan, volume, duck })` in `live.ts` returns a voice that can

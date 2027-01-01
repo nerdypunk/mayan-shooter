@@ -98,11 +98,18 @@ export function solarHalo() {
     fragmentShader: `
       varying vec2 p;
       uniform float time, charge;
+      float hash(vec2 d) { return fract(sin(dot(d,vec2(13.46,71.88)))*43758.54); }
+      float noise(vec2 q){
+        vec2 f=fract(q), i=floor(q);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+      }
       void main(){
-        vec2 q=floor(p*108.)/108.;
-        float a=atan(q.y,q.x+.0001);
-        float r=length(q);
-        float f=sin(a*6.+time*5.+r*14.)*.04+sin(a*13.-time*9.)*.019+sin(a*39.+time*11.)*.009;
+        float a=atan(p.y,p.x+.0001);
+        float r=length(p);
+        // Torn outwards: long threads around the disc, never the same twice.
+        vec2 dir=p/max(r,.001);
+        float f=(noise(dir*3.1+vec2(time*.9,-r*3.))-.5)*.13+(noise(dir*9.-vec2(r*5.,time*2.3))-.5)*.07;
         float horizon=.419*charge;
         float corona=abs(r-horizon);
         float flare=max(0.,1.-corona*3.9+f*2.);
@@ -171,7 +178,7 @@ export function exhaust() {
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
       }
       void main(){
-        vec2 uv=floor(p*104.)/104.;
+        vec2 uv=p;
         float y=uv.y;
         vec2 q=uv*vec2(8.,7.)-vec2(0.,time*3.);
         float x=uv.x-.35-.29*y+.12*(noise(q)-.5)+sin(y*7.-time*4.)*.047;
