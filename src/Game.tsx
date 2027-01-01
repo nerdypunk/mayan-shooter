@@ -85,7 +85,8 @@ export default function Game() {
       {!tour && <Hud ready={visible} progress={visible ? 1 : 0} />}
       {(tour || new URLSearchParams(location.search).has("debug")) && <FrameTime />}
       <Autopilot ready={visible} />
-      <GameAudio />
+      {/* Mounted once the world is on screen: its effect downloads every sound file. */}
+      {visible && <GameAudio />}
     </>
   );
 }
