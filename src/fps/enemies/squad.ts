@@ -23,6 +23,8 @@ const PATIENCE = 4;
 const RUNNING = 5;
 const WEAK_HEALTH = 38;
 const DRY = 0.08;
+/** Seconds into the run before the pack goes for a weak player. */
+const NO_PUSH_BEFORE = 30;
 const PUSH_FOR = 3;
 /** So many falling within so long breaks the pack. */
 const BREAK_DEATHS = 2;
@@ -133,7 +135,7 @@ export function stepSquad(dt: number) {
   if (clock.time < planAt) return;
   planAt = clock.time + PLAN_EVERY;
 
-  if (playerWeak()) pushUntil = clock.time + PUSH_FOR;
+  if (clock.time > NO_PUSH_BEFORE && playerWeak()) pushUntil = clock.time + PUSH_FOR;
   const near = enemies.filter((e) => grunt(e) && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < REACH);
   const pack = near.filter((e) => !e.def.swarm);
   for (const ring of [pack, near.filter((e) => e.def.swarm)]) {

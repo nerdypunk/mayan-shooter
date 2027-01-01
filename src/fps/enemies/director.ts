@@ -33,15 +33,18 @@ const readyAt: Record<AttackPool, number> = { close: 0, shot: 0, dive: 0, slam: 
 const BURST = 34;
 const BURST_FADE = 1.1;
 const RESPITE = 0.9;
+/** The first seconds of a run hold back, so nobody falls before they have their hands on the keys. */
+const OPENING = 45;
+const opening = () => Math.max(0, 1 - clock.time / OPENING);
 let burst = 0;
 let burstAt = 0;
 let quietUntil = 0;
 on("player:hurt", ({ amount }) => {
   burst = burst * Math.exp(-(clock.time - burstAt) / BURST_FADE) + amount;
   burstAt = clock.time;
-  if (burst < BURST) return;
+  if (burst < BURST * (1 - 0.5 * opening())) return;
   burst = 0;
-  quietUntil = clock.time + (pushing() ? RESPITE * 0.5 : RESPITE);
+  quietUntil = clock.time + (pushing() ? RESPITE * 0.5 : RESPITE) * (1 + 3 * opening());
 });
 on("session:reset", () => {
   burst = burstAt = quietUntil = 0;
@@ -74,7 +77,7 @@ export function claimAttack(e: Enemy, pool: AttackPool) {
   const seen = (e.pos.x - player.pos.x) * -Math.sin(player.yaw) + (e.pos.z - player.pos.z) * -Math.cos(player.yaw) > 0;
   const room = pool === "close" || pool === "shot" || pool === "swarm" ? pressure + +eager : 0;
   // Small bites don't take anybody's turn.
-  if (pool !== "swarm" && all >= (seen ? TOTAL + pressure : 2 + +eager + +(pressure > 1))) return false;
+  if (pool !== "swarm" && all >= (seen ? TOTAL + pressure : (opening() ? 1 : 2) + +eager + +(pressure > 1))) return false;
   if (same >= POOLS[pool].limit + room) return false;
   m.pool = index;
   m.askedLast = -1;
