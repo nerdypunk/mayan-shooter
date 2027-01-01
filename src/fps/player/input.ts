@@ -1,6 +1,14 @@
 // Keyboard and mouse. Systems read `input`; presses stay set until a step consumes them.
+import { emit } from "../core/events";
 import { getPhase, setPhase, useSession } from "../core/session";
 import { useSettings } from "../core/settings";
+
+declare module "../core/events" {
+  interface GameEvents {
+    /** The browser refused to capture the mouse (true), or gave it after all (false). */
+    "mouse:refused": { refused: boolean };
+  }
+}
 
 const KEYS = {
   forward: ["KeyW", "ArrowUp"],
@@ -76,7 +84,7 @@ let everLocked = false;
 /**
  * Raw movement first: it skips the system's mouse acceleration and the false jumps some systems
  * report. Browsers also refuse for about a second after Esc, so try again a few times. A page that
- * embeds the game can refuse for good: then the notice offers the game's own tab.
+ * embeds the game can refuse for good: the interface hears about it and says so.
  */
 async function grabMouse(tries = 4) {
   clearTimeout(retry);
@@ -95,28 +103,9 @@ async function grabMouse(tries = 4) {
   // Older browsers return no promise, so look at the result instead.
   retry = window.setTimeout(() => {
     if (!wanted()) return;
-    if (!everLocked || tries <= 1) showNotice(true);
+    if (!everLocked || tries <= 1) emit("mouse:refused", { refused: true });
     if (tries > 1) grabMouse(tries - 1);
   }, 400);
-}
-
-/** Shown when the page around the game won't let it capture the mouse. */
-let notice: HTMLAnchorElement | null = null;
-function showNotice(on: boolean) {
-  if (!on && !notice) return;
-  if (!notice) {
-    notice = document.createElement("a");
-    notice.className = "fps-mouse-notice";
-    notice.target = "_blank";
-    notice.rel = "noopener";
-    notice.href = location.href;
-    notice.textContent =
-      "El navegador no captura el mouse aquí. Abrí el juego en su propia pestaña / Mouse not captured here. Open the game in its own tab";
-    notice.style.cssText =
-      "position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:9999;max-width:min(560px,80vw);padding:14px 20px;background:#14100c;color:#ffc35a;border:2px solid #ffb347;font:600 16px/1.4 sans-serif;text-align:center";
-    document.body.append(notice);
-  }
-  notice.hidden = !on;
 }
 
 /** Radians per pixel at sensitivity 1: a full turn is about 14 cm of an 800 dpi mouse. */
@@ -210,7 +199,9 @@ export function installInput(el: HTMLCanvasElement) {
     wasLocked = locked();
     if (wasLocked) {
       everLocked = true;
-      showNotice(false);
+      emit("mouse:refused", { refused: false });
+      // It can arrive after the game has already been paused.
+      if (!playing()) document.exitPointerLock();
     }
     edgeTurn = 0;
     settleUntil = performance.now() + SETTLE;
@@ -237,7 +228,6 @@ export function installInput(el: HTMLCanvasElement) {
   const unsub = useSession.subscribe((s) => {
     if (s.phase === "playing") return;
     clearTimeout(retry);
-    showNotice(false);
     edgeTurn = 0;
     clearInput();
     if (locked()) document.exitPointerLock();

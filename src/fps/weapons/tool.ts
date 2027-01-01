@@ -1,6 +1,5 @@
 // G: the Offering. A short wave that hurts every enemy in front and marks it: marked enemies give
 // ammo when they die, whatever kills them (the drop itself belongs to enemies/ and pickups/).
-import { create } from "zustand";
 import { Vector3 } from "three";
 import type { L10n } from "../../i18n";
 import { damage, damageableById } from "../core/combat";
@@ -15,15 +14,15 @@ declare module "../core/events" {
     "tool:used": { origin: Vector3; dir: Vector3; reach: number; hits: number };
     /** Nothing was spent: no charge left, or no enemy in front. */
     "tool:denied": { reason: "empty" | "no-target" };
-    /** A charge came back. */
-    "tool:charged": { charges: number };
+    /** On reset, when used, and as it refills. `progress` (0..1) is the next charge, 0 when full. */
+    "tool:charge": { charges: number; max: number; progress: number };
     /** This enemy will give ammo when it dies. Sent before the wave's damage. */
     "enemy:marked": { enemy: number; kind: string; pos: Vector3 };
   }
 }
 
 /** Damage.cause of a kill by the wave itself. Those enemies are marked too. */
-export const TOOL = "ofrenda";
+export const TOOL = "tool";
 export const TOOL_NAME: L10n = { es: "Ofrenda", en: "Offering" };
 
 const MAX_CHARGES = 2;
@@ -33,24 +32,28 @@ const CONE = 0.55;
 const DAMAGE = 40;
 const KNOCKBACK = 5;
 
-/** For the HUD. */
-export const useTool = create<{ charges: number; max: number }>(() => ({ charges: MAX_CHARGES, max: MAX_CHARGES }));
-/** 0..1 toward the next charge; changes every step, so it isn't in the store. 1 when full. */
-export const toolRecharge = { progress: 1 };
+let charges = MAX_CHARGES;
+let chargeStart = 0;
+
+let shown = -1;
+/** Tells the HUD in steps of 5%, not 60 times a second. */
+function show() {
+  const progress = charges < MAX_CHARGES ? Math.floor(((clock.time - chargeStart) / RECHARGE) * 20) / 20 : 0;
+  if (charges + progress === shown) return;
+  shown = charges + progress;
+  emit("tool:charge", { charges, max: MAX_CHARGES, progress });
+}
 
 const marked = new Set<number>();
 /** Should this enemy give ammo? Valid inside an enemy:died handler. */
 export const isMarked = (enemy: number) => marked.has(enemy);
 
-let chargeStart = 0;
-
 function use() {
-  const { charges } = useTool.getState();
   if (!charges) return emit("tool:denied", { reason: "empty" });
   const hits = enemiesAhead(REACH, CONE);
   if (!hits.length) return emit("tool:denied", { reason: "no-target" });
   if (charges === MAX_CHARGES) chargeStart = clock.time;
-  useTool.setState({ charges: charges - 1 });
+  charges--;
   emit("tool:used", { origin: player.eye, dir: player.forward, reach: REACH, hits: hits.length });
   for (const { enemy } of hits) {
     const target = damageableById(enemy.id);
@@ -64,18 +67,16 @@ function use() {
 }
 
 export function stepTool() {
-  const { charges, max } = useTool.getState();
-  if (charges < max && clock.time - chargeStart >= RECHARGE) {
+  if (charges < MAX_CHARGES && clock.time - chargeStart >= RECHARGE) {
     chargeStart += RECHARGE;
-    useTool.setState({ charges: charges + 1 });
-    emit("tool:charged", { charges: charges + 1 });
+    charges++;
   }
-  toolRecharge.progress = useTool.getState().charges < max ? (clock.time - chargeStart) / RECHARGE : 1;
   if (consume("tool")) use();
+  show();
 }
 
 export function resetTool() {
   marked.clear();
-  toolRecharge.progress = 1;
-  useTool.setState({ charges: MAX_CHARGES });
+  charges = MAX_CHARGES;
+  shown = -1;
 }

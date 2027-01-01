@@ -14,8 +14,8 @@ import { MOVE } from "./tuning";
 
 declare module "../core/events" {
   interface GameEvents {
-    /** Started climbing a ledge: `height` metres in `time` seconds. */
-    "player:mantle": { height: number; time: number };
+    /** Started climbing a ledge. */
+    "player:mantle": Record<string, never>;
   }
 }
 
@@ -192,7 +192,7 @@ function tryMantle() {
   mantle = { from: player.pos.clone(), to, age: 0, time: MOVE.mantleTime + MOVE.mantleTimePerMetre * height };
   player.mantling = true;
   player.vel.set(0, 0, 0);
-  emit("player:mantle", { height, time: mantle.time });
+  emit("player:mantle", {});
 }
 
 /** Up first, then over the edge. */

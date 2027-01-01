@@ -10,6 +10,10 @@ import { bodyPoint, enemiesAhead } from "./targeting";
 
 declare module "../core/events" {
   interface GameEvents {
+    /** The staggered enemy F would finish right now, or null. Emitted when it changes. */
+    "finisher:target": { enemy: number | null };
+    /** F with nobody to finish. */
+    "melee:swing": Record<string, never>;
     /** The lunge starts; the blow lands `strikeIn` seconds later and the player is free `time` seconds after the start. */
     "finisher:started": { enemy: number; kind: string; pos: Vector3; strikeIn: number; time: number };
     /** The blow lands. enemy:died with cause "finisher" follows at once. */
@@ -33,18 +37,21 @@ const GRACE = 0.3;
 let asked = -1;
 let current: { enemy: Enemy; age: number; struck: boolean; lunge: Lunge } | null = null;
 
-/** The enemy F would finish right now, or null. For a HUD prompt. */
-export const finisherTarget = (): Enemy | null =>
-  current ? null : (enemiesAhead(REACH, CONE, (e) => e.state === "staggered")[0]?.enemy ?? null);
+let told: number | null = null;
+function tell(enemy: number | null) {
+  if (enemy === told) return;
+  told = enemy;
+  emit("finisher:target", { enemy });
+}
 
 const away = new Vector3();
-/** Where to stand: right in front of it, or level with it if it flies. */
+/** Where to stand: right in front of it, at its height. */
 function follow(e: Enemy, l: Lunge) {
   away.copy(player.pos).sub(e.pos).setY(0);
   if (away.lengthSq() < 0.0001) away.copy(player.forward).negate().setY(0);
   away.normalize().multiplyScalar(e.def.radius + PLAYER_RADIUS + 0.55);
   l.to.copy(e.pos).add(away);
-  l.to.y = e.pos.y + (e.def.flying ? e.def.height / 2 : PLAYER_FEET + 0.05);
+  l.to.y = e.pos.y + PLAYER_FEET + 0.05;
   bodyPoint(e, l.look);
 }
 
@@ -60,12 +67,18 @@ function strike(e: Enemy, stand: Vector3) {
 
 /** True while the move has the player's hands. */
 export function stepFinisher(dt: number) {
-  if (consume("melee")) asked = clock.time;
+  const pressed = consume("melee");
+  if (pressed) asked = clock.time;
   if (!current) {
+    const enemy = enemiesAhead(REACH, CONE, (e) => e.state === "staggered")[0]?.enemy;
+    tell(enemy?.id ?? null);
+    if (!enemy) {
+      if (pressed) emit("melee:swing", {});
+      return false;
+    }
     if (asked < 0 || clock.time - asked > BUFFER) return false;
-    const enemy = finisherTarget();
-    if (!enemy) return false;
     asked = -1;
+    tell(null);
     const lunge: Lunge = { to: new Vector3(), look: new Vector3(), left: LUNGE };
     follow(enemy, lunge);
     current = { enemy, age: 0, struck: false, lunge };
@@ -97,5 +110,6 @@ export function stepFinisher(dt: number) {
 export function resetFinisher() {
   asked = -1;
   current = null;
+  tell(null);
   endLunge();
 }
