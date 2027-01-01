@@ -94,6 +94,11 @@ its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `
 `buildPixelModel` paints pixel-art boxes at the world's density. Hit capsules come from `EnemyDef`
 (`radius`, `height`): match them.
 
+A sculpt (`rig.ts`) only poses its joints. `body.ts` then adds the weight: joints lag and swing back, the trunk leans,
+feet stay where they step, and `rig.strike` throws the part a shot hit. Feet are found by themselves: joints that reach
+the ground and swing when `run` is 1. `t` restarts with each state; use `life` for what never stops. `skin.ts` rounds
+each box along its longest side; pale warm colours are bone, and small loose bones get a point.
+
 ### Places and the survival run: `arenas/places.ts`, `encounters/`
 The map is open and keeps Copán's original layout: no building or wall is added, moved or removed, and
 `src/world/siteData.ts` does not change. `arenas/places.ts` has every place of it (`PLACES`: objectives,

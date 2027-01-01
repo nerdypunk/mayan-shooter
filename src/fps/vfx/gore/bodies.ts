@@ -77,6 +77,8 @@ const skin = worldSkin.clone();
 skin.onBeforeCompile = (shader, renderer) => {
   worldSkin.onBeforeCompile(shader, renderer);
   shader.uniforms.probes = { value: lightRows };
+  // Rows of the living share their number with something else; these don't, and there are more of them.
+  shader.fragmentShader = shader.fragmentShader.replace("(vFinish.z + .5) % 256", "(vFinish.z + .5)");
 };
 
 const one = new Vector3(1, 1, 1);
@@ -266,13 +268,12 @@ export class Bodies {
       if (finish) {
         const to = pool.mesh.geometry.getAttribute("finish") as InstancedBufferAttribute;
         lit = finish.getY(b.i) > 0.9;
-        to.setXYZW(at, to.getX(at), lit ? 0.1 : to.getY(at), row, 0);
+        // Negative is blood soaked into it.
+        to.setXYZW(at, to.getX(at), lit ? 0.1 : corpse.dry ? Math.min(-0.15, to.getY(at)) : burnt ? -0.2 : -0.45 - Math.random() * 0.4, row, 0);
       }
       const tint = burnt ? 0.16 : lit ? 0.07 : 0.8;
       const src = mesh.instanceColor!;
-      const blood = corpse.dry || burnt ? 0 : 0.35;
-      const r = src.getX(b.i) * tint, gr = src.getY(b.i) * tint, bl = src.getZ(b.i) * tint;
-      color.setXYZ(at, r * (1 - blood) + 0.11 * blood, gr * (1 - blood) + 0.008 * blood, bl * (1 - blood) + 0.008 * blood);
+      color.setXYZ(at, src.getX(b.i) * tint, src.getY(b.i) * tint, src.getZ(b.i) * tint);
     });
     pool.touch(color, part.from, group.length);
 
@@ -451,7 +452,7 @@ export class Bodies {
     this.release(c);
     let pools = 0;
     for (const p of [...c.parts].sort((a, b) => b.size - a.size)) {
-      light(p.row, v.copy(p.pos).setY(p.pos.y + 0.25));
+      light(p.row, v.copy(p.pos).setY(p.pos.y + 0.25), true);
       this.write(p);
       // It bleeds out where the big pieces ended up.
       if (c.dry || c.burnt || pools >= 2) continue;

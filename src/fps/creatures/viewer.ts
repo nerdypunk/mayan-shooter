@@ -19,6 +19,7 @@ const specimens = [
   { name: "Bombardero", role: "Artillería", color: "#ff7433", radius: 1.87, yaw: -.37 },
   { name: "Invocador", role: "Ritual", color: "#ed7dff", radius: 1.97, yaw: .24 },
   { name: "Coloso", role: "Acrópolis", color: "#ffcd73", radius: 4.86, yaw: -.31 },
+  { name: "Guerrero", role: "Flanco", color: "#c7a07b", radius: 1.5, yaw: .4 },
 ];
 const animations: [Pose, string, number][] = [
   ["idle", "Reposo", 4], ["move", "Avance", 2.5], ["windup", "Carga", 1.5], ["attack", "Ataque", .62],
@@ -208,7 +209,7 @@ renderer.setAnimationLoop(now => {
   swarm.begin();
   contacts.mesh.visible = !gallery;
   contacts.begin();
-  let blocks = 0, calls = 0;
+  let triangles = 0, calls = 0;
   const showVolumes = volumes.getAttribute("aria-pressed") === "true" && state !== "death";
   for (let i = 0; i < count; i++) {
     const model = models[i + (mode === 2 ? roster.length : first)];
@@ -224,7 +225,7 @@ renderer.setAnimationLoop(now => {
       facing: yaw + (mode === 1 ? 0 : turn), velocity: 5,
       distance: gallery ? 0 : Math.hypot(x, hover - camera.position.y, z - camera.position.z),
       fade: state === "move" && model.kind === "acechador" ? .81 : 0,
-      health: state === "hit" ? .4 : 1, phase, move };
+      health: state === "hit" ? .4 : 1, phase, move, id: i, clock: now / 1000 };
     if (mode === 2 && model.kind === "cria" && !showVolumes) {
       swarm.append(input, transform.makeTranslation(x, 0, z));
       continue;
@@ -249,7 +250,7 @@ renderer.setAnimationLoop(now => {
       renderer.render(scene, camera);
       if (model.group.visible) {
         calls++;
-        blocks += model.mesh.count;
+        triangles += model.mesh.count * model.mesh.geometry.index!.count / 3;
       }
       model.group.visible = false;
     } else {
@@ -263,7 +264,7 @@ renderer.setAnimationLoop(now => {
     renderer.render(scene, camera);
   }
   const actual = renderer.info.render;
-  const text = gallery ? `${calls} ${calls === 1 ? "llamada" : "llamadas"} / ${(blocks * 12).toLocaleString()} tris`
+  const text = gallery ? `${calls} ${calls === 1 ? "llamada" : "llamadas"} / ${triangles.toLocaleString()} tris`
     : `${actual.calls} llamadas / ${actual.triangles.toLocaleString()} tris`;
   if (stats.textContent !== text) stats.textContent = text;
 });

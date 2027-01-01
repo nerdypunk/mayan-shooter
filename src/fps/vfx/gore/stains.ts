@@ -237,7 +237,7 @@ export class Stains {
     });
     const i = this.next;
     this.next = (i + 1) % STAINS;
-    light(i, lift.clone().addScaledVector(normal, 0.3));
+    light(i, lift.clone().addScaledVector(normal, 0.3), true);
     const [at, right, along, cut, kind, times] = this.attributes;
     at.setXYZ(i, lift.x, lift.y, lift.z);
     right.setXYZ(i, side.x * size, side.y * size, side.z * size);

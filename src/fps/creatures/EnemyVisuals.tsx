@@ -16,10 +16,9 @@ function Contacts({ capacity }: { capacity: number }) {
   useFrame(() => {
     shadows.begin();
     for (const e of enemies) {
-      if (e.def.flying || (!e.grounded && !e.passive) || shadows.mesh.count >= capacity) continue;
+      if (e.state === "dying" || e.def.flying || (!e.grounded && !e.passive) || shadows.mesh.count >= capacity) continue;
       const { x, y, z } = e.renderPos;
-      const scale = e.state === "dying" ? Math.max(0, 1 - e.stateTime / Math.max(.01, e.def.dyingTime)) : 1;
-      shadows.add(x, y, z, e.def.radius * scale);
+      shadows.add(x, y, z, e.def.radius);
     }
     shadows.end();
   }, FRAME.visuals);

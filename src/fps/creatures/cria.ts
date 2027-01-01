@@ -1,53 +1,95 @@
-import { bone, glass, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+// Cría: a noble's skull, the forehead bound flat and long as the Maya shaped it, that got up and walks on the
+// bones of somebody's hands. The jaw is split in two and bites sideways. Its own neck arches over it with a blade.
+import { bone, clot, glass, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { strokes, type Point } from "./strokes";
 
 export const cria: Sculpt = model => {
-  const box = model.box.bind(model);
-  const husk = 0x361519, coal = 0x1e0e15, acid = 0x8f3505;
+  const { bar, round, blade, fang, chain, brawn } = strokes(model);
+  const sinew = 0x7a3a33, scab = 0x2b1517, ember = 0xa5300c;
   const body = joint(model.root, 0, 5, 0);
   model.weakPoint = joint(body, 0, 0, 3);
-  box(body, coal, 0, 0, 0, 7, 5, 10);
-  box(body, muscle, 0, 1.2, -3, 7.5, 5.6, 6, 0, .26);
-  box(body, acid, 0, 1.2, -3, 6.21, .62, 5.1, .21, .26, true);
-  box(body, pit, 0, 0, 4, 6.5, 5, 3);
-  box(body, muscle, 0, -.6, 5.6, 4.5, 2.8, .4, .24);
-  box(body, 0x751806, .16, -.81, 5.86, .48, 1.32, .26, .24, 0, true);
-  box(body, husk, 0, 2.2, 2, 7.8, 2, 6);
-  box(body, acid, 0, 3.09, 3.41, .53, 1.45, 2.89, .28, 0, true);
-  const jaws = sides.map(s => {
+
+  // Cranium, drawn out and up towards the back.
+  round(body, bone, [0, 1.5, 3], [0, 2.7, -2.2], 4.7, 4.1);
+  round(body, shade, [0, 2.5, -1.4], [0, 4.5, -5], 4, 3.3);
+  blade(body, bone, [0, 1.6, 4.3], [0, 5.1, -2.6], 3.8, .9);
+  for (const s of sides) blade(body, s > 0 ? bone : shade, [2.2 * s, 1.3, 4], [2.3 * s, 2.7, -3.4], 3.4, .7, Math.PI / 2 - .3 * s);
+  bar(body, pit, [0, -1, -2.6], [0, -.8, 3.6], 3.6, 2.6);
+  blade(body, pit, [.4, 4.9, 1.6], [1.8, 4.9, -3.4], 1, .9, .3);
+  blade(body, scab, [-.6, 4.3, 2.4], [-2.6, 4.2, -5], 3.2, .7, .5);
+  brawn(body, [0, 0, -1], [0, 3, -5.4], 3.4, 2.4, 3, [muscle, clot]);
+
+  // Face.
+  bar(body, bone, [0, 2, 4.2], [0, .3, 4.9], .9, .9);
+  blade(body, pit, [0, .9, 4.9], [0, -1, 5.1], 1.2, .6);
+  bar(body, shade, [-1.6, -1.2, 4.4], [1.6, -1.2, 4.4], 1.1, 1.3);
+  for (const s of sides) {
+    chain(body, s > 0 ? shade : bone, [[.2 * s, 1.75, 4.7], [1.6 * s, 2.35, 4.4], [2.75 * s, 1.5, 3.2]], [.85, .8]);
+    round(body, pit, [1.4 * s, .9, 3], [1.4 * s, .75, 4.45], 1.8, 1.7);
+    chain(body, clot, [[2.5 * s, 2.7, 2.6], [2.9 * s, 1.3, 1.6], [2.2 * s, -1, 1.4]], [1, .8], .5);
+    blade(body, ember, [.9 * s, .6, 4.55], [(s < 0 ? 2.05 : 1.7) * s, .95, 4.45], s < 0 ? .8 : .45, .3, 0, true);
+    chain(body, bone, [[1 * s, -.5, 4.6], [2.8 * s, -.3, 3.7], [2.9 * s, .3, 1.3]], [1, .75]);
     for (let i = 0; i < 3; i++)
-      box(body, i ? husk : coal, s * 2.4, 3.1 + .36 * i, -.9 - i * 2, 4.2, 2.6, 1.54, -s * .6, .26);
-    box(body, glass, s * 2.1, 1.65, 5.5, 4.5, 2.12, 1.4, s * .37);
-    for (let i = 0; i < 3; i++) {
-      box(body, acid, s * (1 + i * 1.07), 1 + i * .52, 6.31, .65 - i * .1, .26, .4, s * .4, 0, true);
-      box(body, shade, s * (1.61 + i * .35), .23 - i * .91, 6.13, .64, 1.79, .85, -s * .8);
-    }
-    box(body, s > 0 ? shade : bone, s * 3.5, 3.5, .45, 1.31, s > 0 ? 3.2 : 5.2, 1.53, -s * .6, -.83);
-    const jaw = joint(body, s * 3, -.9, 4.35);
-    box(jaw, husk, s * .7, -.5, 1.2, 2.2, 3.3, 3.7, -s * .3);
-    box(jaw, shade, s * .32, -1.75, 3.35, 1.46, 2.66, 2.72, -s * .4, -.51);
-    box(jaw, bone, -s * .73, -2.68, 5, 1.15, 1.4, 2, -s * .84, -.14);
-    box(jaw, raw, -s * 1.58, -2.09, 5.68, .54, 2.28, .63, s * .89, .31);
+      if (s > 0 || i !== 1) fang(body, i ? shade : bone, [(.4 + i * .62) * s, -1.6, 4.9 - i * .25], [(.4 + i * .66) * s, -3 + i * .25, 5.2 - i * .25], .62);
+  }
+  blade(body, clot, [2.3, 1.9, 4.4], [1.9, -2.3, 4], 1.1, .4, .3);
+
+  const jaws = sides.map(s => {
+    const jaw = joint(body, s * 2.4, -1.3, 1.4);
+    chain(jaw, s > 0 ? shade : bone, [[0, .9, -.3], [.5 * s, -1.3, .7], [-.5 * s, -2.1, 4.2]], [1.5, 1.3], .6);
+    brawn(jaw, [.2 * s, 1, .2], [.4 * s, -1, 1.5], 1, 1.3, 2, [raw, muscle]);
+    for (let i = 0; i < 3; i++)
+      fang(jaw, i === 1 ? bone : shade, [(.1 - i * .25) * s, -1.7, 1.8 + i], [(-.5 - i * .35) * s, -.7, 2.2 + i], .5);
+    fang(jaw, bone, [-.5 * s, -2, 4], [-2.1 * s, -1.5, 5.9], .95);
     return { jaw, s };
   });
+
+  // Fingers: long bones, swollen knuckles, a nail of obsidian or bone.
   const legs = sides.flatMap(s => [-1, 0, 1].map(i => {
-    const knee = joint(body, 3 * s, -.6, i * 3);
-    box(knee, husk, 2.5 * s, 1, 0, 6.1, 1.62, 2, s * .39);
-    box(knee, glass, 5.6 * s, -.8, 0, 1.6, 7.2, 1.9, s * .3);
-    box(knee, acid, 4.77 * s, 1.7, .79, 1.01, .24, .43, s * .39, 0, true);
-    box(knee, bone, 6.7 * s, -3.8, .25, 1, 2.5, 1.25, s * .18, -.23);
-    return { knee, s, i };
+    const hip = joint(body, 2 * s, -.4, i * 1.9 - 1.3);
+    const high = 4.6 - i * .7 + (s > 0 ? .5 : 0), wide = 7.8 + (i === 0 ? .9 : 0);
+    const knee: Point = [3.9 * s, high, 0], ankle: Point = [6.4 * s, high - 4.9, .2], tip: Point = [wide * s, -4.9, .1];
+    bar(hip, i ? bone : shade, [0, 0, 0], knee, .95, 1.1);
+    bar(hip, sinew, [.2 * s, -.7, .1], [3.3 * s, high - 1.4, .2], .5, .7);
+    round(hip, bone, [3.5 * s, high - .5, 0], [4.3 * s, high + .3, 0], 1.4);
+    bar(hip, i ? shade : bone, knee, ankle, .85, 1);
+    bar(hip, clot, [4.1 * s, high - 1.1, -.3], [6 * s, high - 4.5, -.1], .45, .6);
+    round(hip, shade, [6.2 * s, high - 4.5, .2], [6.6 * s, high - 5.2, .2], 1.1);
+    fang(hip, (i + s) % 2 ? bone : glass, [6.5 * s, high - 5.1, .2], tip, 1);
+    return { hip, s, i };
   }));
+
+  // Neck bones, carried like a scorpion's tail.
+  const tail = [joint(body, 0, 1.6, -4)];
+  for (let i = 0; i < 4; i++) {
+    const part = tail[i], w = 1.9 - i * .25;
+    bar(part, i % 2 ? bone : shade, [0, -.2, 0], [0, 2, 0], w, w * .9, i * .2);
+    blade(part, shade, [-w * 1.1, 1, -.2], [w * 1.1, 1, -.2], 1, .6);
+    bar(part, raw, [.3, 0, .5], [.2, 2.2, .5], .4, .4);
+    if (i < 3) tail.push(joint(part, 0, 2.2, 0));
+    else blade(part, glass, [0, .8, 0], [.3, 6.4, .5], 1.8, .5, Math.PI / 2);
+  }
+
   return ({ t, stride, run, breathe, load, strike, flinch, stun }) => {
-    body.position.y = 5 + .32 * breathe + run * Math.abs(Math.sin(stride)) - load * 2 + strike * 3 - stun * 2;
-    body.position.z = strike * 3 - flinch * 2;
-    body.rotation.x = .16 * run - .37 * load + .2 * strike - flinch * .6;
-    body.rotation.z = .13 * run * Math.sin(stride) + .54 * stun + .24 * twitch(t * 1.7);
-    body.rotation.y = .25 * twitch(t + .4);
-    for (const { jaw, s } of jaws) jaw.rotation.y = s * (.12 + .11 * Math.sin(t * 11) + .88 * load - .24 * strike);
-    for (const { knee, s, i } of legs) {
-      const step = stride * 1.54 + i * 2.6;
-      knee.rotation.y = s * (-i * .56 + .47 * strike) + .45 * run * Math.cos(step);
-      knee.rotation.z = .36 * run * Math.sin(step) + s * (.36 * load - .24 * strike + .46 * stun);
+    body.position.y = 5 + .25 * breathe + run * .5 * Math.sin(stride * 2) - load * 1.9 + strike * 2.6 - stun * 2;
+    body.position.z = strike * 3 - load * 1.6 - flinch * 2;
+    body.rotation.x = .1 * run - .3 * load + .18 * strike - flinch * .6;
+    body.rotation.z = .09 * run * Math.sin(stride) + .54 * stun + .2 * twitch(t * 1.7) - .04;
+    body.rotation.y = .22 * twitch(t + .4);
+    for (const { jaw, s } of jaws) {
+      jaw.rotation.y = s * (.1 + .05 * Math.sin(t * 11) + .75 * load - .2 * strike);
+      jaw.rotation.x = .12 * load;
+    }
+    tail.forEach((part, i) => {
+      part.rotation.x = (i ? .5 : -.85) + .08 * Math.sin(t * 2.3 + i) - .16 * load + .2 * strike;
+      part.rotation.z = .1 * Math.sin(t * 3.1 - i * .9) + .08 * run * Math.sin(stride - i);
+    });
+    for (const { hip, s, i } of legs) {
+      // Two sets of three, like a spider: one plants while the other reaches.
+      const step = stride * 1.3 + ((i + (s > 0 ? 0 : 1)) % 2 ? Math.PI : 0);
+      hip.rotation.y = -s * i * (i > 0 ? .34 : .8) - s * .5 * strike * i + .42 * run * Math.cos(step);
+      hip.rotation.z = s * (.34 * run * Math.max(0, Math.sin(step)) + .3 * load - .3 * strike + .4 * stun)
+        + (i === 1 ? s * .7 * strike : 0) - body.rotation.z * .5;
     }
   };
 };

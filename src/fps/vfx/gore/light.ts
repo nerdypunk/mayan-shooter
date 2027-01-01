@@ -16,8 +16,10 @@ let next = 0;
 /** Rows are reused in turn: there are more rows than pieces. */
 export const lightRow = () => STAINS + (next = (next + 1) % PIECES);
 
-export function light(row: number, at: Vector3) {
+/** `steady` leaves out muzzle flashes and explosions: for what will stay there. */
+export function light(row: number, at: Vector3, steady = false) {
   const p = sampleLight(at, probe);
+  if (steady) p.flash.setRGB(0, 0, 0);
   const o = row * COLUMNS * 4;
   [p.sky, p.ground, p.sun, p.sunDirection, p.amber, p.amberDirection, p.jade, p.jadeDirection, p.flash, p.flashDirection].forEach(
     (v, i) => v.toArray(pixels, o + i * 4),

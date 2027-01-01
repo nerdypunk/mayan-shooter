@@ -1,8 +1,9 @@
-// Everything a death leaves behind. Creatures hand over the last pose of whoever dies (`tear`) and this
-// does the rest: parts, loose meat and bones, blood in the air and on whatever it lands on.
+// Everything a death leaves behind. The last pose of whoever dies (creatures/remains.ts) is
+// taken apart: parts, loose meat and bones, blood in the air and on whatever it lands on.
 import { useEffect, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Vector3, type InstancedMesh, type Matrix4 } from "three";
+import { Vector3 } from "three";
+import { layOut, prepare } from "../../creatures/remains";
 import { on } from "../../core/events";
 import { raycast } from "../../core/physics";
 import { getPhase } from "../../core/session";
@@ -28,15 +29,19 @@ const wounds = new Map<number, { at: Vector3; time: number }[]>();
 const deaths = new Map<number, Death>();
 let sprayed = { time: -1, count: 0 };
 
-/** The body comes apart. Call it once, with the mesh as it was last drawn alive; then stop drawing it. */
-export function tear(enemy: Enemy, mesh: InstancedMesh, placement: Matrix4) {
+const torn = new WeakSet<Enemy>();
+
+/** The body comes apart. */
+function tear(enemy: Enemy) {
+  torn.add(enemy);
   const death: Death = deaths.get(enemy.id) ?? {
     kind: enemy.def.kind, cause: "", dir: new Vector3(0, 0, 1), distance: 99, hits: [], blast: null, vel: enemy.vel.clone(),
   };
   death.hits = (wounds.get(enemy.id) ?? []).filter((h) => clock.time - h.time < 1.2).map((h) => h.at.clone().add(enemy.renderPos));
   wounds.delete(enemy.id);
   deaths.delete(enemy.id);
-  bodies.tear(mesh, placement, enemy.def.height, death);
+  const body = layOut(enemy);
+  if (body) bodies.tear(body.mesh, body.placement, enemy.def.height, death);
   if (!DRY.has(death.kind)) {
     const at = new Vector3().copy(enemy.renderPos).setY(enemy.renderPos.y + enemy.def.height * 0.55);
     const size = Math.min(1.6, enemy.def.height / 2);
@@ -77,6 +82,7 @@ export function Gore() {
         shot.origin.copy(origin);
         shot.dir.copy(dir);
       }),
+      on("enemy:spawned", ({ kind }) => void prepare(kind)),
       on("explosion", ({ point }) => {
         blast.at.copy(point);
         blast.time = clock.time;
@@ -138,6 +144,7 @@ export function Gore() {
     const start = performance.mark("g").startTime;
     scraps.begin();
     bodies.begin();
+    for (const e of enemies) if (e.state === "dying" && !torn.has(e)) tear(e);
     simulate(delta);
     meter.ms = performance.mark("g").startTime - start;
     meter.live = bodies.live;

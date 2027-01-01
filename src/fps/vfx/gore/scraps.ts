@@ -112,7 +112,7 @@ export class Scraps {
         s.q.premultiply(turn.setFromUnitVectors(axis, level));
       }
       if (s.still > 9 || clock.time - s.born > 6 || s.pos.y < -25) {
-        light(s.row, at.copy(s.pos).addScaledVector(UP, 0.2));
+        light(s.row, at.copy(s.pos).addScaledVector(UP, 0.2), true);
         this.draw(s, 0);
         this.moving.delete(s);
       }
