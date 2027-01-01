@@ -1,4 +1,3 @@
-// Placeholder effects, all pixel cubes: impacts, bursts, tracers, projectiles. Two draw calls.
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -6,7 +5,8 @@ import { on } from "../core/events";
 import { projectiles } from "../core/projectiles";
 import { getPhase } from "../core/session";
 import { FRAME } from "../core/system";
-import { addLight, flashLight, removeLight, type Light } from "../lighting/lights";
+import { flashLight, trackProjectile } from "../lighting/lights";
+import { useQualityLevel } from "../../state/useGame";
 import { PROJECTILE_LOOKS } from "./projectileLooks";
 
 const MAX = 400;
@@ -23,55 +23,83 @@ interface Trace {
   to: THREE.Vector3;
   age: number;
 }
-const TRACE_LIFE = 0.07;
+const TRACE_LIFE = 0.085;
+const RINGS = 12;
 
 export function Vfx() {
   const cubes = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
+  const rings = useRef<THREE.InstancedMesh>(null);
+  const low = useQualityLevel() === "low";
   const bits = useMemo<Bit[]>(() => [], []);
   const traces = useMemo<Trace[]>(() => [], []);
-  const lights = useMemo(() => new Map<number, Light>(), []);
+  const waves = useMemo(
+    () => Array.from({ length: RINGS }, () => ({ pos: new THREE.Vector3(), age: 1, radius: 0 })),
+    [],
+  );
+  const direction = useMemo(() => new THREE.Vector3(), []);
   const o = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
 
   useEffect(() => {
-    const burst = (at: THREE.Vector3, n: THREE.Vector3 | null, count: number, speed: number, size: number, colors: string[], life: number) => {
-      for (let i = 0; i < count && bits.length < MAX - 40; i++) {
+    const burst = (
+      at: THREE.Vector3,
+      n: THREE.Vector3 | null,
+      count: number,
+      speed: number,
+      size: number,
+      colors: string[],
+      life: number,
+    ) => {
+      for (let i = 0; i < (low ? count / 2 : count) && bits.length < MAX - 120; i++) {
         const vel = new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.4 + Math.random() * 0.6));
         if (n) vel.addScaledVector(n, speed * 0.8);
         bits.push({
           pos: at.clone(),
           vel,
           size: size * (0.6 + Math.random() * 0.8),
-          color: new THREE.Color(colors[i % colors.length]),
+          color: new THREE.Color(colors[i % colors.length]).multiplyScalar(i % 3 === 0 ? 3 : 1),
           life: life * (0.6 + Math.random() * 0.4),
           age: 0,
         });
       }
     };
     const off = [
-      on("hit:world", ({ point, normal }) => burst(point, normal, 7, 2.6, 0.06, ["#ffe0a0", "#a59a86", "#7d7464"], 0.45)),
-      on("hit:enemy", ({ point, normal }) => burst(point, normal, 9, 3.4, 0.07, ["#ffb02e", "#ffffff", "#e2762a"], 0.4)),
-      on("enemy:died", ({ pos }) => burst(pos.clone().setY(pos.y + 1.1), null, 26, 6, 0.16, ["#e2762a", "#f4f1e8", "#6d747c"], 0.8)),
+      on("hit:world", ({ point, normal }) =>
+        burst(point, normal, 8, 4, 0.055, ["#ffca64", "#af8075", "#433246"], 0.42),
+      ),
+      on("hit:enemy", ({ point, normal }) =>
+        burst(point, normal, 11, 4.5, 0.08, ["#ff832d", "#811926", "#440f30"], 0.38),
+      ),
+      on("enemy:died", ({ pos }) =>
+        burst(pos.clone().setY(pos.y + 1.1), null, 30, 6, 0.13, ["#61ffdc", "#382039", "#98413c"], 0.7),
+      ),
       on("explosion", ({ point, radius }) => {
-        burst(point, null, 30, radius * 2, 0.2, ["#ffd479", "#ff7a3c", "#5a5148"], 0.7);
-        flashLight({ pos: point, color: "#ff9a4a", intensity: 4, radius: radius * 3, life: 0.35 });
+        const wave = waves.reduce((a, b) => (a.age > b.age ? a : b));
+        wave.age = 0;
+        wave.pos.copy(point);
+        wave.radius = radius;
+        burst(point, null, 28, radius * 2.8, 0.18, ["#ffbe48", "#ff5621", "#481729"], 0.65);
+        burst(point, null, 14, radius * 1.5, 0.44, ["#ffdd78", "#ff732e", "#fb371a"], 0.28);
+        flashLight({ pos: point, color: "#ff7d35", intensity: 6, radius: radius * 3, life: 0.35 });
       }),
       on("shot:trace", ({ from, to }) => {
-        if (from.distanceTo(to) > 2) traces.push({ from: from.clone(), to: to.clone(), age: 0 });
+        if (traces.length < 32 && from.distanceTo(to) > 2) traces.push({ from: from.clone(), to: to.clone(), age: 0 });
       }),
       on("session:reset", () => {
         bits.length = traces.length = 0;
+        for (const w of waves) w.age = 1;
       }),
     ];
     return () => off.forEach((f) => f());
-  }, [bits, traces]);
+  }, [bits, traces, waves, low]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const dt = getPhase() === "playing" ? Math.min(delta, 0.05) : 0;
     const c = cubes.current;
     const t = lines.current;
-    if (!c || !t) return;
+    const r = rings.current;
+    if (!c || !t || !r) return;
     let n = 0;
     const put = (size: number, col: THREE.Color) => {
       o.scale.setScalar(size);
@@ -90,25 +118,30 @@ export function Vfx() {
       b.vel.y -= 14 * dt;
       b.pos.addScaledVector(b.vel, dt);
       o.position.copy(b.pos);
-      put(b.size * (1 - (b.age / b.life) ** 2), b.color);
+      if (n < MAX - projectiles.length) put(b.size * (1 - (b.age / b.life) ** 2), b.color);
     }
-    const seen = new Set<number>();
+    let remaining = projectiles.length;
     for (const p of projectiles) {
       if (n >= MAX) break;
-      const look = PROJECTILE_LOOKS[p.kind] ?? PROJECTILE_LOOKS.default;
+      remaining--;
+      const look =
+        PROJECTILE_LOOKS[p.kind] ?? (p.owner === "player" ? PROJECTILE_LOOKS.eclipse : PROJECTILE_LOOKS.default);
+      const size = look.size;
+      direction.copy(p.vel).normalize();
+      o.rotation.set(p.age * 7, p.age * 12, p.age * 5);
       o.position.copy(p.renderPos);
-      put(look.size, color.set(look.color));
-      if (!look.light) continue;
-      seen.add(p.id);
-      let l = lights.get(p.id);
-      if (!l) lights.set(p.id, (l = addLight({ pos: p.renderPos, color: look.color, ...look.light })));
-      l.pos.copy(p.renderPos);
-    }
-    for (const [id, l] of lights)
-      if (!seen.has(id)) {
-        removeLight(l);
-        lights.delete(id);
+      put(size, color.set(look.color).multiplyScalar(3));
+      if (n < MAX - remaining) {
+        o.rotation.set(0, 0, 0);
+        put(size * 0.92, color.set("#fff4c9").multiplyScalar(3.5));
       }
+      for (let j = 1; j <= (low ? 1 : 5) && n < MAX - remaining; j++) {
+        o.position.copy(p.renderPos).addScaledVector(direction, -j * size * 0.82);
+        o.rotation.y = p.age * 10 + j;
+        put(size * (1 - j * 0.16), color.set(look.color).multiplyScalar(2.4 - j * 0.4));
+      }
+      if (look.light) trackProjectile(camera, { pos: p.renderPos, color: look.color, ...look.light });
+    }
     c.count = n;
     c.instanceMatrix.needsUpdate = true;
     if (c.instanceColor) c.instanceColor.needsUpdate = true;
@@ -126,12 +159,29 @@ export function Vfx() {
       const len = s.from.distanceTo(s.to);
       o.position.lerpVectors(s.from, s.to, 0.5 + k * 0.5);
       o.lookAt(s.to);
-      o.scale.set(0.025 * (1 - k), 0.025 * (1 - k), len * (1 - k));
+      const width = 0.019 * (1 - k);
+      o.scale.set(width, width, len * (1 - k));
       o.updateMatrix();
       t.setMatrixAt(n++, o.matrix);
     }
     t.count = n;
     t.instanceMatrix.needsUpdate = true;
+
+    n = 0;
+    for (const wave of waves) {
+      if (wave.age >= 0.32) continue;
+      const k = wave.age / 0.32;
+      o.position.copy(wave.pos);
+      o.quaternion.copy(camera.quaternion);
+      o.scale.setScalar(wave.radius * (1 - 0.88 * (1 - k) ** 3));
+      o.updateMatrix();
+      r.setMatrixAt(n, o.matrix);
+      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(3 * (1 - k) ** 2));
+      wave.age += dt;
+    }
+    r.count = n;
+    r.instanceMatrix.needsUpdate = true;
+    if (r.instanceColor) r.instanceColor.needsUpdate = true;
   }, FRAME.visuals);
 
   return (
@@ -142,7 +192,17 @@ export function Vfx() {
       </instancedMesh>
       <instancedMesh ref={lines} args={[undefined, undefined, 32]} frustumCulled={false}>
         <boxGeometry />
-        <meshBasicMaterial color="#ffe6a8" transparent opacity={0.8} depthWrite={false} />
+        <meshBasicMaterial
+          color={[2.4, 1.5, 0.45]}
+          transparent
+          opacity={0.7}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </instancedMesh>
+      <instancedMesh ref={rings} args={[undefined, undefined, RINGS]} frustumCulled={false}>
+        <ringGeometry args={[0.92, 1, 16]} />
+        <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </instancedMesh>
     </>
   );

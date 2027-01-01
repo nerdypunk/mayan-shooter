@@ -9,6 +9,9 @@ export const MAX_LIGHTS = 8;
 
 /** Uniform objects shared by every material (update once, all materials follow). */
 export const shared = {
+  fireVolume: { value: null as THREE.Data3DTexture | null },
+  eclipse: { value: true },
+  lowCost: { value: false },
   sunDirection: { value: new THREE.Vector3(-0.62, 0.58, 0.52).normalize() },
   sunColor: { value: new THREE.Color("#ffe6bf") },
   skyColor: { value: new THREE.Color("#b4cff7") },
@@ -51,6 +54,9 @@ const lightingPars = /* glsl */ `
   uniform vec3 interiorBMin;
   uniform vec3 interiorBMax;
   uniform vec3 torches[8];
+  uniform highp sampler3D fireVolume;
+  uniform bool eclipse;
+  uniform bool lowCost;
   uniform float time;
   uniform vec4 dynPos[${MAX_LIGHTS}];
   uniform vec3 dynColor[${MAX_LIGHTS}];
@@ -94,7 +100,9 @@ const lightingPars = /* glsl */ `
     vec3 v = normalize(worldPos - cameraPosition);
     float toSun = pow(max(dot(v, sunDirection), 0.0), 6.0);
     vec3 h = mix(fogColor, sunHaze, toSun * 0.65);
-    return mix(c, h, 1.0 - exp(-depth / fogDist));
+    float t = depth / fogDist;
+    if (eclipse) t *= smoothstep(0.,1.,t)*.83+.47;
+    return mix(c, h, 1.0 - exp(-t));
   }
 
   float hash12(vec2 p) {
@@ -123,6 +131,13 @@ const lightingPars = /* glsl */ `
       light = mix(light, hemi * 0.06 * occl, inner) + torchLight(worldPos) * mix(0.35, 1.1, inner) * occl;
     }
     light += dynamicLight(worldPos, n);
+    if (eclipse) {
+      vec3 uv = (worldPos+vec3(32.,2.,40.))/vec3(160.,40.,400.);
+      vec2 heat = texture(fireVolume,uv).rg;
+      float flicker = .96 + .09*sin(time*14.+worldPos.x) + .06*sin(time*24.+worldPos.z);
+      light += (vec3(1.,.17,.025)*heat.r+vec3(.035,1.,.7)*heat.g)*flicker*occl*3.9;
+      albedo = mix(vec3(dot(albedo,vec3(.28,.56,.16))),albedo,.56);
+    }
     vec3 c = albedo * light * face;
     // Vivid grade: a touch more saturation and warmth.
     float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -206,16 +221,16 @@ const blockFragment = /* glsl */ `
     float layer = floor(vLayer + 0.5) * variants + floor(h * variants);
     vec4 tex = textureGrad(atlas, vec3(fract(vUv), layer), dFdx(vUv), dFdy(vUv));
     // Gentle large-scale color variation so lawns and walls never look flat.
-    float v = vnoise(vWorld.xz * 0.045) * 0.6 + vnoise(vWorld.xz * 0.21) * 0.4;
+    float v = lowCost ? .5 : vnoise(vWorld.xz * 0.045) * 0.6 + vnoise(vWorld.xz * 0.21) * 0.4;
     vec3 albedo = tex.rgb * (0.92 + v * 0.16);
     float base = floor(vLayer + 0.5);
-    if (base == grassLayer && n.y > 0.5) {
+    if (!lowCost && base == grassLayer && n.y > 0.5) {
       // Lawn: drifting patches of lush deep green and sunny yellow-green.
       float p = vnoise(vWorld.xz * 0.06 + 7.0) * 0.65 + vnoise(vWorld.xz * 0.018) * 0.35;
       vec3 lush = albedo * vec3(0.86, 0.95, 0.8);
       vec3 sunny = albedo * vec3(1.12, 1.07, 0.8);
       albedo = mix(lush, sunny, smoothstep(0.3, 0.75, p));
-    } else if (base >= stoneFirst && base <= stoneLast) {
+    } else if (!lowCost && base >= stoneFirst && base <= stoneLast) {
       // Weathered masonry: vertical rain streaks, moss blotches, damp greener base.
       float along = abs(n.x) > 0.5 ? vWorld.z : vWorld.x;
       float streak = vnoise(vec2(along * 1.3, vWorld.y * 0.08)) * vnoise(vec2(along * 0.31, 3.0));

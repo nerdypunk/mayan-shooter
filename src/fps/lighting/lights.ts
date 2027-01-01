@@ -1,8 +1,9 @@
 // Dynamic point lights on the voxel world. The world's shaders don't see three.js lights: they read
 // this pool (shared.dyn* in src/voxel/material.ts). The strongest MAX_LIGHTS near the camera win.
-import { Color, Vector3 } from "three";
+import { Color, Vector3, type Camera } from "three";
 import { MAX_LIGHTS, shared } from "../../voxel/material";
 import type { System } from "../core/system";
+import { getPhase } from "../core/session";
 
 export interface LightSpec {
   pos: Vector3;
@@ -23,39 +24,98 @@ export interface Light {
 }
 
 const lights = new Set<Light>();
-const make = (s: LightSpec, life?: number): Light => ({ pos: s.pos.clone(), color: new Color(s.color), intensity: s.intensity, radius: s.radius, life, age: 0 });
+const blank = (): Light => ({ pos: new Vector3(), color: new Color(), intensity: 0, radius: 1, age: 0 });
+const flashes = Array.from({ length: MAX_LIGHTS }, blank);
+const moving = Array.from({ length: MAX_LIGHTS }, blank);
+const ranked = Array.from({ length: MAX_LIGHTS }, () => ({ score: 0, light: blank(), power: 0 }));
+let delta = 0;
+
+function write(l: Light, s: LightSpec) {
+  l.pos.copy(s.pos);
+  l.color.set(s.color);
+  l.intensity = s.intensity;
+  l.radius = s.radius;
+  l.age = 0;
+  return l;
+}
 
 /** A light that fades out by itself. */
 export function flashLight(s: LightSpec & { life: number }) {
-  lights.add(make(s, s.life));
+  let slot = flashes[0];
+  for (const flash of flashes) {
+    if (!flash.life || flash.age >= flash.life) {
+      slot = flash;
+      break;
+    }
+    if (flash.age / flash.life > slot.age / (slot.life || 1)) slot = flash;
+  }
+  write(slot, s).life = s.life;
 }
 /** A light that stays: move or dim the returned object freely, and remove it when done. */
 export function addLight(s: LightSpec): Light {
-  const l = make(s);
+  const l = write(blank(), s);
   lights.add(l);
   return l;
 }
 export const removeLight = (l: Light) => void lights.delete(l);
 
+export function trackProjectile(camera: Camera, s: LightSpec) {
+  let slot = moving[0];
+  for (const candidate of moving) {
+    if (!candidate.intensity) {
+      slot = candidate;
+      break;
+    }
+    if (candidate.pos.distanceToSquared(camera.position) > slot.pos.distanceToSquared(camera.position))
+      slot = candidate;
+  }
+  if (!slot.intensity || s.pos.distanceToSquared(camera.position) < slot.pos.distanceToSquared(camera.position))
+    write(slot, s);
+}
+
 export const lightSystem: System = {
-  frame(dt, _alpha, camera) {
-    const ranked: { l: Light; power: number; score: number }[] = [];
-    for (const l of lights) {
-      l.age += dt;
-      if (l.life !== undefined && l.age >= l.life) {
-        lights.delete(l);
-        continue;
-      }
-      const power = l.intensity * (l.life === undefined ? 1 : 1 - l.age / l.life);
-      ranked.push({ l, power, score: power / (1 + l.pos.distanceTo(camera.position) / l.radius) });
-    }
-    ranked.sort((a, b) => b.score - a.score);
-    const n = Math.min(MAX_LIGHTS, ranked.length);
-    for (let i = 0; i < n; i++) {
-      const { l, power } = ranked[i];
-      shared.dynPos.value[i].set(l.pos.x, l.pos.y, l.pos.z, l.radius);
-      shared.dynColor.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(power);
-    }
-    shared.dynCount.value = n;
+  frame(dt) {
+    delta = getPhase() === "playing" ? dt : 0;
+  },
+  reset() {
+    lights.clear();
+    for (const flash of flashes) flash.life = 0;
+    for (const light of moving) light.intensity = 0;
+    shared.dynCount.value = 0;
   },
 };
+
+export function uploadLights(camera: Camera, low: boolean) {
+  const limit = low ? 3 : MAX_LIGHTS;
+  let count = 0;
+  function rank(light: Light, power: number) {
+    if (power <= 0 || light.radius <= 0) return;
+    const score = power / (1 + light.pos.distanceTo(camera.position) / light.radius);
+    let i = count;
+    while (i > 0 && score > ranked[i - 1].score) i--;
+    if (i >= limit) return;
+    const entry = ranked[Math.min(count, limit - 1)];
+    for (let j = Math.min(count, limit - 1); j > i; j--) ranked[j] = ranked[j - 1];
+    entry.score = score;
+    entry.light = light;
+    entry.power = power;
+    ranked[i] = entry;
+    count = Math.min(count + 1, limit);
+  }
+  for (const light of lights) rank(light, light.intensity);
+  for (const light of moving) {
+    rank(light, light.intensity);
+    light.intensity = 0;
+  }
+  for (const light of flashes) {
+    if (!light.life || light.age >= light.life) continue;
+    rank(light, light.intensity * (1 - light.age / light.life));
+    light.age += delta;
+  }
+  for (let i = 0; i < count; i++) {
+    const { light: l, power } = ranked[i];
+    shared.dynPos.value[i].set(l.pos.x, l.pos.y, l.pos.z, l.radius);
+    shared.dynColor.value[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(power);
+  }
+  shared.dynCount.value = count;
+}
