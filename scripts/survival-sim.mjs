@@ -205,11 +205,19 @@ const SKILLS = {
 };
 const target = new V();
 const aimDir = new V();
-function play(name, s, minutes) {
+function play(name, s, minutes, debug = false, noFire = false) {
   const k = SKILLS[name];
   const log = { taken: 0, places: {}, hurt: {}, drySeconds: 0, lowSeconds: 0, peak: 0, crowd: [], kinds: {}, longest: 0, free: 0, powers: {}, boss: 0, health: [], ammo: [], closest: Infinity, seen: 0, spawned: 0 };
   begin(s);
   if (k.at) teleportPlayer(k.at[0], k.at[1], k.at[2]);
+  if (process.env.NAVDBG) {
+    const o = new V();
+    let n = 0;
+    for (let i = 0; i < 300; i++) if (nav.reachablePoint(o, 15, 48)) n++;
+    const row = [];
+    for (let z = -4; z <= 4; z++) row.push([-4, 0, 4].map((dx) => nav.navHeight(player.pos.x + dx, player.pos.z + z) ?? "-").join(","));
+    console.log("navdbg", k.at?.join(), "cos", nav.pathCost(feet()), "reachable", n, "covered", nav.isCovered(player.pos), "\n   ", row.join(" | "));
+  }
   const off = [
     on("survival:taken", ({ objective: o }) => {
       log.taken++;
@@ -282,7 +290,7 @@ function play(name, s, minutes) {
     player.pitch = turn(player.pitch, wantPitch);
     const off = foe ? Math.abs(Math.atan2(Math.sin(wantYaw - player.yaw), Math.cos(wantYaw - player.yaw))) + Math.abs(wantPitch - player.pitch) : 9;
     input.fire = false;
-    if (foe && off < 0.06 + k.aim && clock.time - foeAt > k.react) {
+    if (foe && !noFire && k.fire !== false && off < 0.06 + k.aim && clock.time - foeAt > k.react) {
       const has = (w) => (v.ammo[w] ?? 0) > 0;
       const crowd = live.filter((e) => e.pos.distanceTo(foe.pos) < 5).length;
       const order = dist < 9 ? ["jaguar", "serpiente", "eclipse"] : crowd > 2 || foe.def.maxHealth > 250 ? ["eclipse", "serpiente", "jaguar"] : ["serpiente", "eclipse", "jaguar"];
@@ -353,6 +361,8 @@ function play(name, s, minutes) {
 
     const n = enemies.filter((e) => e.state !== "dying").length;
     log.peak = Math.max(log.peak, n);
+    if (debug && Math.round(clock.time * 60) % 180 === 0)
+      console.log(clock.time.toFixed(1), player.pos.toArray().map((v) => +v.toFixed(1)).join(), "cost", nav.pathCost(feet()), "reach", nav.reachablePoint(new V(), 15, 48), enemies.filter((e) => e.state !== "dying").map((e) => `${e.def.kind}@${e.pos.toArray().map(Math.round).join(",")}:${e.action}:${e.pos.distanceTo(player.pos).toFixed(1)}:${e.state}`).join(" "));
     // The longest it stayed within 12 m, and how much that hurt.
     if (player.pos.distanceTo(mark.at) > 12) Object.assign(mark, { at: player.pos.clone(), since: clock.time, hurt: 0 });
     if (clock.time - mark.since > log.stay.seconds) log.stay = { seconds: Math.round(clock.time - mark.since), at: player.pos.toArray().map(Math.round).join(), near: enemies.filter((e) => e.pos.distanceTo(player.pos) < 15).length };
@@ -372,8 +382,41 @@ function play(name, s, minutes) {
 }
 const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
+/** Stands still at every spot asked (`x,y,z;…`): where it lasts or is hurt little with creatures all around is a safe spot. */
+function probes(list, seconds, seedOf) {
+  const rows = [];
+  for (const [i, at] of list.entries()) {
+    const name = `probe${i}`;
+    SKILLS[name] = { ...SKILLS.roof, at };
+    const r = play(name, seedOf, seconds / 60);
+    const hurt = Object.values(r.hurt).reduce((a, b) => a + b, 0);
+    rows.push({ at: at.join(), lasted: time(r.time), hurt, struck: Object.entries(r.hurt).map(([k, v]) => `${k} ${v}`).join(" "), peak: r.peak, crowd: r.crowd.join("/") });
+  }
+  return rows;
+}
+
 let failures = 0;
-if (mode === "routes") failures = await routes();
+if (mode === "probe") {
+  // The points to stand on: the objectives of every place, the Rosalila tunnel and chamber, the rooms of the ball court.
+  const spots = [
+    ...PLACES.flatMap((p) => p.objectives.map((o) => [p.id, o])),
+    ["tunnel", [87, 12, 316]], ["chamber", [66.5, 14, 330]], ["chamber-n", [66, 14, 344]],
+    ["room-9", [17.5, 3.5, 166.8]], ["room-10", [55, 3.5, 163.8]],
+  ].map(([id, o]) => ({ id, at: o }));
+  const only = args[0];
+  const step = +(args[1] ?? 90);
+  const rows = [];
+  freshWorld();
+  for (const { id, at } of spots.filter((s) => !only || s.id.includes(only))) {
+    const [x, y, z] = at;
+    const pos = new V(x, (groundY(x, z, y) ?? y) + PLAYER_FEET, z);
+    SKILLS.stand = { ...SKILLS.roof, at: [pos.x, pos.y, pos.z], fire: !process.env.NOFIRE };
+    const r = play("stand", 1, step / 60, !!process.env.DEBUG, !!process.env.NOFIRE);
+    const hurt = Object.values(r.hurt).reduce((a, b) => a + b, 0);
+    rows.push({ spot: id, at: at.join(), stood: time(r.time), hurt, by: Object.entries(r.hurt).map(([k, v]) => `${k} ${v}`).join(" "), peak: r.peak, alive: r.alive });
+  }
+  console.table(rows);
+} else if (mode === "routes") failures = await routes();
 else if (mode === "runs") {
   const [who = "all", seeds = "1,2,3", minutes = "20"] = args;
   const names = who === "all" ? Object.keys(SKILLS) : who.split(",");
