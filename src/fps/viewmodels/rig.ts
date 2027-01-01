@@ -24,14 +24,16 @@ export interface Pose {
   heat?: number;
 }
 
+/** Held at the right, turned in just enough for the barrel to run towards the sight. */
+const turnIn = (id: ModelId) => (id === "serpiente" ? 0.075 : 0.06);
 function rest(id: ModelId) {
-  if (id === "serpiente") return new Vector3(0.186, -0.198, -0.624);
-  return id === "eclipse" ? new Vector3(0.155, -0.188, -0.61) : new Vector3(0.146, -0.159, -0.55);
+  if (id === "serpiente") return new Vector3(0.25, -0.212, -0.67);
+  return id === "eclipse" ? new Vector3(0.215, -0.2, -0.64) : new Vector3(0.2, -0.18, -0.6);
 }
 
 export function muzzleAtRest(id: ModelId) {
   return new Vector3(0, 0.01, specs[id].tip * 0.01)
-    .applyEuler(new Euler(0.039, id === "serpiente" ? 0.243 : 0.165, -0.034))
+    .applyEuler(new Euler(0.055, turnIn(id), -0.034))
     .add(rest(id))
     .toArray();
 }
@@ -170,8 +172,8 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
     impactDebris.animate(impact, offset);
     root.position.set(home.x * offset + sway * 0.01, home.y + bob * 0.01, home.z);
     root.rotation.set(
-      0.039 + kick * recoilProfile.up - pump * 0.049 - bounce * 0.037,
-      (rapid ? 0.243 : 0.165) * offset + sway * 0.007 + rattle * 0.007,
+      0.055 + kick * recoilProfile.up - pump * 0.049 - bounce * 0.037,
+      turnIn(id) * offset + sway * 0.007 + rattle * 0.007,
       -0.034 + sway * 0.013 + recoil * 0.009 + pump * 0.19 + rattle * 0.032 + bounce * 0.044,
     );
     gun.position.set(down * 4 + rattle * 0.29, -down * 39 + pump * 2.2, recoil - bounce * 2);
