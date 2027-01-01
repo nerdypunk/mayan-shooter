@@ -27,6 +27,9 @@ interface Trace {
 const TRACE_LIFE = 0.085;
 const RINGS = 12;
 
+/** Shared with the landing marks so their embers and smoke live in the same pool. */
+export const puffs = new Puffs();
+
 export function Vfx() {
   const cubes = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
@@ -38,8 +41,6 @@ export function Vfx() {
     () => Array.from({ length: RINGS }, () => ({ pos: new THREE.Vector3(), age: 1, radius: 0 })),
     [],
   );
-  const puffs = useMemo(() => new Puffs(), []);
-  useEffect(() => puffs.dispose, [puffs]);
   const direction = useMemo(() => new THREE.Vector3(), []);
   const o = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
@@ -178,14 +179,14 @@ export function Vfx() {
 
     n = 0;
     for (const wave of waves) {
-      if (wave.age >= 0.32) continue;
-      const k = wave.age / 0.32;
+      if (wave.age >= 0.24) continue;
+      const k = wave.age / 0.24;
       o.position.copy(wave.pos);
       o.quaternion.copy(camera.quaternion);
       o.scale.setScalar(wave.radius * (1 - 0.88 * (1 - k) ** 3));
       o.updateMatrix();
       r.setMatrixAt(n, o.matrix);
-      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(0.45 * (1 - k) ** 2));
+      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(0.26 * (1 - k) ** 2));
       wave.age += dt;
     }
     r.count = n;
@@ -211,8 +212,8 @@ export function Vfx() {
         />
       </instancedMesh>
       <instancedMesh ref={rings} args={[undefined, undefined, RINGS]} frustumCulled={false}>
-        <ringGeometry args={[0.92, 1, 16]} />
-        <meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+        <ringGeometry args={[0.86, 1, 48]} />
+        <meshBasicMaterial transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
       </instancedMesh>
     </>
   );
