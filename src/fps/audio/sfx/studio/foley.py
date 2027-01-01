@@ -74,12 +74,14 @@ def spray(out, at, span, n, gain):
 def impact(material):
     out = blank(0.55)
     if material == "stone":
-        add(out, 0, strike("stone", u(440, 680)), 0.86)
-        add(out, 0.002, burst(0.09, 1570, 13900, 0.011), 1.12)
-        add(out, 0.005, strike("stone", u(161, 218)), 0.75)
-        grit(out, 0.012, 0.17, 31, 910, 8200, 0.51)
+        add(out, 0, strike("stone", u(327, 481)), 0.91)
+        add(out, 0.002, burst(0.09, 850, 5100, 0.011), 0.42)
+        add(out, 0.005, strike("stone", u(121, 165)), 0.88)
+        add(out, 0.006, piston(u(54, 68), 0.043, 1.35), 1.73)
+        add(out, 0.008, burst(0.19, 181, 1370, 0.044), 0.83)
+        grit(out, 0.012, 0.17, 31, 230, 4210, 0.38)
         for d in u(0.06, 0.31, 8):
-            add(out, d, strike("stone", u(1210, 3100), 0.38), 0.14 * np.exp(-d * 5))
+            add(out, d, strike("stone", u(690, 1830), 0.38), 0.14 * np.exp(-d * 5))
     elif material in ("earth", "grass"):
         add(out, 0, burst(0.23, 74, 420, 0.035), 1.16)
         add(out, 0.003, burst(0.15, 260, 2300, 0.022), 0.66)
