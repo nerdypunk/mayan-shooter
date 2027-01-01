@@ -1,15 +1,14 @@
 import { SFX, originals } from "../index";
 import { combat, mix } from "../scene";
-import { Music } from "../../music";
-import { bakeStem, STEM_NAMES } from "../../score";
+import { audioFile, levels, stems } from "../../score";
 
-function fullScore(mixer) {
-  const music = new Music(mixer, () => {});
-  mixer.music.gain.value = 1.7;
-  for (const loop of STEM_NAMES) {
-    music.add({ loop, track: "plaza", channels: bakeStem("plaza", loop) });
-  }
-  music.setLevel(3);
+function fullScore(mixer, score) {
+  mixer.music.gain.value = 1.25;
+  score.forEach((buffer, i) => {
+    const src = new AudioBufferSourceNode(mixer.ctx, { buffer });
+    src.connect(new GainNode(mixer.ctx, {gain: levels[3][i]})).connect(mixer.music);
+    src.start();
+  });
 }
 
 function crowd() {
@@ -52,8 +51,12 @@ export async function verify(save) {
     }
   }));
   const report = { decoded: files.size };
+  const score = await Promise.all([...stems.map(s => `mandibula-${s}`),"dread"].map(async key => {
+    const r = await fetch(audioFile(key));
+    return ctx.decodeAudioData(await r.arrayBuffer());
+  }));
   for (const [name, events, duration] of [["combat", combat(), 14], ["crowd", crowd(), 9]]) {
-    const { buffer, max, counts } = await mix(events, duration, url => files.get(url), name === "crowd" ? fullScore : null);
+    const { buffer, max, counts } = await mix(events, duration, url => files.get(url), name === "crowd" ? m => fullScore(m, score) : null);
     const a = buffer.getChannelData(0), b = buffer.getChannelData(1);
     const stereo = new Float32Array(a.length * 2);
     let peak = 0;

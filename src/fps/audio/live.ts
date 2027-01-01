@@ -2,7 +2,7 @@
 import { useSettings } from "../core/settings";
 import type { Baked } from "./bake.worker";
 import { Mixer, type PlayOptions, type Voice } from "./mixer";
-import { FIRST_TRACK, Music } from "./music";
+import { Music, preloadMusic } from "./music";
 import { SFX } from "./sfx";
 
 let mixer: Mixer | null = null;
@@ -13,8 +13,7 @@ let worker: Worker | null = null;
 
 function store(b: Baked) {
   if (!mixer || !music) waiting.push(b);
-  else if ("sound" in b) mixer.addSound(b.sound, b.takes);
-  else music.add(b);
+  else mixer.addSound(b.sound, b.takes);
 }
 
 /** Downloads every recorded file at once; each name switches over from the synthesized sound as it arrives. */
@@ -42,10 +41,10 @@ function decode(m: Mixer) {
 /** Starts making and downloading the sounds, so they are ready before the first shot. */
 export function bakeAudio() {
   if (worker) return;
+  preloadMusic();
   download();
   worker = new Worker(new URL("./bake.worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (e: MessageEvent<Baked>) => store(e.data);
-  worker.postMessage(FIRST_TRACK);
   worker.onerror = (e) => console.warn("No sound: the audio worker failed.", e.message);
 }
 
@@ -54,12 +53,12 @@ export function unlockAudio() {
   if (!mixer) {
     const ctx = new AudioContext({ latencyHint: "interactive" });
     const m = (mixer = new Mixer(ctx));
-    music = new Music(m, (track) => worker?.postMessage(track));
+    music = new Music(m);
     const apply = () => {
       const { volume, musicVolume } = useSettings.getState();
       // Squared: the slider feels even from end to end.
       m.volume.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.02);
-      m.music.gain.setTargetAtTime(musicVolume ** 2 * 1.7, ctx.currentTime, 0.02);
+      m.music.gain.setTargetAtTime(musicVolume ** 2 * 1.25, ctx.currentTime, 0.02);
     };
     apply();
     useSettings.subscribe(apply);

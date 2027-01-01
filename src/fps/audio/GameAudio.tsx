@@ -1,7 +1,6 @@
 // Turns game events into sounds, and the state of the fight into music.
 import { useEffect } from "react";
 import type { Vector3 } from "three";
-import { ARENAS } from "../arenas/data";
 import { on } from "../core/events";
 import { getPhase, useSession, useView } from "../core/session";
 import { clock } from "../core/system";
@@ -10,7 +9,7 @@ import { LOW_HEALTH, useHud } from "../hud/state";
 import { player } from "../player/player";
 import { isBoss } from "../hud/bosses";
 import { bakeAudio, emitters, getMusic, playFirst, playSound, unlockAudio, type Emitter } from "./live";
-import { TRACK_NAMES, type TrackName } from "./score";
+import type { Run } from "./music";
 import type { PlayOptions, Voice } from "./mixer";
 import { surfaceAt } from "./surface";
 
@@ -23,17 +22,16 @@ function from(pos: Emitter["pos"], o: PlayOptions = {}): PlayOptions {
   return { ...o, distance, pan: Math.max(-0.85, Math.min(0.85, side)) };
 }
 
-/** How hard the music should push. */
-function fightLevel() {
-  const { arena } = useView.getState();
-  if (!arena) return 0;
-  const alive = enemies.filter((e) => e.arena === arena.id && e.state !== "dying");
-  if (!alive.length && arena.wave === 1) return 1;
-  const last = arena.wave >= arena.waves && arena.waves > 1;
-  return last || alive.length >= 10 || alive.some((e) => e.def.kind === "caldera" || isBoss(e.def.kind)) ? 3 : 2;
-}
+const survival = Object.values(import.meta.glob<{ useSurvival: { getState(): Run } }>(
+  "../encounters/survival.ts", { eager: true }
+))[0]?.useSurvival;
 
-const trackFor = (arena: string): TrackName => (TRACK_NAMES as string[]).includes(arena) ? (arena as TrackName) : "plaza";
+function runState(): Run {
+  if (survival) return survival.getState();
+  const { arena } = useView.getState();
+  const boss = enemies.find(e => e.state !== "dying" && isBoss(e.def.kind));
+  return { wave: arena?.wave ?? 0, pace: arena ? "surge" : "breather", eclipse: 0, powers: [], shards: 0, boss: boss?.id ?? null };
+}
 
 const TICK = 0.05;
 
@@ -76,7 +74,6 @@ function makeWatcher() {
   const surroundings = makeSurroundings();
   let idleAt = 0;
   let beatAt = 0;
-  let calmAt = 0;
   return () => {
     surroundings(getPhase() === "playing");
     if (getPhase() !== "playing") return;
@@ -92,7 +89,7 @@ function makeWatcher() {
     }
     for (const id of action.keys()) if (!seen.has(id)) action.delete(id);
 
-    if (clock.time < idleAt - 5) idleAt = beatAt = calmAt = 0; // a new run started the clock again
+    if (clock.time < idleAt - 5) idleAt = beatAt = 0; // a new run started the clock again
     if (idle.length && clock.time >= idleAt) {
       // A crowd growls more often, but not as often as it is bigger.
       idleAt = clock.time + (0.5 + Math.random() * 1.4) / Math.sqrt(1 + idle.length / 6);
@@ -105,12 +102,7 @@ function makeWatcher() {
       playSound("player.heart");
     }
 
-    const music = getMusic();
-    if (!music) return;
-    const want = fightLevel();
-    // Up at once; down only after the fight has stayed quieter for a while.
-    if (want >= music.level || want === 0) calmAt = clock.time + 4;
-    if (want > music.level || want === 0 || clock.time >= calmAt) music.setLevel(want);
+    getMusic()?.follow(runState(), enemies.filter(e => e.state !== "dying" && !e.passive).length, health, clock.time);
   };
 }
 
@@ -166,6 +158,7 @@ export function GameAudio() {
       on("enemy:attack", ({ kind, pos, attack }) => playFirst([`${kind}.attack.${attack}`, `${kind}.attack`], from(pos))),
       on("enemy:staggered", ({ kind, pos }) => say(kind, "stagger", pos)),
       on("enemy:died", ({ enemy, kind, pos, cause }) => {
+        getMusic()?.kill(clock.time);
         hurtAt.delete(enemy);
         say(kind, "death", pos);
         if (cause === "finisher") playSound("finisher.hit", { duck: 0.5 });
@@ -179,32 +172,27 @@ export function GameAudio() {
       }),
 
       on("player:hurt", () => playSound(useView.getState().armor > 0 ? "player.armor" : "player.hurt", { duck: 0.25 })),
-      on("player:died", () => playSound("player.death", { duck: 0.6 })),
+      on("player:died", () => {
+        getMusic()?.hit("death");
+        playSound("player.death", { duck: 0.6 });
+      }),
       on("player:jump", ({ double }) => playSound(double ? "player.airjump" : "player.jump")),
       on("player:land", ({ speed }) => playSound("player.land", { volume: Math.min(1, speed * 0.06) })),
       on("player:step", ({ sprinting }) => playFirst([`player.step.${surfaceAt(player.pos)}`, "player.step"], { volume: sprinting ? 1 : 0.75 })),
       on("player:mantle", () => playSound("player.mantle")),
       on("pickup:taken", ({ kind }) => playSound(`pickup.${kind}`)),
 
-      on("arena:locked", ({ arena }) => {
-        playSound("arena.lock", { duck: 0.3 });
-        getMusic()?.prepare(trackFor(arena));
-      }),
+      on("arena:locked", () => playSound("arena.lock", { duck: 0.3 })),
       on("arena:wave", ({ wave }) => void (wave > 1 && playSound("arena.wave", { duck: 0.3 }))),
-      on("arena:cleared", ({ arena }) => {
-        playSound("arena.clear", { duck: 0.5 });
-        // Have the next fight's track ready long before it starts.
-        const next = ARENAS[ARENAS.findIndex((a) => a.id === arena) + 1];
-        if (next) getMusic()?.prepare(trackFor(next.id));
-      }),
-      on("session:reset", () => getMusic()?.prepare(trackFor(ARENAS[0].id))),
+      on("arena:cleared", () => playSound("arena.clear", { duck: 0.5 })),
+      on("session:reset", () => getMusic()?.reset()),
       useView.subscribe((v, old) => {
         if (getPhase() === "playing" && v.weapons.length > old.weapons.length && old.weapons.length) playSound("pickup.weapon", { duck: 0.4 });
       }),
       useSession.subscribe(({ phase }) => {
         if (phase === "won") playSound("victory", { duck: 0.5 });
         const music = getMusic();
-        if (phase === "won") music?.setLevel(0);
+        if (phase === "won") music?.reset();
         music?.setMood(phase === "paused" || phase === "dead" ? phase : "play");
       }),
     ];
