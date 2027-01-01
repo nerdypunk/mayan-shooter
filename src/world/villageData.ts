@@ -134,7 +134,7 @@ export const FIELDS: { rect: [number, number, number, number]; crop: "maize" | "
   { rect: [-80, 98, -66, 118], crop: "agave" }, // agave (maguey) for fiber, as at Joya de Cerén
   // East ward
   { rect: [108, 84, 134, 122], crop: "maize" },
-  { rect: [70, 124, 96, 146], crop: "maize" },
+  { rect: [82, 124, 96, 146], crop: "maize" },
   // West ward
   { rect: [-140, 232, -112, 268], crop: "maize" },
   { rect: [-140, 318, -120, 346], crop: "agave" },
@@ -179,8 +179,8 @@ export function hearths(): [number, number][] {
   return out;
 }
 
-/** Half-carved stela in a sculptor's workshop, east of Structure 4. */
-export const WORKSHOP: [number, number] = [38, 72];
+/** Half-carved stela in a sculptor's workshop, west of the middle plaza. */
+export const WORKSHOP: [number, number] = [-24, 104];
 
 /** Village areas: no random trees, short grass. [minX, minZ, maxX, maxZ] */
 export const VILLAGE_RECTS: [number, number, number, number][] = [
