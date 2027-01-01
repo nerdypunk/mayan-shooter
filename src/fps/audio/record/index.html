@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copán — Sol negro</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="player.css">
+<body>
+<main>
+  <header>COPÁN <span>/</span> XIBALBÁ <small>OST&nbsp; 01</small><button id="lang">EN</button></header>
+  <section class="cover">
+    <div id="sun"><i></i></div>
+    <p id="meta"></p>
+    <h1></h1>
+    <div class="bar"><button id="play"></button><b id="clock"></b><small id="mode"></small></div>
+    <div class="wave">
+      <canvas></canvas>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+    </div>
+  </section>
+  <div id="modes"></div>
+  <section class="bank">
+    <div><p id="tracks"></p><div id="songs"></div></div>
+    <div id="desk">
+      <p id="sim"></p>
+      <button id="fight"></button>
+      <label><span id="volume"></span><input type="range" id="gain" min="0" max="100" value="72"></label>
+      <div id="hits"><button id="objective"></button><button id="death"></button></div>
+    </div>
+  </section>
+  <footer></footer>
+</main>
+<script type="module" src="./player.js"></script>
+</body>
+</html>
