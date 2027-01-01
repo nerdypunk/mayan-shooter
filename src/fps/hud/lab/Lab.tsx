@@ -124,7 +124,7 @@ const GROUPS: [string, Record<string, Action>][] = [
     },
     "goal-behind": () => setSurvival({ objective: goalAt(150, 60, -6, { es: "Rosalila", en: "Rosalila" }, "power", "blacksun") }),
     "goal-near": () => setSurvival({ objective: goalAt(8, 12, 0, { es: "Gran Plaza", en: "Great Plaza" }, "armor", null) }),
-    wave: () => emit("survival:wave", { wave: 10, name: { es: "Lluvia de Púas", en: "Rain of Spines" } }),
+    wave: () => emit("survival:wave", { wave: 10, id: "cielo", name: { es: "Lluvia de Púas", en: "Rain of Spines" } }),
     camping: () => setSurvival({ camping: !useSurvival.getState().camping }),
     "total-eclipse": () => (setSurvival({ eclipse: 1 }), emit("survival:eclipse", { level: 4 })),
     power: () => emit("pickup:taken", { kind: "eclipse", amount: 1, pos: P }),

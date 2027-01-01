@@ -11,7 +11,7 @@ import numpy as np
 import soundfile as sf
 from acoustics import RATE, band, rng
 from arsenal import LEVELS, weapon
-from bestiary import CALLS, SPECIES, creature
+from bestiary import KINDS, creature, cues
 from ringing import scan
 
 import world
@@ -28,9 +28,10 @@ def rms50(x):
 def master(x, db, name):
     loop = name.startswith("ambient.")
     gun = name.endswith(".fire") and not loop
-    x = band(x, 27, 11200 if gun else 6400)
-    x += (0.35 if gun else 0.72) * band(x, 42, 736)
-    if name.startswith(("hit.", "xp.", "pickup.", "ui.", "arena.", "tool.ready")):
+    near = name.split(".")[0] in KINDS or name.endswith(".windup")
+    x = band(x, 27, 11200 if gun or near else 6400)
+    x += (0.35 if gun else 0.15 if near else 0.72) * band(x, 42, 736)
+    if not near and name.startswith(("hit.", "xp.", "pickup.", "ui.", "arena.", "tool.ready")):
         x = band(x, 31, 2180)
     if loop:
         fade = np.linspace(0, np.pi / 2, RATE)
@@ -59,7 +60,7 @@ def render(task):
     elif name in world.LEVELS:
         x = world.world(name)
     else:
-        x = creature(*name.split("."))
+        x = creature(*name.split(".", 1))
     y = master(x, db, name)
     dest = BANK / (stem + ".ogg")
     stream = BytesIO()
@@ -74,11 +75,9 @@ def render(task):
 
 def jobs():
     for name, db in {**LEVELS, **foley.LEVELS, **world.LEVELS}.items():
-        yield name, db, 8 if name == "serpiente.fire" else 4
-    for kind in SPECIES:
-        for action, (db, *_) in CALLS.items():
-            boost = {"coloso": 3, "caldera": 1, "cria": -3}.get(kind, 0)
-            yield f"{kind}.{action}", db + boost, 4
+        yield name, db, {"serpiente.fire": 8, "jaguar.fire": 6, "jaguar.switch": 6}.get(name, 4)
+    for name, db in cues():
+        yield name, db, 4
 
 
 if __name__ == "__main__":

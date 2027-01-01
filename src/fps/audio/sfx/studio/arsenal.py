@@ -16,6 +16,7 @@ from acoustics import (
     room,
     shape,
     strike,
+    throat,
     u,
     wander,
 )
