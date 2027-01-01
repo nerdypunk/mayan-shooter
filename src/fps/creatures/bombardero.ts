@@ -1,29 +1,37 @@
-import { bone, joint, pit, shade, sides, type Sculpt } from "./rig";
-import { bronze, glass, slate } from "./skin";
+import { bone, bronze, glass, joint, muscle, pit, raw, shade, sides, slate, twitch, type Sculpt } from "./rig";
 
 export const bombardero: Sculpt = model => {
   const box = model.box.bind(model);
-  const rust = 0xb53b18, hide = 0x682d2d, rind = 0xd86813, fire = 0xff3000, heat = 0xffaa10;
+  const rust = 0x42141a, hide = 0x230e14, rind = 0x301f24, fire = 0xff3000, heat = 0xffaa10;
   const body = joint(model.root, 0, 9, 0);
   box(body, hide, 0, .1, 0, 15, 11, 14);
   box(body, rust, 0, 2, -1.5, 13, 12, 15);
   box(body, pit, 0, 3, -1, 13, 10, 12);
-  const gullet = joint(body, 0, -1.84, 4.6);
-  box(gullet, rind, 0, 0, 0, 11.2, 6.6, 7);
-  box(gullet, rust, 0, .86, 1, 13, 3.34, 6);
-  box(gullet, bronze, 0, -.4, 3.4, 9, .59, 1);
-  box(body, pit, 0, 1.3, 6.3, 13.7, 3, 4);
+  const gullet = joint(body, 0, -3.81, 5.4);
+  box(gullet, rind, 0, 0, 0, 11.2, 3.8, 8.1, -.12);
+  box(gullet, muscle, 0, .86, 1, 12.3, 1.6, 7.74, -.12);
+  box(gullet, bronze, 0, -.4, 3.4, 9, .59, 1, -.12);
+  box(body, pit, 0, -.1, 6.3, 13.7, 5.7, 4);
+  box(body, raw, -.32, -.53, 8.45, 7.19, 4.62, .83, .21);
+  box(body, pit, -.19, -.4, 8.83, 6.8, 3.9, .66, -.19);
+  box(body, fire, -.35, -.42, 9.1, 2.31, 3.4, .63, .38, 0, true);
+  box(gullet, raw, 1.5, .94, 4.51, 2.12, .97, 3.74, .13, .36);
+  box(gullet, muscle, 2.19, -.45, 6.51, 1.82, 3.61, .92, .38, -.24);
+  model.leak(gullet, 2.56, -1.61, 6.76, 3.57);
   box(body, hide, 0, 3.25, 6.1, 11, 2.43, 5);
   box(body, rust, 0, 4.2, 6.44, 7.7, 1.84, 4.5);
   for (let i = -4; i <= 4; i++) {
-    box(body, i % 2 ? bone : shade, i * 1.37, 1.82, 8.33, .78, i % 2 ? 2.17 : 1.54, .8, -.06 * i);
-    box(gullet, shade, i * 1.24, 2.44, 3.77, .56, 1.81, .73);
+    const h = 1.1 + (i * i + i + 10) % 7 * .38;
+    box(body, i % 2 ? bone : shade, i * 1.37, 2.49 - h * .41, 9.41, .72, h, .89, -.09 * i, -.25);
+    if (i !== 2) box(gullet, shade, i * 1.24, 2.12, 4.29, .56, 1.3 + (i + 4) % 3 * .62, .73, i * .09, -.34);
   }
   const barrel = joint(body, 0, 5, -2.5);
   box(barrel, glass, 0, 2, 0, 9.8, 8, 9.8);
   box(barrel, fire, 0, 5, 0, 8, 9.43, 8, 0, 0, true);
-  box(barrel, heat, 0, 6.94, 3.71, 4.51, 4.51, 1.1, .78, 0, true);
-  box(barrel, 0xffdd46, 0, 6.94, 4.36, 2.5, 2.5, .64, .78, 0, true);
+  box(barrel, heat, 0, 6.94, 3.71, 3.83, 5.21, 1.1, .31, 0, true);
+  box(barrel, 0xffdd46, 0, 6.94, 4.36, 1.2, 4.14, .64, -.46, 0, true);
+  model.leak(barrel, -1.74, 9.71, .42, 7.27, true);
+  model.leak(barrel, 1.41, 10, 1.52, 5.86, true);
   model.weakPoint = joint(barrel, 0, 7.74, 3.95);
   const petals = Array.from({ length: 8 }, (_, i) => {
     const pivot = joint(barrel, 0, 1, 0);
@@ -33,7 +41,7 @@ export const bombardero: Sculpt = model => {
     box(rib, slate, 0, h / 2, .38, 3.7, h, 2.24);
     box(rib, glass, 0, h * .46, 1.19, 2.9, h * .87, 1.41);
     box(rib, rust, 0, h - 1, .79, 3.98, 2.55, 2.59);
-    box(rib, rind, 0, h, .8, 3.96, .53, 2.75);
+    if (i !== 0 && i !== 5) box(rib, shade, .46, h + .39, .8, 1.16, 2.93, 1.11, i * .08, .4);
     box(rib, fire, 0, h * .51, 2, .55, h * .49, .4, 0, 0, true);
     if (i > 1 && i < 7) box(rib, heat, 0, h + .11, -.43, 2.67, .64, 1.02, 0, 0, true);
     return rib;
@@ -44,10 +52,11 @@ export const bombardero: Sculpt = model => {
   const legs = sides.map(s => {
     box(body, pit, s * 1.7, 4.77, 8.25, 1.35, 1.15, 1.2);
     box(body, glass, s * 5.2, 4.48, 5.83, 4.45, 4.7, 4.2, s * .41);
-    box(body, heat, s * 5.25, 4.66, 7.93, 3.27, 1.86, .78, s * .38, 0, true);
-    box(body, pit, s * 5.27, 4.7, 8.44, .71, 1.78, .44);
+    box(body, heat, s * 5.25, 4.66, 7.93, 2.61, .53, .78, s * .38, 0, true);
     box(body, rind, s * 5.4, 5.98, 7.51, 5.2, 1.22, 1.92, s * .41);
     box(body, shade, s * 6.61, 2.1, 7.7, 1.42, 4.7, 1.62, -s * .25);
+    box(body, bone, s * 6.23, .19, 8.88, 1.48, s > 0 ? 5.41 : 3.31, 1.5, -s * .14, -.31);
+    if (s > 0) box(body, bone, 5.48, -2.81, 9.78, .74, 2.71, .95, -.51, .29);
     for (let i = 0; i < 4; i++) {
       box(body, slate, s * 6.2, 4.5, 2.5 - i * 3.22, 3.61, 6.6, 3, -s * .47, -.48);
       box(body, fire, s * 8.07, 4.62, 2.5 - i * 3.22, .86, 3.66, 1.16, -s * .47, -.48, true);
@@ -68,7 +77,9 @@ export const bombardero: Sculpt = model => {
     const hop = Math.max(0, Math.sin(stride * .72)) * run;
     body.position.y = 9 + .32 * breathe + hop * 2.9 - 1.7 * load + strike * .8 - stun * 2.5;
     body.rotation.x = -.11 * hop - .12 * strike - .17 * flinch + .19 * stun;
-    body.rotation.z = .27 * flinch;
+    body.rotation.z = .27 * flinch + .09 * twitch(t);
+    gullet.rotation.z = -.08 + .11 * twitch(t * 1.22);
+    gullet.rotation.x = .13 + .08 * breathe + .34 * load;
     barrel.rotation.x = .1 + .04 * breathe + .46 * load - .31 * strike + .23 * stun;
     barrel.position.y = 5 + load * 2.1 - strike * 2.6;
     payload.scale.setScalar(.18 + .07 * breathe + load * .96);

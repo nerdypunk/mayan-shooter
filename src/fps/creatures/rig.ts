@@ -2,9 +2,10 @@ import {
   BoxGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4,
   Object3D, Sphere, Vector3,
 } from "three";
-import { glass, skin } from "./skin";
+import { skin } from "./skin";
 export const bone = 0xc7a07b, shade = 0x794b3e, pit = 0x0e0a10, gold = 0x5e4136;
 export const muscle = 0x57151b, clot = 0x270c12, raw = 0x9b1421;
+export const glass = 0x18121e, slate = 0x30292c, stone = 0x443534, bronze = 0x412224;
 
 export type Pose = "idle" | "move" | "windup" | "attack" | "hit" | "stagger" | "death";
 export type Motion = {
