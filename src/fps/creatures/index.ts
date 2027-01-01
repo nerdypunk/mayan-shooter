@@ -7,6 +7,8 @@ import { escudo } from "./escudo";
 import { bombardero } from "./bombardero";
 import { invocador } from "./invocador";
 import { coloso } from "./coloso";
+import { guerrero } from "./guerrero";
+import type { Pile } from "./pile";
 import { createRig } from "./rig";
 import { rusher } from "./rusher";
 
@@ -21,11 +23,12 @@ export const profiles = {
   bombardero: { sculpt: bombardero, scale: .1, windup: 1.1, radius: .83, height: 2.52, weakRadius: .4 },
   invocador: { sculpt: invocador, scale: .085, windup: 1.25, radius: .52, height: 2.38, weakRadius: .36 },
   coloso: { sculpt: coloso, scale: .16, windup: 1.35, radius: 2.16, height: 6.9, weakRadius: .82 },
+  guerrero: { sculpt: guerrero, scale: .05, windup: .42, radius: .42, height: 2.05, weakRadius: .25 },
 } as const;
 
 export type Kind = keyof typeof profiles;
 
-export function createCreature(kind: Kind, capacity = 1) {
+export function createCreature(kind: Kind, pile?: Pile) {
   const profile = profiles[kind];
-  return createRig(profile.sculpt, profile.scale, profile.windup, capacity);
+  return createRig(profile.sculpt, profile.scale, profile.windup, pile);
 }

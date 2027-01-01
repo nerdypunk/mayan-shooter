@@ -1,0 +1,13 @@
+file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/common/WaitTask.js:50
+            this.#timeoutError = new TimeoutError(`Waiting failed: ${options.timeout}ms exceeded`);
+                                 ^
+
+TimeoutError: Waiting failed: 300000ms exceeded
+    at new WaitTask (file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/common/WaitTask.js:50:34)
+    at IsolatedWorld.waitForFunction (file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/api/Realm.js:49:26)
+    at CdpFrame.waitForFunction (file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/api/Frame.js:585:43)
+    at CdpFrame.<anonymous> (file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:101:27)
+    at CdpPage.waitForFunction (file:///workspace/mayan-shooter/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:1522:33)
+    at file:///home/user/.capy/work/prof.mjs:132:12
+
+Node.js v24.24.0

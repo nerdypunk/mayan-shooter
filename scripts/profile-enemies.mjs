@@ -2,7 +2,7 @@
 // What a crowd costs: draw calls, triangles and main-thread milliseconds with 0, 12, 24 and 40 enemies,
 // the worst frame of a wave arriving and of everybody dying at once. Same seed and same clock every time,
 // so two builds can be compared, pictures included.
-// Usage: npm run build && node scripts/profile-enemies.mjs [dist] [--shots dir] [--cpu file.cpuprofile [--part steady|arriving|dying]] [--counts 12,24,40] [--rounds 5]
+// Usage: npm run build && node scripts/profile-enemies.mjs [dist] [--shots dir] [--cpu file.cpuprofile [--part steady|arriving|dying]] [--counts 12,24,40] [--rounds 5] [--boss coloso] [--size 960x540]
 // The graphics card is left out: while measuring, draws are counted but not made.
 import http from "node:http";
 import fs from "node:fs";
@@ -21,7 +21,9 @@ const part = option("--part") ?? "steady";
 const counts = (option("--counts") ?? "0,12,24,40").split(",").map(Number);
 /** The whole thing this many times; the table has the middle one of each number. */
 const ROUNDS = Number(option("--rounds") ?? 5);
-const KINDS = (option("--kinds") ?? "ascua,astilla,puas,escudo,acechador,bombardero,caldera,cria,invocador").split(",");
+/** One of these on top of the crowd. */
+const BOSS = option("--boss");
+const KINDS = (option("--kinds") ?? "ascua,astilla,puas,guerrero,escudo,acechador,bombardero,caldera,cria,invocador").split(",");
 const DIST = path.resolve(args[0] ?? "dist");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2" };
 
@@ -39,7 +41,7 @@ const browser = await puppeteer.launch({
   channel: process.env.CHROME_PATH ? undefined : "chrome",
   headless: true,
   args: ["--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--mute-audio", "--disable-dev-shm-usage", "--js-flags=--expose-gc"],
-  defaultViewport: { width: 960, height: 540 },
+  defaultViewport: (([width, height]) => ({ width, height }))((option("--size") ?? "960x540").split("x").map(Number)),
   protocolTimeout: 600000,
 });
 
@@ -107,7 +109,7 @@ function harness() {
 }
 
 /** The crowd of a count: same places every time, the big ones and the small ones mixed. */
-function crowd(count, kinds, passive) {
+function crowd(count, kinds, passive, boss) {
   const f = window.fps, from = window.harness.real();
   for (let i = 0; i < count; i++) {
     const a = i * 2.39996, r = 7 + 24 * Math.sqrt((i + 0.5) / count);
@@ -116,6 +118,7 @@ function crowd(count, kinds, passive) {
     const kind = kinds[i % kinds.length];
     f.spawnEnemy(kind, x, kind === "puas" ? 4.5 : 8, z, { passive, yaw: Math.atan2(x - f.player.pos.x, z - f.player.pos.z) });
   }
+  if (boss) f.spawnEnemy(boss, f.player.pos.x + 3, 8, f.player.pos.z - 16, { passive, yaw: Math.PI });
   return window.harness.real() - from;
 }
 
@@ -170,8 +173,11 @@ const shot = async (name) => {
   fs.mkdirSync(shots, { recursive: true });
   await page.evaluate(() => (window.harness.gpu.draw = true));
   const data = await page.evaluate(() => {
-    window.harness.now -= 1000 / 60;
-    window.harness.frame();
+    // Twice: the first one drawn can find a canvas that has just changed size.
+    for (let i = 0; i < 2; i++) {
+      window.harness.now -= 1000 / 60;
+      window.harness.frame();
+    }
     return document.querySelector("canvas").toDataURL("image/png");
   });
   await page.evaluate(() => (window.harness.gpu.draw = false));
@@ -191,7 +197,7 @@ for (let round = 0; round < ROUNDS; round++) for (const passive of [true, false]
     await page.evaluate(() => window.harness.clear());
     await step(20);
     await record("arriving");
-    const arrival = await page.evaluate(crowd, count, KINDS, passive);
+    const arrival = await page.evaluate(crowd, count, KINDS, passive, count ? BOSS : null);
     const wave = await step(12);
     await save("arriving");
     await step(passive ? 90 : 60);

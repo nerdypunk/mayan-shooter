@@ -44,12 +44,9 @@ worldSkin.onBeforeRender = renderer => {
 worldSkin.onBeforeCompile = (shader, renderer) => {
   skin.onBeforeCompile(shader, renderer);
   shader.uniforms.probes = { value: lighting };
-  // All creatures share one mesh, so the number of a box changes as others come and go. Its place in its
-  // own creature doesn't: it comes in finish.z, over the row of its light.
-  shader.vertexShader = shader.vertexShader.replaceAll("gl_InstanceID", "(int(finish.z + .5) / 256)");
   shader.fragmentShader = "uniform highp sampler2D probes;\n" + shader.fragmentShader
     .replace("#include <lights_fragment_begin>", `
-      int row = min(int(vFinish.z + .5) % 256, textureSize(probes, 0).y - 1);
+      int row = min(int(vFinish.z + .5), textureSize(probes, 0).y - 1);
       vec3 sky = texelFetch(probes, ivec2(0, row), 0).rgb;
       vec3 ground = texelFetch(probes, ivec2(1, row), 0).rgb;
       vec3 geometryPosition = -vViewPosition;

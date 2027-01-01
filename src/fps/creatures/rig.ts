@@ -1,8 +1,10 @@
 import {
-  BoxGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4,
-  Object3D, Sphere, Vector3,
+  Color, Matrix4, Object3D, Quaternion, Vector3,
 } from "three";
-import { skin } from "./skin";
+import { Pile } from "./pile";
+import { Form } from "./skin";
+import { Body, readGait, readJoints, type Anatomy } from "./body";
+
 export const bone = 0xc7a07b, shade = 0x794b3e, pit = 0x0e0a10, gold = 0x5e4136;
 export const muscle = 0x57151b, clot = 0x270c12, raw = 0x9b1421;
 export const glass = 0x18121e, slate = 0x30292c, stone = 0x443534, bronze = 0x412224;
@@ -22,14 +24,28 @@ export type Motion = {
   move?: number;
   probeRow?: number;
   center?: number;
+  /** Who this is, when one rig draws several. */
+  id?: number;
+  /** Seconds, never resetting. With it the body has weight, plants its feet and remembers its wounds. */
+  clock?: number;
+  /** Where the feet are and where it faces, in the world. Without them it walks on the spot. */
+  place?: Vector3;
+  yaw?: number;
+  airborne?: boolean;
 };
 
 export const sides = [-1, 1];
 const temp = new Object3D();
 const world = new Matrix4();
 const tint = new Color();
-const amber = new Color(0xff9b15), white = new Color(0xfff9ca), red = new Color(0xff3821);
+const amber = new Color(0xb8480f), white = new Color(0xfff9ca), red = new Color(0xff3821);
 const viscera = [new Color(clot), new Color(raw), new Color(muscle), new Color(0x390511)];
+
+/** Pale, warm and dull: bone, whatever its exact tone. */
+function isBone(color: number) {
+  const r = color >> 16, g = color >> 8 & 255, b = color & 255;
+  return r >= 0x70 && r >= g && g >= b && (r - b) / r > .05 && (r - b) / r < .56;
+}
 
 export function twitch(t: number) {
   return Math.sin(t * 43) * Math.pow(Math.max(0, Math.sin(t * 3.6 + .92 * Math.sin(t * 1.7))), 14);
@@ -47,7 +63,7 @@ export class Sculpture {
   weakPoint!: Object3D;
   secondPoint?: Object3D;
   vents: { part: Object3D; x: number; y: number; z: number; smoke: boolean; travel: number }[] = [];
-  blocks: { part: Object3D; matrix: Matrix4; color: Color; glow: boolean; finish: number; size: number }[] = [];
+  blocks: { part: Object3D; matrix: Matrix4; color: Color; glow: boolean; finish: number; size: number; thick: number; form: Form }[] = [];
 
   box(part: Object3D, color: number, x: number, y: number, z: number,
       w: number, h: number, d: number, roll = 0, pitch = 0, glow = false) {
@@ -56,8 +72,10 @@ export class Sculpture {
     temp.scale.set(w, h, d);
     temp.updateMatrix();
     const size = Math.sqrt(Math.max(w * h, w * d, d * h));
-    const finish = color === bone || color === shade ? .63 : color === glass || color === pit ? .18 : color === gold ? .31 : .28;
-    this.blocks.push({ part, matrix: temp.matrix.clone(), color: new Color(color), glow, finish, size });
+    const thick = w + h + d - Math.max(w, h, d) - Math.min(w, h, d);
+    const ivory = isBone(color);
+    const finish = ivory ? .63 : color === glass || color === pit ? .18 : color === gold ? .31 : .28;
+    this.blocks.push({ part, matrix: temp.matrix.clone(), color: new Color(color), glow, finish, size, thick, form: Form.flesh });
   }
 
   leak(parent: Object3D, x: number, y: number, z: number, travel: number, smoke = false) {
@@ -88,140 +106,253 @@ export class Sculpture {
 }
 
 export type Movement = {
-  t: number; stride: number; run: number; breathe: number;
+  /** Seconds in the current state. */
+  t: number;
+  /** Seconds alive, never going back: for what turns or sways without end. */
+  life?: number;
+  stride: number; run: number; breathe: number;
   load: number; strike: number; flinch: number; stun: number; phase: number;
   exposed?: readonly boolean[]; move?: number;
 };
 export type Sculpt = (model: Sculpture) => (motion: Movement) => void;
-
-function batch(count: number) {
-  const cube = new BoxGeometry();
-  const finish = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
-  cube.setAttribute("finish", finish.setUsage(DynamicDrawUsage));
-  const mesh = new InstancedMesh(cube, skin, count);
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  mesh.setColorAt(0, white);
-  mesh.instanceColor!.setUsage(DynamicDrawUsage);
-  return { mesh, finish };
-}
 
 const smooth = (a: number, b: number, x: number) => {
   const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return u * u * (3 - 2 * u);
 };
 
-export function createRig(sculpt: Sculpt, scale: number, charge: number, capacity = 1) {
+/** Pieces that fly off one creature when it dies, and that shots knock off it while it lives. */
+const MOST_TORN = 14, MOST_CHIPPED = 12;
+/** Long bones get knuckles; small ones that end in nothing are teeth, claws and horns, and get a point. */
+function shapeBones(model: Sculpture) {
+  const bones = model.blocks.filter(b => b.finish === .63 && !b.glow).map(b => {
+    const e = b.matrix.elements;
+    const sides = [0, 4, 8].map(k => Math.hypot(e[k], e[k + 1], e[k + 2]));
+    const long = Math.max(...sides), k = sides.indexOf(long) * 4;
+    const [thin, thick] = sides.filter((_, i) => i * 4 !== k).sort((a, b) => a - b);
+    const middle = new Vector3(e[12], e[13], e[14]), half = new Vector3(e[k], e[k + 1], e[k + 2]).multiplyScalar(.5);
+    return { b, long, thin, thick, ends: [middle.clone().sub(half), middle.clone().add(half)], up: middle.dot(half) >= 0 };
+  });
+  for (const bone of bones) {
+    const { b, long, thin, thick, ends, up } = bone;
+    if (long < Math.sqrt(thin * thick) * 1.5 || thick > thin * 2.3) continue;
+    const tip = ends[up ? 1 : 0];
+    const carriesOn = bones.some(o => o !== bone && o.b.part === b.part && o.ends.some(end => end.distanceTo(tip) < thick * .8));
+    b.form = long > 6.5 ? Form.shaft : carriesOn ? Form.flesh : up ? Form.spikeUp : Form.spikeDown;
+  }
+}
+const anatomies = new WeakMap<Sculpt, Anatomy>();
+const fell = new Matrix4(), lean = new Quaternion(), axis = new Vector3();
+
+/** Pieces smaller than this go, next to their distance: about 1.5 pixels up close, 7 from 22 m on. */
+const SPECK = .002, CRUMB = .0095;
+/** Pieces thicker than these, next to their distance, get the full round shape or the middle one: about 24 and 12 pixels. */
+const LARGE = .032, FAIR = .016;
+
+/** From here on a creature thinks of a new pose this many times a second at most; it still moves every frame. */
+const CALM = 14, POSES = 32;
+
+/** Poses creatures of one kind, one after another, into a pile that other kinds can share. */
+export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = new Pile()) {
   const model = new Sculpture();
   const animate = sculpt(model);
-  const { mesh, finish } = batch(model.blocks.length * capacity);
-  mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), Math.max(5, scale * 52));
-  mesh.frustumCulled = capacity === 1;
-  const group = new Group();
+  shapeBones(model);
   const weakPoint = new Vector3();
   const secondPoint = new Vector3();
-  group.add(mesh);
   model.root.scale.setScalar(scale);
+  const joints: Object3D[] = [];
+  const vents = new Set(model.vents.map(v => v.part));
+  model.root.traverse(part => { if (part !== model.root && !vents.has(part)) joints.push(part); });
+  let anatomy = anatomies.get(sculpt);
+  if (!anatomy) anatomies.set(sculpt, anatomy = readGait(model, joints, animate, scale));
+  const shared = anatomy;
+  // What can come off: a few pieces spread over the body, whatever the number of parts.
+  const order = model.blocks.map((_, i) => i).filter(i => !model.blocks[i].glow && !vents.has(model.blocks[i].part))
+    .sort((a, b) => a * .618 % 1 - b * .618 % 1);
+  const torn = new Set(order.filter(i => model.blocks[i].size > 1 && model.blocks[i].size < 7).slice(0, MOST_TORN));
+  const chipped = new Map(order.filter(i => model.blocks[i].size < 3.2).slice(0, MOST_CHIPPED)
+    .map((i, n) => [i, .12 + .8 * n / MOST_CHIPPED]));
+  const parts: Object3D[] = [];
+  model.root.traverse(part => void parts.push(part));
+  const owner = model.blocks.map(b => parts.indexOf(b.part));
+  const placed = parts.map(() => new Matrix4());
+  /** Per part: -1 hidden, else how much of it has dissolved. */
+  const shown = new Float32Array(parts.length);
+  const wound = new Vector3();
+  const rest = readJoints(joints);
+  const bodies = new Map<number, Body>();
+  const bodyOf = (id: number) => {
+    let body = bodies.get(id);
+    if (!body) bodies.set(id, body = new Body(model, joints, shared, scale, id, rest));
+    return body;
+  };
 
   function append(input: Motion, placement?: Matrix4) {
-    const { state, time: t } = input;
-    const hitAge = state === "hit" ? t : input.hitAge ?? Infinity;
-    const run = state === "move" ? Math.min(1, Math.abs(input.velocity) * .45) : 0;
-    const stride = t * (6 + Math.min(12, Math.abs(input.velocity)));
-    const breathe = .77 * Math.sin(t * 3.1) + .18 * Math.sin(t * 6.2) + .4 * twitch(t);
-    const release = smooth(0, .07, t);
-    const load = state === "windup" ? smooth(0, charge * .8, t) : state === "attack" ? 1 - release : 0;
-    const strike = state === "attack" ? release * (1 - smooth(.1, .41, t)) : 0;
-    const flinch = 1 - smooth(.025, .27, hitAge);
-    const stun = state === "stagger" ? smooth(0, .1, t) : 0;
-    const burst = state === "death" ? t : 0;
-    if (burst >= 1) return;
-    model.root.rotation.y = input.facing;
-    animate({ t, stride, run, breathe, load, strike, flinch, stun, phase: input.phase ?? 1,
-      exposed: input.exposed, move: input.move });
-    model.exhaust(t, input.distance ?? 0);
-    model.root.updateMatrixWorld();
-    weakPoint.setFromMatrixPosition(model.weakPoint.matrixWorld);
-    if (model.secondPoint) secondPoint.setFromMatrixPosition(model.secondPoint.matrixWorld);
-    const pulse = stun * (.65 + Math.sin(t * 13) * .35);
-    const flash = 1 - smooth(0, .1, state === "death" ? t : hitAge);
+    const { state, time } = input;
+    const body = input.clock === undefined ? null : bodyOf(input.id ?? 0);
+    const hitAge = state === "hit" ? time : input.hitAge ?? Infinity;
     const far = input.distance ?? 0;
-    const lod = far > 28 ? 3.05 : far > 15 ? 1.9 : 0;
+    const release = smooth(0, .07, time);
+    // Most of the wind-up shows in its first third; the rest is strain.
+    const load = state === "windup" ? .84 * smooth(0, charge * .34, time) + .26 * smooth(charge * .3, charge * .95, time)
+      : state === "attack" ? 1.1 * (1 - release) : 0;
+    const strike = state === "attack" ? release * (1 - smooth(.1, .41, time)) : 0;
+    const flinch = 1 - smooth(.025, .27, hitAge);
+    const burst = state === "death" ? time : 0;
+    const stun = state === "stagger" ? smooth(0, .1, time) : state === "death" ? smooth(0, .09, time) : 0;
+    if (burst >= 1) return;
+    const beat = body && far > CALM && !burst && hitAge > .4 && !body.hits.length
+      ? Math.floor(input.clock! * POSES + (input.id ?? 0) * .5) : -1;
+    const held = body && beat >= 0 && body.beat === beat ? body.held : null;
+    if (held) body!.seen = true;
+    else {
+      model.root.rotation.y = input.facing;
+      const pose: Movement = {
+        t: time, stride: time * (6 + Math.min(12, Math.abs(input.velocity))),
+        run: state === "move" ? Math.min(1, Math.abs(input.velocity) * .45) : 0,
+        breathe: .77 * Math.sin(time * 3.1) + .18 * Math.sin(time * 6.2) + .4 * twitch(time),
+        load, strike, flinch: body ? flinch * .45 : flinch, stun,
+        phase: input.phase ?? 1, exposed: input.exposed, move: input.move,
+      };
+      if (body) body.begin(input, pose);
+      animate(pose);
+      model.exhaust(pose.life ?? time, far);
+      if (body) body.settle(input, pose, 1 - (shared.height < 1 ? smooth(13, 18, far) : smooth(25, 32, far)));
+      else model.root.updateMatrixWorld();
+      weakPoint.setFromMatrixPosition(model.weakPoint.matrixWorld);
+      if (model.secondPoint) secondPoint.setFromMatrixPosition(model.secondPoint.matrixWorld);
+      parts.forEach((part, i) => void (shown[i] = part.visible ? part.userData.dissolve ?? 0 : -1));
+      if (body) {
+        body.beat = beat;
+        if (beat >= 0) body.hold(parts, shown);
+      }
+    }
+    if (held) shown.set(body!.shown);
+    const pulse = state === "stagger" ? stun * (.5 + Math.sin(time * 9) * .5) : 0;
+    const flash = state === "death" ? 0 : 1 - smooth(0, .09, hitAge);
+    const cut = far * (SPECK + (CRUMB - SPECK) * smooth(8, 22, far));
+    const stretch = 1 + (.77 * smooth(15, 35, far) + .8 * load) * smooth(12, 17, far);
     const lost = 1 - (input.health ?? 1);
+    const struck = body && hitAge < .3 ? body.struck : null;
+    // A dying body goes over the way the last shot pushed it.
+    if (burst) {
+      const fall = body?.fall ?? axis.set(0, 0, -1);
+      const u = Math.min(1, burst / .3);
+      lean.setFromAxisAngle(axis.set(fall.z, 0, -fall.x), 1.32 * u * u);
+      fell.makeRotationFromQuaternion(lean);
+      const slide = .9 * (1 - (1 - Math.min(1, burst * 2.4)) ** 2);
+      fell.setPosition(fall.x * slide, 0, fall.z * slide);
+    }
+    // Alive, every piece goes from its joint to the world in one step.
+    const direct = !burst;
+    if (direct) for (let i = 0; i < parts.length; i++) {
+      if (held) placed[i].fromArray(held, i * 16);
+      else placed[i].copy(parts[i].matrixWorld);
+      if (placement) placed[i].premultiply(placement);
+    }
+    if (struck) {
+      wound.copy(struck);
+      if (placement) wound.applyMatrix4(placement);
+    }
     for (let i = 0; i < model.blocks.length; i++) {
       const b = model.blocks[i];
       const width = b.size * scale;
-      if (!b.part.visible || (!b.glow && b.size < lod * (b.finish === .63 ? .74 : 1))) continue;
-      const fragile = !b.glow && b.size < 3.2 && i % 3 === 0;
-      const threshold = .12 + ((i * 71) % 81) * .01;
-      const broken = fragile && lost > threshold;
+      // Bone is pale and shows from further away.
+      const least = b.glow ? 0 : cut * (b.finish === .63 ? .74 : 1);
+      const dissolved = shown[owner[i]];
+      if (dissolved < 0 || width <= least) continue;
+      const threshold = chipped.get(i) ?? 1;
+      const broken = lost > threshold;
       if (!burst && broken && (hitAge >= .38 || lost - threshold > .3)) continue;
-      world.multiplyMatrices(b.part.matrixWorld, b.matrix);
-      if (b.glow && lod > 0 && width < .25) {
-        const stretch = 1 + .77 * smooth(15, 35, far);
-        temp.scale.setScalar(stretch);
-        world.scale(temp.scale);
-      }
-      // Death: the body drops where it stood, limb by limb, and only a third of it tears loose.
-      const torn = burst > 0 && !b.glow && i % 3 === 1 && b.size < 9;
-      if (burst && !torn) {
+      const chip = broken && hitAge < .38;
+      world.multiplyMatrices(direct && !chip ? placed[owner[i]] : b.part.matrixWorld, b.matrix);
+      // It shrinks away before it is gone, so nothing pops.
+      const k = b.glow ? (width < .25 ? stretch : 1) : Math.min(1, (width - least) / (.25 * least));
+      if (k !== 1) {
         const v = world.elements;
-        const drop = Math.max(0, burst - (i % 6) * .025);
-        const fallen = Math.max(.05 + width * .18 + (i % 5) * .035, v[13] - 11 * drop * drop);
-        const spread = 1 + .32 * smooth(.05, .5, burst);
+        for (let j = 0; j < 11; j++) v[j] *= k;
+      }
+      // Death: the body topples limb by limb, and a few pieces tear loose.
+      const loose = burst > 0 && torn.has(i);
+      if (burst && !loose) {
+        world.premultiply(fell);
+        const v = world.elements;
+        const drop = Math.max(0, burst - .1 - (i % 6) * .025);
+        const fallen = Math.max(.04 + width * .2 + (i % 5) * .02, v[13] - 9 * drop * drop);
+        const spread = 1 + .12 * smooth(.2, .5, burst);
         const slump = v[13] > 0 ? fallen / v[13] : 1;
         v[12] *= spread;
         v[14] *= spread;
         // Flattens as it lands.
-        const flat = 1 - .55 * smooth(.15, .6, burst) * (1 - Math.min(1, slump));
+        const flat = 1 - .4 * smooth(.2, .6, burst) * (1 - Math.min(1, slump));
         v[1] *= flat; v[5] *= flat; v[9] *= flat;
         v[13] = fallen;
-      } else if (torn || (hitAge < .38 && broken)) {
+      } else if (loose || chip) {
+        // It keeps its own shape and tumbles away from the body, mostly the way the shot was going.
         const age = burst || hitAge * 2.6;
         const angle = i * 2.39996;
-        const radius = (1 - (1 - age) ** 3) * (.3 + i % 7 * .17) * (burst ? 1 : .48);
         const v = world.elements;
-        const y = Math.max(.04, v[13] + age * (1.6 + i % 4 * .8 - age * 13));
-        temp.position.set(v[12] + radius * Math.sin(angle), y, v[14] + radius * Math.cos(angle));
-        const spin = Math.min(age, .45) * 7;
-        temp.rotation.set(spin * (i % 2 ? 1 : -1) + angle, spin, angle);
-        const chunk = scale * (.7 + i % 5 * .3) * (burst ? 1 : .46);
-        temp.scale.set(chunk, chunk * (i % 3 ? 1.2 : 2), chunk * .8);
+        const x = v[12], y = v[13], z = v[14];
+        const reach = (1 - (1 - age) ** 3) * (.35 + i % 7 * .19) * (burst ? 1 : .5);
+        const along = body ? body.fall : axis.set(0, 0, 0);
+        const spin = Math.min(age, .5) * (7 + i % 5 * 2);
+        temp.position.set(0, 0, 0);
+        temp.rotation.set(spin * (i % 2 ? 1 : -1), spin * .4, spin * .7);
+        temp.scale.setScalar(1);
         temp.updateMatrix();
-        world.copy(temp.matrix);
+        v[12] = v[13] = v[14] = 0;
+        world.premultiply(temp.matrix);
+        v[12] = x + reach * (Math.sin(angle) * .7 + along.x);
+        v[13] = Math.max(.03 + width * .15, y + age * (1.6 + i % 4 * .8 - age * 13));
+        v[14] = z + reach * (Math.cos(angle) * .7 + along.z);
       }
-      if (placement) world.premultiply(placement);
-      const index = mesh.count++;
-      mesh.setMatrixAt(index, world);
+      if (placement && (burst || chip)) world.premultiply(placement);
+      let sore = struck ? .06 : .25;
+      if (struck) {
+        const v = world.elements;
+        const d = (v[12] - wound.x) ** 2 + (v[13] - wound.y) ** 2 + (v[14] - wound.z) ** 2;
+        sore += .7 * Math.exp(-d / (.05 + .006 * shared.height * shared.height));
+      }
       tint.copy(b.color);
-      if (b.glow) tint.lerp(white, load * .025).multiplyScalar(.89 + load * 1.36 + strike);
+      if (b.glow) tint.lerp(white, Math.min(1, load) * .05).multiplyScalar(.89 + load * 2 + strike);
       if (burst) {
         // The fire inside goes out first; what is left is meat and ash.
         if (b.glow) tint.multiplyScalar(Math.max(.02, 1 - burst * 4.5));
-        else if (torn) tint.copy(viscera[i % 4]).multiplyScalar(.55);
-        else tint.lerp(viscera[3], .5 * smooth(0, .3, burst)).multiplyScalar(1 - .6 * smooth(.1, .7, burst));
+        else if (loose) tint.lerp(viscera[i % 4], b.finish === .63 ? .2 : .6).multiplyScalar(.8);
+        else tint.lerp(viscera[3], (b.finish === .63 ? .15 : .45) * smooth(0, .3, burst)).multiplyScalar(1 - .6 * smooth(.1, .7, burst));
       }
-      if (stun) tint.lerp(b.glow ? white : amber, pulse * (b.glow ? 1 : .68)).multiplyScalar(1 + pulse);
-      if (flinch) tint.lerp(red, flinch * .68);
-      if (flash && state !== "death") tint.lerp(white, flash * .4);
-      mesh.setColorAt(index, tint);
+      if (pulse) tint.lerp(b.glow ? white : amber, pulse * (b.glow ? .5 : .11)).multiplyScalar(1 + pulse * (b.glow ? 1.6 : .35));
+      if (flinch > 0 && !burst) tint.lerp(red, flinch * sore * .7);
+      if (flash) tint.lerp(white, flash * sore * .6);
       const row = (input.probeRow ?? 0) + (world.elements[13] > (input.center ?? 0) ? 1 : 0);
-      const fade = Math.max(smooth(.72, 1, burst), b.part.userData.dissolve ?? 0, (input.fade ?? 0) * (b.glow ? .32 : 1));
-      finish.setXYZW(index, b.finish, b.glow && burst < .2 ? 1.42 : .12, row, fade);
+      const fade = Math.max(smooth(.72, 1, burst), dissolved, (input.fade ?? 0) * (b.glow ? .32 : 1));
+      const gore = Math.min(1, (body ? body.gore[i] : 0) + lost * .22 + (burst ? .3 : 0));
+      // x: which piece (keeps its own grain), its shape and its finish. y: light it gives off, or blood when negative.
+      const thick = b.thick * scale;
+      pile.put(thick > LARGE * far ? 0 : thick > FAIR * far ? 1 : 2, world, tint, (i + 1) * 4 + b.form + b.finish, b.glow ? (burst < .2 ? 1.42 : .12) : -gore, row, fade);
     }
   }
-  function begin() { mesh.count = 0; }
-  function end() {
-    group.visible = mesh.count > 0;
-    mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = finish.needsUpdate = true;
+  /** Still there, though out of sight: it keeps its wounds. */
+  function keep(id: number) {
+    const body = bodies.get(id);
+    if (!body) return;
+    body.seen = true;
+    body.hits.length = 0;
   }
+  /** Once a frame, after all of them: forgets the ones neither drawn nor kept. */
+  function prune() {
+    for (const [id, body] of bodies) if (!body.seen) bodies.delete(id); else body.seen = false;
+  }
+  /** The only one in its pile. */
   function update(input: Motion) {
-    begin();
+    pile.begin();
     append(input);
-    end();
+    pile.end();
+    prune();
   }
-  function dispose() {
-    mesh.geometry.dispose();
-    mesh.dispose();
+  /** A hit at `point` going along `dir`, both in the world: throws the part it lands on and leaves it bloody. */
+  function strike(id: number, point: Vector3, dir: Vector3, power: number) {
+    bodies.get(id)?.hits.push({ point: point.clone(), dir: dir.clone(), power });
   }
-  return { group, weakPoint, secondPoint, mesh, begin, append, end, update, dispose };
+  return { pile, weakPoint, secondPoint, append, keep, prune, update, strike };
 }
