@@ -1,5 +1,5 @@
 import { bone, clot, glass, joint, muscle, pit, raw, shade, sides, slate, stone, twitch, type Sculpt } from "./rig";
-import { ash, strokes, tooth } from "./strokes";
+import { ash, strokes, tooth } from "./heavyStrokes";
 
 // A flayed bearer behind half a giant's skull on each arm. Shut, the two halves are one face; when it
 // staggers they swing open. Its back was torn out to harness it: ribs peeled around what still burns.

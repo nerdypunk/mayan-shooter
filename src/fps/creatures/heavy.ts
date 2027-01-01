@@ -1,5 +1,5 @@
 import { bone, clot, glass, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
-import { ash, strokes, tooth } from "./strokes";
+import { ash, strokes, tooth } from "./heavyStrokes";
 
 // A skinless giant used as an incense burner: the crater in its back smokes, and its ribs are the
 // grate over the fire. Its right arm has set into rock; it wears the heads of those it caught.
