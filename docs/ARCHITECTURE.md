@@ -115,7 +115,18 @@ no barriers. After changing any of it run `node scripts/check-arenas.mjs` (1 min
 Listens to hits, deaths, tracers and explosions. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
 
 ### HUD: `hud/`
-Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`.
+Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`; the
+game's name is in `hud/brand.ts`. React draws a piece only when its number changes: anything that moves every
+frame (sway, the sight, damage arcs, the boss bar, the objective marker, the clock) is written straight to its
+element from the one tick in `hud/state.ts`.
+
+- **HUD lab:** add `?hud` to the address for a panel that triggers every state without playing
+  (`?hud=survival,hurt,kill&bg=target&hold` starts with scenes applied, over the concept image, held still).
+- **Survival mode:** the HUD reads `useSurvival` (`encounters/survival.ts`) for the wave, objective, eclipse,
+  camping and powers, takes the time survived from `clock.time`, and builds the death screen around `result`
+  against `best`.
+- **Mouse capture refused:** emit `mouse:refused` from input; until then `hud/mouse.ts` detects it by itself.
+- **Boss bar:** any live enemy whose kind is in `hud/bosses.ts` gets one, from `health / def.maxHealth`.
 
 ### Audio: `audio/`
 

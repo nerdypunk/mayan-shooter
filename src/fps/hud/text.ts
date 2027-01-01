@@ -1,9 +1,10 @@
 // Interface text. Spanish first, English at the same time.
 import type { L10n } from "../../i18n";
+import { GAME_TITLE } from "./brand";
 
 const t = (es: string, en: string): L10n => ({ es, en });
 export const TEXT = {
-  title: t("Copán FPS", "Copán FPS"),
+  title: t(GAME_TITLE, GAME_TITLE),
   tagline: t("El sol se apagó. Xibalbá subió a la plaza.", "The sun went out. Xibalba climbed into the plaza."),
   play: t("Jugar", "Play"),
   loading: t("Construyendo Copán", "Building Copán"),
@@ -30,7 +31,7 @@ export const TEXT = {
   cleared: t("Despejado", "Cleared"),
   newWeapon: t("Arma nueva", "New weapon"),
   finish: t("Rematar", "Finish"),
-  lowHealth: t("Vida baja: rematá enemigos", "Low health: finish enemies"),
+  lowHealth: t("Vida baja · Rematá para curarte", "Low health · Finish enemies to heal"),
   kills: t("Derrotados", "Kills"),
   finishers: t("Remates", "Finishers"),
   time: t("Tiempo", "Time"),
@@ -48,6 +49,53 @@ export const TEXT = {
   yes: t("Sí", "Yes"),
   no: t("No", "No"),
   desktop: t("Por ahora necesitás teclado y mouse.", "For now you need a keyboard and mouse."),
+  place: t("Copán, Honduras · Noche del eclipse", "Copán, Honduras · Night of the eclipse"),
+  sealed: t("Arena sellada", "Arena sealed"),
+  incoming: t("Vienen más", "More incoming"),
+  allDead: t("Sin enemigos a la vista", "No enemies in sight"),
+  weakPoint: t("Punto débil", "Weak point"),
+  ready: t("Listo", "Ready"),
+  tool: t("Cosecha", "Harvest"),
+  arenas: t("Arenas", "Arenas"),
+  damageTaken: t("Daño recibido", "Damage taken"),
+  report: t("Parte de la noche", "Night report"),
+  aim: t("Puntería", "Aim"),
+  picture: t("Imagen", "Picture"),
+  sound: t("Sonido", "Sound"),
+  general: t("General", "General"),
+  reducedMotion: t("Menos movimiento", "Reduced motion"),
+  reducedMotionHint: t("Quita temblores, barridos y pulsos del HUD.", "Removes HUD shake, sweeps and pulses."),
+  hint: t("↑ ↓ elegir · Enter entrar · Esc volver", "↑ ↓ choose · Enter select · Esc back"),
+  clickToStart: t("Entrá a la plaza", "Enter the plaza"),
+  ownTab: t("Abrir en su propia pestaña", "Open in its own tab"),
+  mouseTitle: t("Este panel no suelta el mouse", "This panel keeps the mouse"),
+  mouseBody: t(
+    "Para apuntar, el juego necesita capturar el mouse, y la página que lo envuelve no lo permite. Abrilo en su propia pestaña y se juega normal.",
+    "To aim, the game has to capture the mouse, and the page around it doesn't allow that. Open it in its own tab and it plays as it should.",
+  ),
+  mouseRetry: t("Probar de nuevo aquí", "Try again here"),
+  survived: t("Aguantaste", "You lasted"),
+  best: t("Mejor", "Best"),
+  newBest: t("Nuevo récord", "New best"),
+  goal: t("Objetivo", "Objective"),
+  above: t("arriba", "up"),
+  below: t("abajo", "down"),
+  shards: t("Soles", "Suns"),
+  move: t("¡Movete! Te están cercando", "Move! They are closing in"),
+  eclipse: t("Eclipse", "Eclipse"),
+  totalEclipse: t("Eclipse total", "Total eclipse"),
+  noBreath: t("Sin respiro hasta el próximo sol", "No breather until the next sun"),
+  calm: t("Calma", "Calm"),
+  power: t("Poder", "Power"),
+  framed: t("¿El mouse no responde? Abrí el juego en su propia pestaña", "Mouse not responding? Open the game in its own tab"),
+};
+
+/** Names for arenas the HUD hears about before arenas/data.ts lists them. */
+export const ARENA_NAMES: Record<string, L10n> = {
+  "ball-court": t("Juego de Pelota", "Ball Court"),
+  ballcourt: t("Juego de Pelota", "Ball Court"),
+  acropolis: t("Acrópolis", "Acropolis"),
+  plaza: t("Gran Plaza", "Great Plaza"),
 };
 
 export const PICKUP_TEXT: Record<string, L10n> = { health: TEXT.health, armor: TEXT.armor, ammo: TEXT.ammo };
@@ -65,3 +113,12 @@ export const CONTROLS: [L10n, L10n][] = [
   [t(`1 2 3 o ${wheel.es}`, `1 2 3 or ${wheel.en}`), t("Cambiar de arma", "Switch weapon")],
   [t("Esc", "Esc"), t("Pausa", "Pause")],
 ];
+
+/** What an objective gives, and its colour in the world (encounters/SurvivalVisuals.tsx), so marker and shard match. */
+export const REWARDS: Record<string, { name: L10n; color: string }> = {
+  ammo: { name: TEXT.ammo, color: "#ffb02e" },
+  health: { name: TEXT.health, color: "#ff4a5c" },
+  armor: { name: TEXT.armor, color: "#3cc7ff" },
+  calm: { name: TEXT.calm, color: "#fff2b8" },
+  power: { name: TEXT.power, color: "#2ff0a0" },
+};
