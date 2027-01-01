@@ -416,6 +416,23 @@ export function forest(low: boolean) {
       }
     }
   }
+  ceiba(62, 232, 17, 10, true, surface(62, 232));
+  ceiba(51, 234.6, 24, 11, true, surface(51, 234.6));
+  const palm = pt(49.7, 10.5, 219);
+  limb(pt(51, 0, 218.6), palm, 0.22, 0.12, 7);
+  fronds(palm, 4.1);
+  for (const [x, y] of [
+    [55, 6],
+    [58, 12],
+  ]) {
+    for (let z = 218 + y / 2; z < 237; z += 0.82) {
+      tuft(x + 0.19, y, z, 0.29 + r() * 0.27, false);
+      if (r() < 0.58) continue;
+      const drop = 1.3 + r() * 4.4;
+      vine(pt(x - 0.02, y, z), pt(x - 0.15, y - drop, z + 0.36), 0.12);
+      for (let k = 0; k < drop; k += 0.46) spray(pt(x - 0.13, y - k, z + 0.18), 0.33 + r() * 0.54, 0.66, 1.57, 0.94);
+    }
+  }
   const detail = blades.meshes();
   blades = new Batch();
   tuft(0, 0, 0, 1, false);
@@ -425,12 +442,19 @@ export function forest(low: boolean) {
   return { bark: bark.meshes(), foliage: foliage.meshes(), blades: detail, crowns, grass, fern: blades.geometry() };
 }
 
-export function groundCover(field: T.DataTexture, grass: T.BufferGeometry, fern: T.BufferGeometry, low: boolean) {
+export function groundCover(
+  field: T.DataTexture,
+  grass: T.BufferGeometry,
+  fern: T.BufferGeometry,
+  low: boolean,
+  blocks: Slab[],
+) {
   const b = fieldBounds,
     width = b.width * b.scale,
     pixels = field.image.data as Uint8Array;
   const rock = new T.BoxGeometry(1, 0.18, 0.69);
   const tiles: T.InstancedBufferGeometry[][] = [[], [], []];
+  const summits = blocks.filter(([, y, , , h]) => y + h / 2 >= 255 / 8);
   const r = random(737);
   const stride = 24;
   for (let z = b.z; z < b.z + b.depth; z += stride)
@@ -442,15 +466,21 @@ export function groundCover(field: T.DataTexture, grass: T.BufferGeometry, fern:
           v = z + stride * r();
         if (v > BOUNDS.maxZ || u > BOUNDS.maxX || (u < BOUNDS.minX && (v < ARRIVAL.minZ || v > ARRIVAL.maxZ))) continue;
         const k = 4 * (Math.floor((u - b.x) * b.scale) + width * Math.floor((v - b.z) * b.scale));
-        const y = pixels[k] / 8;
+        let y = pixels[k] / 8;
         if (
           pixels[k - 4] !== pixels[k] ||
           pixels[k + 4] !== pixels[k] ||
           pixels[k + width * 4] !== pixels[k] ||
-          pixels[k - width * 4] !== pixels[k] ||
-          y >= 31.8
+          pixels[k - width * 4] !== pixels[k]
         )
           continue;
+        if (pixels[k] === 255) {
+          y = 0;
+          for (const [cx, cy, cz, w, h, d] of summits) {
+            if (Math.abs(u - cx) <= w / 2 && Math.abs(v - cz) <= d / 2) y = Math.max(y, cy + h / 2);
+          }
+          if (!y) continue;
+        }
         const path = pixels[k + 2] / 255;
         const patch =
           0.5 +

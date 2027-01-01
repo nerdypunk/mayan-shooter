@@ -40,7 +40,7 @@ function makeCourt(low: boolean) {
   plant(trees.bark, mats.bark, low ? 125 : 185);
   plant(trees.blades, mats.grass, low ? 32 : 58);
   plant(trees.foliage, mats.crown, low ? 310 : 485);
-  const [chips, grass, ferns] = groundCover(textures.field, trees.grass, trees.fern, low);
+  const [chips, grass, ferns] = groundCover(textures.field, trees.grass, trees.fern, low, blocks);
   plant(chips, mats.chips, low ? 14 : 26);
   plant(grass, mats.cover, low ? 14 : 26);
   plant(ferns, mats.cover, low ? 14 : 26);
