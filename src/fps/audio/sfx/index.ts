@@ -21,7 +21,6 @@ const materials = {
   descarnado: "bone", guerrero: "bone", sacerdote: "bone",
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
   acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
-  guerrero: "stone",
 };
 for (const [kind, material] of Object.entries(materials)) {
   SFX[`${kind}.impact`] = { files: SFX[`hit.${material}`].files, max: 2, gap: .075, priority: 0 };
