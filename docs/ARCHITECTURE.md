@@ -90,6 +90,11 @@ An `ArenaDef` is the place: trigger box, barriers, spawn points, pickups. `WAVES
 which kinds, how many, and optionally which spawn points. Walking into the trigger locks the arena, the
 waves run, and clearing the last one opens it. When every arena is cleared the phase becomes `won`.
 An arena without waves never triggers. Barriers and the map's edge stop bodies, not bullets.
+`exits` stay closed from the start of the run until that arena is cleared, so the order of `ARENAS` is the order
+of the fights: an arena without waves would leave its exits closed. `approach` is the trail drawn to it.
+The walls, portals, platforms, cover and fires are in `src/world/siteData.ts`. After changing any of them run
+`node scripts/check-arenas.mjs` (1 minute, no browser): it looks for ways out, traps and unreachable spawns or
+pickups, and runs the route with the real player controller. `node scripts/export-layout.mjs` writes the layout as data.
 
 ### Pickups: `pickups/pickups.ts`
 `dropPickup(kind, amount, pos, life?)`. Arenas list theirs in `ArenaDef.pickups`; enemies can drop them.
@@ -140,12 +145,18 @@ Names the game asks for (`<weapon>` = jaguar, serpiente, eclipse; `<kind>` = ene
 | `player.step`, `.jump`, `.airjump`, `.land`, `.mantle`, `.hurt`, `.armor`, `.death`, `.heart` | `.armor` = a hit the armor took; `.heart` = one beat at low health |
 | `pickup.health`, `.armor`, `.ammo`, `.weapon` | |
 | `arena.lock`, `arena.wave`, `arena.clear`, `victory`, `ui.move`, `ui.press` | |
+| `player.step.<surface>`, `hit.<surface>` | stone, earth, grass, wood (`surface.ts`); without a file, `player.step` and `hit.world` |
 | `ambient.night` | `loop: true`, all the time while playing (optional) |
 
 Anything else from code: `playSound(name, { distance, pan, volume, duck })` in `live.ts` returns a voice that can
 `move` and `stop`. A place that sounds all the time: `addEmitter({ sound, pos })`; the nearest three are heard.
 
 Events other lanes emit for the HUD and the sound are declared in `hud/events.ts`.
+
+**Music** is written as text patterns in `score.ts` and rendered by a worker: one track per arena (`plaza`,
+`ballcourt`, `acropolis`; any other id gets `plaza`), each with five stems. `music.ts` fades them by fight level:
+0 calm, 1 locked, 2 fighting, 3 last wave, a crowd of 10, a caldera or a boss. Each track is made before its
+fight because it takes seconds; only one is kept in memory.
 
 ## Collision groups: `core/physics.ts`
 Use `SHOT_FILTER`, `WORLD_FILTER` and `MOVE_FILTER` for queries. CopánQuest's colliders belong to every

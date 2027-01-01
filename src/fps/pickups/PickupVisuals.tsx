@@ -1,4 +1,4 @@
-// Placeholder look: a spinning coloured cube per pickup (one draw call).
+// Placeholder look: a spinning coloured cube per pickup (one draw call). Drops are small and blink before they go.
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -10,7 +10,7 @@ const COLORS: Record<PickupKind, THREE.Color> = {
   armor: new THREE.Color("#4aa8ff"),
   ammo: new THREE.Color("#ffb02e"),
 };
-const MAX = 64;
+const MAX = 160;
 
 export function PickupVisuals() {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -23,6 +23,8 @@ export function PickupVisuals() {
       const p = pickups[i];
       tmp.position.copy(p.pos).y += 0.55 + Math.sin(clock.time * 3 + p.id) * 0.08;
       tmp.rotation.y = clock.time * 2 + p.id;
+      const left = p.life === undefined ? Infinity : p.life - (clock.time - p.bornAt);
+      tmp.scale.setScalar(left < 3 && Math.sin(left * 16) < 0 ? 0.001 : p.life === undefined ? 1 : 0.55);
       tmp.updateMatrix();
       mesh.setMatrixAt(i, tmp.matrix);
       mesh.setColorAt(i, COLORS[p.kind]);

@@ -1,6 +1,7 @@
 // Turns game events into sounds, and the state of the fight into music.
 import { useEffect } from "react";
 import type { Vector3 } from "three";
+import { ARENAS } from "../arenas/data";
 import { on } from "../core/events";
 import { getPhase, useSession, useView } from "../core/session";
 import { clock } from "../core/system";
@@ -9,7 +10,9 @@ import { LOW_HEALTH, useHud } from "../hud/state";
 import { player } from "../player/player";
 import { isBoss } from "../hud/bosses";
 import { bakeAudio, emitters, getMusic, playFirst, playSound, unlockAudio, type Emitter } from "./live";
+import { TRACK_NAMES, type TrackName } from "./score";
 import type { PlayOptions, Voice } from "./mixer";
+import { surfaceAt } from "./surface";
 
 /** Left or right of where the player looks, and how far. */
 function from(pos: Emitter["pos"], o: PlayOptions = {}): PlayOptions {
@@ -29,6 +32,8 @@ function fightLevel() {
   const last = arena.wave >= arena.waves && arena.waves > 1;
   return last || alive.length >= 10 || alive.some((e) => e.def.kind === "caldera" || isBoss(e.def.kind)) ? 3 : 2;
 }
+
+const trackFor = (arena: string): TrackName => (TRACK_NAMES as string[]).includes(arena) ? (arena as TrackName) : "plaza";
 
 const TICK = 0.05;
 
@@ -154,7 +159,7 @@ export function GameAudio() {
         say(kind, "hurt", point);
       }),
       on("enemy:weakspot", () => playSound("hit.weak")),
-      on("hit:world", ({ point }) => playSound("hit.world", from(point))),
+      on("hit:world", ({ point, normal }) => playFirst([`hit.${surfaceAt(point, normal)}`, "hit.world"], from(point))),
       on("explosion", ({ point, radius }) => playSound("explosion", from(point, { volume: Math.min(1, 0.5 + radius * 0.1), duck: 0.4 }))),
 
       on("enemy:spawned", ({ kind, pos }) => say(kind, "spawn", pos)),
@@ -177,13 +182,22 @@ export function GameAudio() {
       on("player:died", () => playSound("player.death", { duck: 0.6 })),
       on("player:jump", ({ double }) => playSound(double ? "player.airjump" : "player.jump")),
       on("player:land", ({ speed }) => playSound("player.land", { volume: Math.min(1, speed * 0.06) })),
-      on("player:step", ({ sprinting }) => playSound("player.step", { volume: sprinting ? 1 : 0.75 })),
+      on("player:step", ({ sprinting }) => playFirst([`player.step.${surfaceAt(player.pos)}`, "player.step"], { volume: sprinting ? 1 : 0.75 })),
       on("player:mantle", () => playSound("player.mantle")),
       on("pickup:taken", ({ kind }) => playSound(`pickup.${kind}`)),
 
-      on("arena:locked", () => playSound("arena.lock", { duck: 0.5 })),
+      on("arena:locked", ({ arena }) => {
+        playSound("arena.lock", { duck: 0.3 });
+        getMusic()?.prepare(trackFor(arena));
+      }),
       on("arena:wave", ({ wave }) => void (wave > 1 && playSound("arena.wave", { duck: 0.3 }))),
-      on("arena:cleared", () => playSound("arena.clear", { duck: 0.5 })),
+      on("arena:cleared", ({ arena }) => {
+        playSound("arena.clear", { duck: 0.5 });
+        // Have the next fight's track ready long before it starts.
+        const next = ARENAS[ARENAS.findIndex((a) => a.id === arena) + 1];
+        if (next) getMusic()?.prepare(trackFor(next.id));
+      }),
+      on("session:reset", () => getMusic()?.prepare(trackFor(ARENAS[0].id))),
       useView.subscribe((v, old) => {
         if (getPhase() === "playing" && v.weapons.length > old.weapons.length && old.weapons.length) playSound("pickup.weapon", { duck: 0.4 });
       }),

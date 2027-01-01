@@ -231,3 +231,76 @@ export function level(x: Samples, db: number, ceiling = 0.95) {
   }
   return x;
 }
+
+export interface StringSpec {
+  /** Seconds. */
+  at: number;
+  len: number;
+  freq: number;
+  gain: number;
+  rand: () => number;
+  /** Seconds to ring out. Short = the palm resting on the string. */
+  ring: number;
+  /** 0 dull … 1 bright. */
+  bright: number;
+  /** Where it is picked, 0..0.5 of its length: nearer the end is sharper. */
+  pick?: number;
+  wrap?: boolean;
+}
+/** A plucked string: a burst of noise going round a loop that loses its treble (Karplus and Strong). */
+export function pluck(out: Samples, s: StringSpec) {
+  const period = RATE / s.freq;
+  const loss = 0.5 - s.bright * 0.45;
+  // The averaging filter delays by `loss` samples; the rest is the line, read between samples.
+  const line = period - loss;
+  const size = Math.ceil(line) + 2;
+  const buf = new Float32Array(size);
+  const burst = Math.floor(line);
+  let soft = 0;
+  for (let i = 0; i < burst; i++) {
+    soft += (s.rand() * 2 - 1 - soft) * (0.35 + s.bright * 0.5);
+    buf[i] = soft;
+  }
+  const comb = Math.max(1, Math.round(burst * (s.pick ?? 0.14)));
+  const picked = buf.slice();
+  for (let i = 0; i < burst; i++) buf[i] = picked[i] - picked[(i - comb + burst) % burst] * 0.8;
+  const keep = 10 ** ((-3 * period) / RATE / s.ring);
+  const start = Math.round(s.at * RATE);
+  const n = Math.round(s.len * RATE);
+  const release = Math.min(160, n / 4);
+  let last = 0;
+  let w = burst;
+  for (let i = 0; i < n; i++) {
+    const r = w - line + size * 2;
+    const a = Math.floor(r);
+    const f = r - a;
+    const y = buf[a % size] * (1 - f) + buf[(a + 1) % size] * f;
+    buf[w % size] = (y * (1 - loss) + last * loss) * keep;
+    last = y;
+    w++;
+    const v = y * s.gain * Math.min(1, (n - i) / release);
+    const j = start + i;
+    if (j < out.length) out[j] += v;
+    else if (s.wrap) out[j % out.length] += v;
+  }
+}
+
+/** A tube amplifier pushed hard. Runs at four times the rate so the new harmonics don't fold back as fizz. */
+export function amp(x: Samples, gain: number, bias = 0.15) {
+  let prev = x[x.length - 1];
+  const down = [makeFilter("low", 0.54), makeFilter("low", 1.3)];
+  const over = (v: number, f: (x: number, freq: number) => number) => f(v, (RATE * 0.42) / 4);
+  const zero = Math.tanh(bias);
+  for (let i = 0; i < x.length; i++) {
+    const to = x[i];
+    let y = 0;
+    for (let k = 1; k <= 4; k++) {
+      const v = prev + ((to - prev) * k) / 4;
+      const first = Math.tanh(v * gain + bias) - zero;
+      y = over(over(Math.tanh(first * 2.2), down[0]), down[1]);
+    }
+    prev = to;
+    x[i] = y;
+  }
+  return x;
+}

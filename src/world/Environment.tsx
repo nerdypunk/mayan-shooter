@@ -33,7 +33,6 @@ function River() {
  *    redrawn every frame — cheap, because only a handful of small meshes are in it.
  */
 function Sun() {
-  const level = useQualityLevel();
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
@@ -65,26 +64,16 @@ function Sun() {
       l.shadow.bias = -0.0004;
       l.shadow.normalBias = 0.04;
     };
-    setup(world.current, 60, LAYER_WORLD, 280);
-    setup(chars.current, 16, LAYER_CHARACTERS, 120);
-    if (world.current) world.current.shadow.autoUpdate = false;
+    const w = world.current;
+    const c = chars.current;
+    setup(w, 60, LAYER_WORLD, 280);
+    setup(c, 16, LAYER_CHARACTERS, 120);
+    if (w) w.shadow.autoUpdate = false;
     return () => {
-      if (world.current) scene.remove(world.current.target);
-      if (chars.current) scene.remove(chars.current.target);
+      if (w) scene.remove(w.target);
+      if (c) scene.remove(c.target);
     };
   }, [scene]);
-
-  useEffect(() => {
-    const resize = (l: THREE.DirectionalLight | null, size: number) => {
-      if (!l || l.shadow.mapSize.x === size) return;
-      l.shadow.mapSize.set(size, size);
-      l.shadow.map?.dispose();
-      l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
-      l.shadow.needsUpdate = true;
-    };
-    resize(world.current, level === "low" ? 1024 : 2048);
-    resize(chars.current, level === "low" ? 512 : 1024);
-  }, [level]);
 
   useFrame(() => {
     const p = playerState.position;
@@ -116,20 +105,21 @@ function Sun() {
 
   return (
     <>
-      <directionalLight ref={world} castShadow intensity={0} />
-      <directionalLight ref={chars} castShadow intensity={0} />
+      <directionalLight ref={world} castShadow shadow-mapSize={[2048,2048]} intensity={0} />
+      <directionalLight ref={chars} castShadow shadow-mapSize={[1024,1024]} intensity={0} />
     </>
   );
 }
 
 /** Sun (shadows) and water. Sky, mountains and clouds are in Background.tsx. */
 export function Environment() {
+  const low = useQualityLevel() === "low";
   return (
     <>
-      <Sun />
+      {!low && <Sun />}
       <River />
-      <hemisphereLight args={["#e8f2ff", "#6b5a3a", 1.4]} />
-      <directionalLight position={[-120, 200, 100]} intensity={1.6} color="#fff1d6" />
+      <hemisphereLight args={["#b6d3ff", "#786078", 1.28]} />
+      <directionalLight position={[84, 44, 37]} intensity={2} color="#ff9763" />
     </>
   );
 }
