@@ -23,6 +23,7 @@ import { rosalilaHoles } from "../../world/buildGreybox";
 import { BOUNDS } from "../../world/siteData";
 import { nextObjective, resetObjectives } from "./objectives";
 import { BOSS_THEME, ROSTER, THEMES, type Recruit, type Theme } from "./roster";
+import { stepChain } from "./score";
 import { arrive, bringBack, findSpot } from "./spawner";
 import { hidePower, restock } from "./supplies";
 import { finishRun, resetSurvival, setSurvival, useSurvival, type Objective, type Pace } from "./survival";
@@ -123,8 +124,8 @@ function mercy() {
 }
 
 /** The weight of the crowd to aim for, and the most bodies. */
-const wanted = () => Math.min(95, (9 + 7.5 * minutes() ** 0.9) * (run.theme?.size ?? 1) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3));
-const crowd = () => Math.min(MAX_ALIVE, Math.round(10 + 5 * minutes() + run.eclipse * 6));
+const wanted = () => Math.min(95, (6 + 6.5 * minutes()) * (run.theme?.size ?? 1) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3));
+const crowd = () => Math.min(MAX_ALIVE, Math.round(7 + 4.5 * minutes() + run.eclipse * 6));
 
 function recruit(crew: Enemy[]): Recruit | undefined {
   const fits = ROSTER.map((r) => {
@@ -225,7 +226,7 @@ function appear() {
 
 function take(o: Objective) {
   // Something of everything, and a lot of one thing.
-  giveAmmo(0.3);
+  giveAmmo(0.2);
   giveHealth(20);
   run.shardAt = clock.time;
   run.grace = 0;
@@ -281,7 +282,8 @@ function stepPressure(dt: number) {
   }
 
   const late = Math.min(6, Math.max(0, minutes() - 10) * 0.5);
-  setPressure(Math.max(0, Math.min(4, minutes() * 0.45) + late + run.eclipse * 2 + run.camp * 2 - (mercy() < 1 ? 1 : 0)));
+  // Under zero there are fewer at a time than the usual four: the first minutes, and when the player is in trouble.
+  setPressure(Math.min(4, minutes() * 0.6 - 1.5) + late + run.eclipse * 2 + run.camp * 2 - (mercy() < 1 ? 1 : 0));
   setScarcity(Math.max(run.eclipse, run.camp));
   enemyRules.pace = 1 + Math.min(0.25, minutes() * 0.02) + run.eclipse * 0.1;
 }
@@ -324,8 +326,8 @@ on("player:hurt", ({ amount }) => {
   run.hurtAt = clock.time;
 });
 on("player:died", () => {
-  const { wave, shards } = useSurvival.getState();
-  const result = finishRun({ time: clock.time, wave, kills: useView.getState().kills, shards });
+  const { wave, shards, xp } = useSurvival.getState();
+  const result = finishRun({ time: clock.time, wave, kills: useView.getState().kills, shards, xp });
   emit("survival:over", { result });
 });
 
@@ -349,6 +351,7 @@ export const encounterSystem: System = {
   step(dt) {
     powerSystem.step?.(dt);
     stepObjective();
+    stepChain();
     const { wave } = useSurvival.getState();
     if (wave === 0 ? clock.time >= FIRST_WAVE_AT : clock.time - run.waveAt > WAVE_TIME) startWave(false);
     stepPressure(dt);

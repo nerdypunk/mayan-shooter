@@ -16,9 +16,9 @@ export interface Recruit {
 }
 
 export const ROSTER: Recruit[] = [
-  { kind: "ascua", weight: 1.5, from: 0, share: 10, most: [6, 14] },
+  { kind: "ascua", weight: 1.5, from: 0, share: 10, most: [5, 14] },
   { kind: "astilla", weight: 2, from: 0.3, share: 6, most: [3, 8] },
-  { kind: "cria", weight: 2.5, from: 0.7, share: 4, most: [10, 20], pack: 5 },
+  { kind: "cria", weight: 2.5, from: 1, share: 3.5, most: [5, 20], pack: 5 },
   { kind: "puas", weight: 2, from: 1.1, share: 4, most: [3, 8] },
   { kind: "bombardero", weight: 3, from: 1.8, share: 2.5, most: [1, 5] },
   { kind: "acechador", weight: 3, from: 2.4, share: 3, most: [2, 6] },

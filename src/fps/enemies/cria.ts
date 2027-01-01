@@ -10,7 +10,7 @@ import type { EnemyDef } from "./types";
 const SPEED = 9;
 const WINDUP = 0.28;
 const BITE_RANGE = 3.2;
-const DAMAGE = 4;
+const DAMAGE = 3;
 
 export const cria: EnemyDef = {
   kind: "cria",

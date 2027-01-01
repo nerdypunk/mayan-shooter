@@ -17,6 +17,8 @@ const RAMP = 1.9;
 const HOP_UP = 3.7;
 /** What the player is asked to jump: they can do 3.4. */
 const GUIDE_HOP = 2.6;
+/** In metres of walking: the trail takes the stairs unless they are far out of the way. */
+const GUIDE_HOP_COST = 45;
 const DROP = 16;
 const HOP_COST = 7;
 const WALL_COST = 1.5;
@@ -61,6 +63,7 @@ class Flow {
   constructor(
     private maxCost: number,
     private hopUp: number,
+    private hopCost: number,
   ) {}
 
   resize(n: number) {
@@ -151,7 +154,7 @@ class Flow {
             let step = dist + extra + Math.max(0, -rise - 1) * 0.3;
             if (!walkable(a, c, dist)) {
               if (dist > 1) continue;
-              step += HOP_COST + rise;
+              step += this.hopCost + rise;
             } else if (dist > 1 && !(open(a, column + dx, 1) && open(a, column + dz * w, 1))) continue;
             // Rounded like the array it goes into, or `now > cost[c]` throws good cells away.
             const total = Math.fround(cost[c] + step);
@@ -165,8 +168,8 @@ class Flow {
   }
 }
 /** To the player, for the creatures; and to the objective, for the player. */
-const hunt = new Flow(MAX_COST, HOP_UP);
-const guide = new Flow(Infinity, GUIDE_HOP);
+const hunt = new Flow(MAX_COST, HOP_UP, HOP_COST);
+const guide = new Flow(Infinity, GUIDE_HOP, GUIDE_HOP_COST);
 let goal: Vector3 | null = null;
 
 function setGrid(minX: number, minZ: number, maxX: number, maxZ: number) {
