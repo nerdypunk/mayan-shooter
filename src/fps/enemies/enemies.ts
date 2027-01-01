@@ -7,7 +7,7 @@ import { ENEMY_GROUPS, groundY, MOVE_FILTER } from "../core/physics";
 import { setView, useView } from "../core/session";
 import { clock, phys, type System } from "../core/system";
 import { player, PLAYER_RADIUS } from "../player/player";
-import { reachablePoint, setNavArea, stepNav } from "./nav";
+import { forgetNav, reachablePoint, stepNav } from "./nav";
 import { ENEMIES } from "./registry";
 import type { Enemy, EnemyState } from "./types";
 
@@ -57,6 +57,9 @@ function changed() {
   listeners.forEach((fn) => fn());
 }
 
+/** What a run changes for all of them: damage they take, how fast time goes for them, how fast they run. */
+export const enemyRules = { damage: 1, time: 1, pace: 1 };
+
 let nextId = 1;
 const UP = new Vector3(0, 1, 0);
 const turn = new Quaternion();
@@ -80,6 +83,15 @@ export function leap(e: Enemy, x: number, y: number, z: number) {
   l.fall = -y;
   l.airborne = true;
   l.grounded = false;
+}
+
+/** Push it with this change of speed (m/s). */
+export const shove = (e: Enemy, by: Vector3) => void (e as Live).push.addScaledVector(by, e.def.knockback ?? 1);
+
+/** Takes it out of the run without a death: too far away to matter. */
+export function dismiss(e: Enemy) {
+  const i = live.indexOf(e as Live);
+  if (i >= 0) remove(i);
 }
 
 const spot = new Vector3();
@@ -194,7 +206,7 @@ function multiplier(e: Live, d: Damage) {
 function hurt(e: Live, d: Damage) {
   if (e.state === "dying") return false;
   // Written back, so hit:enemy reports what it really took.
-  d.amount *= multiplier(e, d);
+  d.amount *= multiplier(e, d) * enemyRules.damage;
   if (d.amount <= 0) return false;
   e.health -= d.amount;
   e.hurtAt = clock.time;
@@ -279,15 +291,17 @@ export const enemySystem: System = {
   },
   detach() {
     while (live.length) remove(live.length - 1);
+    forgetNav();
     if (controller) phys.world.removeCharacterController(controller);
     controller = null;
   },
   reset() {
     while (live.length) remove(live.length - 1);
-    setNavArea(null);
+    Object.assign(enemyRules, { damage: 1, time: 1, pace: 1 });
     setView({ kills: 0 });
   },
-  step(dt) {
+  step(real) {
+    const dt = real * enemyRules.time;
     stepNav(live.some((e) => !e.passive && e.state !== "dying"));
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
@@ -304,6 +318,7 @@ export const enemySystem: System = {
       if (e.state !== "active") e.fade = 0;
       if (e.passive) continue;
       if (e.state === "active") e.def.think(e, dt);
+      if (e.action === "move") e.vel.multiplyScalar(enemyRules.pace);
       separate(e);
       moveBody(e, dt);
       if (e.pos.y < -25 || e.airTime > MAX_AIR) relocate(e);

@@ -14,6 +14,9 @@ const LIFE = 16;
 const HEALTH_ORB = 5;
 const AMMO_ORB = 0.05;
 const LOW_HEALTH = 35;
+let scarcity = 0;
+/** 0 = every kill leaves something, 1 = almost none do. Finishers and the tool always pay, up to half less. */
+export const setScarcity = (n: number) => void (scarcity = n);
 const at = new Vector3();
 
 function scatter(kind: PickupKind, amount: number, count: number, pos: Vector3, radius: number) {
@@ -35,7 +38,8 @@ function scatter(kind: PickupKind, amount: number, count: number, pos: Vector3, 
 
 let kills = 0;
 let small = 0;
-on("session:reset", () => void (kills = small = 0));
+let owed = 0;
+on("session:reset", () => void (kills = small = owed = scarcity = 0));
 on("enemy:died", ({ enemy, pos, cause }) => {
   const e = enemies.find((x) => x.id === enemy);
   if (!e || e.passive) return;
@@ -45,8 +49,12 @@ on("enemy:died", ({ enemy, pos, cause }) => {
     if (e.memory.summoned || ++small % 6) return;
     return scatter(cause === TOOL_CAUSE ? "ammo" : "health", cause === TOOL_CAUSE ? AMMO_ORB : HEALTH_ORB, 1, pos, 0);
   }
-  if (cause === FINISHER_CAUSE) return scatter("health", HEALTH_ORB, Math.min(10, Math.max(4, Math.round(def.maxHealth / 30))), pos, 1.1);
-  if (cause === TOOL_CAUSE) return scatter("ammo", AMMO_ORB, def.maxHealth > 300 ? 10 : 6, pos, 1.1);
+  const pay = (n: number) => Math.ceil(n * (1 - scarcity / 2));
+  if (cause === FINISHER_CAUSE) return scatter("health", HEALTH_ORB, pay(Math.min(10, Math.max(4, Math.round(def.maxHealth / 30)))), pos, 1.1);
+  if (cause === TOOL_CAUSE) return scatter("ammo", AMMO_ORB, pay(def.maxHealth > 300 ? 10 : 6), pos, 1.1);
+  owed += 1 - scarcity * 0.85;
+  if (owed < 1) return;
+  owed--;
   const health = useView.getState().health < LOW_HEALTH || ++kills % 2 === 0;
   scatter(health ? "health" : "ammo", health ? HEALTH_ORB : AMMO_ORB, 1, pos, 0);
 });
