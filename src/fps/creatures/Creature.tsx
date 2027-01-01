@@ -1,40 +1,59 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { createMonumentMaterial } from "../../voxel/material";
+import { Matrix4 } from "three";
 import { clock, FRAME } from "../core/system";
 import type { Enemy } from "../enemies/types";
-import { createCreature, profiles, type Kind } from "./index";
-import { patina, type Motion } from "./rig";
+import { createCreature, type Kind } from "./index";
+import type { Motion } from "./rig";
 import type { CreatureDef } from "./types";
 
-const skin = createMonumentMaterial(patina());
-skin.vertexShader = "varying vec3 vPigment;\n" + skin.vertexShader.replace(
-  "void main() {", "void main() { vPigment = instanceColor;",
-);
-skin.fragmentShader = "varying vec3 vPigment;\n" + skin.fragmentShader
-  .replace("texture2D(map, vUv)", "texture2D(map, vUv) * vec4(vPigment, 1.0)")
-  .replace("c += tex.rgb * glow", "c += tex.rgb * 0.19; c += tex.rgb * glow");
+type Appearance = { fade?: number; phase?: number; exposed?: readonly boolean[] };
 
-function motion(enemy: Enemy, windup: number): Motion {
+function motion(enemy: Enemy & Appearance, distance: number): Motion {
   const { action, actionTime, state, stateTime, def } = enemy;
-  const base = { facing: Math.PI, velocity: enemy.vel.length() };
+  const health = enemy.health / def.maxHealth;
+  const wave = enemy.memory.wave === 1;
+  const phase = enemy.phase ?? (health > 2 / 3 ? 1 : health > 1 / 3 ? 2 : 3);
+  const base = { facing: Math.PI, velocity: enemy.vel.length(), distance, health, phase, wave, exposed: enemy.exposed };
   if (state === "dying")
     return { ...base, state: "death", time: stateTime / Math.max(.01, def.dyingTime) };
   if (state === "staggered") return { ...base, state: "stagger", time: stateTime };
+  if (action === "stunned") return { ...base, state: "stagger", time: actionTime };
   const hitAge = clock.time - enemy.hurtAt;
   if (action === "windup" || action === "attack") {
-    const time = action === "windup" ? Math.min(actionTime, windup - .05) : windup + actionTime;
-    return { ...base, state: "attack", time, hitAge };
+    const pace = def.kind === "coloso" && action === "windup" ? (wave ? 1.35 / 1.1 : 1) * (phase === 3 ? 1.35 : 1) : 1;
+    return { ...base, state: action, time: actionTime * pace, hitAge };
   }
-  return { ...base, state: action === "move" ? "move" : "idle", time: actionTime, hitAge };
+  const fade = (enemy.fade ?? 0) * .81;
+  return { ...base, state: action === "move" ? "move" : "idle", time: actionTime, hitAge, fade };
+}
+
+export function Swarm({ pack }: { pack: Enemy[] }) {
+  const rig = useMemo(() => createCreature("cria", Math.max(40, pack.length)), [Math.max(40, pack.length)]);
+  const transform = useMemo(() => new Matrix4(), []);
+  useEffect(() => rig.dispose, [rig]);
+  useFrame(({ camera }) => {
+    rig.begin();
+    for (const enemy of pack) {
+      transform.makeRotationY(enemy.yaw);
+      if (enemy.state === "spawning") {
+        const y = Math.max(.01, enemy.stateTime / Math.max(.01, enemy.def.spawnTime));
+        transform.elements[5] = Math.min(1, y);
+      }
+      transform.setPosition(enemy.renderPos);
+      rig.append(motion(enemy, camera.position.distanceTo(enemy.renderPos)), transform);
+    }
+    rig.end();
+  }, FRAME.visuals);
+  return <primitive object={rig.group} />;
 }
 
 export function creatureLook(kind: Kind): CreatureDef {
   function Creature({ enemy }: { enemy: Enemy }) {
-    const rig = useMemo(() => createCreature(kind, skin), []);
+    const rig = useMemo(() => createCreature(kind), []);
     useEffect(() => rig.dispose, [rig]);
-    useFrame(() => {
-      rig.update(motion(enemy, profiles[kind].windup));
+    useFrame(({ camera }) => {
+      rig.update(motion(enemy, camera.position.distanceTo(enemy.renderPos)));
       rig.group.scale.y = enemy.state === "spawning" ? Math.min(1, enemy.stateTime / Math.max(.01, enemy.def.spawnTime)) : 1;
     }, FRAME.visuals);
     return <primitive object={rig.group} />;

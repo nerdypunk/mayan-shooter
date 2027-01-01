@@ -1,7 +1,12 @@
 import { flyer } from "./flyer";
 import { heavy } from "./heavy";
 import { ranged } from "./ranged";
-import type { Material } from "three";
+import { cria } from "./cria";
+import { acechador } from "./acechador";
+import { escudo } from "./escudo";
+import { bombardero } from "./bombardero";
+import { invocador } from "./invocador";
+import { coloso } from "./coloso";
 import { createRig } from "./rig";
 import { rusher } from "./rusher";
 
@@ -10,11 +15,17 @@ export const profiles = {
   astilla: { sculpt: ranged, scale: .094, windup: .7, radius: .48, height: 2.12, weakRadius: .31 },
   puas: { sculpt: flyer, scale: .089, windup: .63, radius: .51, height: 1.26, weakRadius: .27 },
   caldera: { sculpt: heavy, scale: .109, windup: .92, radius: 1.12, height: 2.88, weakRadius: .45 },
+  cria: { sculpt: cria, scale: .052, windup: .28, radius: .30, height: .62, weakRadius: 0 },
+  acechador: { sculpt: acechador, scale: .08, windup: .54, radius: .56, height: 1.68, weakRadius: .32 },
+  escudo: { sculpt: escudo, scale: .1, windup: .85, radius: .86, height: 2.32, weakRadius: .46 },
+  bombardero: { sculpt: bombardero, scale: .1, windup: 1.1, radius: .83, height: 2.52, weakRadius: .4 },
+  invocador: { sculpt: invocador, scale: .085, windup: 1.25, radius: .52, height: 2.38, weakRadius: .36 },
+  coloso: { sculpt: coloso, scale: .16, windup: 1.35, radius: 2.16, height: 6.9, weakRadius: .82 },
 } as const;
 
 export type Kind = keyof typeof profiles;
 
-export function createCreature(kind: Kind, skin: Material) {
+export function createCreature(kind: Kind, capacity = 1) {
   const profile = profiles[kind];
-  return createRig(profile.sculpt, profile.scale, profile.windup, skin);
+  return createRig(profile.sculpt, profile.scale, profile.windup, capacity);
 }

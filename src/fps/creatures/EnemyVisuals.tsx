@@ -7,6 +7,7 @@ import { FRAME } from "../core/system";
 import { enemies, enemyList } from "../enemies/enemies";
 import type { Enemy } from "../enemies/types";
 import { CREATURES } from "./registry";
+import { Swarm } from "./Creature";
 
 function One({ enemy }: { enemy: Enemy }) {
   const ref = useRef<Group>(null);
@@ -26,5 +27,9 @@ function One({ enemy }: { enemy: Enemy }) {
 
 export function EnemyVisuals() {
   useSyncExternalStore(enemyList.subscribe, enemyList.getVersion);
-  return enemies.map((e) => <One key={e.id} enemy={e} />);
+  const pack = enemies.filter(e => e.def.kind === "cria");
+  return <>
+    {pack.length > 0 && <CharacterLayer><Swarm pack={pack} /></CharacterLayer>}
+    {enemies.map(e => e.def.kind !== "cria" && <One key={e.id} enemy={e} />)}
+  </>;
 }
