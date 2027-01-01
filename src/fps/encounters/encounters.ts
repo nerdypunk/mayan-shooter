@@ -14,7 +14,6 @@ import { dismiss, enemies, enemyRules, spawnEnemy } from "../enemies/enemies";
 import { setPressure } from "../enemies/director";
 import { setScarcity } from "../enemies/drops";
 import { isCovered, setGuide, setNavArea } from "../enemies/nav";
-import type { Enemy } from "../enemies/types";
 import { dropPickup } from "../pickups/pickups";
 import { powerSystem, startPower } from "../pickups/powers";
 import { giveArmor, giveHealth, player, PLAYER_FEET } from "../player/player";
@@ -22,18 +21,27 @@ import { giveAmmo } from "../weapons/arsenal";
 import { rosalilaHoles } from "../../world/buildGreybox";
 import { BOUNDS } from "../../world/siteData";
 import { nextObjective, resetObjectives } from "./objectives";
-import { BOSS_THEME, ROSTER, THEMES, type Recruit, type Theme } from "./roster";
+import { BOSS_THEME, ROSTER, THEMES, type Act, type Recruit, type Side, type Theme } from "./roster";
 import { stepChain } from "./score";
-import { arrive, bringBack, findSpot } from "./spawner";
+import { arrive, bringBack, exists, findSpot, forgetArrivals, onTheirWay, stepArrivals } from "./spawner";
 import { hidePower, restock } from "./supplies";
 import { finishRun, resetSurvival, setSurvival, useSurvival, type Objective, type Pace } from "./survival";
 
 const FIRST_WAVE_AT = 2.5;
-/** An objective nobody fetches doesn't hold the next wave back for longer than this. */
+/** No wave lasts longer than this. */
 const WAVE_TIME = 100;
+/** An objective taken calls the next wave: after this long, the one there is goes straight to its last act. */
+const WAVE_LEAST = 28;
+/** What is left of a wave after its last act may hold the next one back for this long. */
+const WAVE_TAIL = 14;
+/** These last waves don't come again, and these last runs don't start the same. */
+const REMEMBER = 3;
+const REMEMBER_STARTS = 4;
+const STARTS_KEY = "mayan-shooter.starts";
 const NEXT_OBJECTIVE_DELAY = 1.2;
 const REACH = 1.9;
 const MAX_ALIVE = 40;
+const MOST_AT_ONCE = 17;
 
 /** Moving this far from where you stood counts as moving on. */
 const CAMP_RADIUS = 14;
@@ -51,10 +59,23 @@ const REGIONS: Record<string, string> = { start: "great-plaza", structure4: "gre
 
 const run = {
   theme: null as Theme | null,
+  /** Ids of the waves so far, latest last. */
+  past: [] as string[],
   waveAt: 0,
-  paceAt: 0,
-  /** When the current peak or breather ends. */
-  paceEnds: 0,
+  /** Which act of the theme, since when, and whether everybody in it has come. Past the last one the wave is ending. */
+  act: 0,
+  actAt: 0,
+  /** Bodies sent in this act. */
+  sent: 0,
+  full: false,
+  groups: 0,
+  /** The wave is beaten and the next one comes then. */
+  restUntil: null as number | null,
+  /** An objective was taken: the next wave is due. */
+  due: false,
+  /** Nobody new until then. */
+  breathUntil: 0,
+  lastEscort: -1,
   nextSpawnAt: 0,
   /** When the last objective was taken, and how long the night waits after that. */
   shardAt: 0,
@@ -76,6 +97,10 @@ const run = {
 };
 const camp = new Vector3();
 const heading = new Vector3();
+const toward = new Vector3();
+/** The side of the map this wave comes from. */
+const front = new Vector3(0, 0, -1);
+const UP = new Vector3(0, 1, 0);
 const minutes = () => clock.time / 60;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, k: number) => a + (b - a) * clamp(k);
@@ -87,29 +112,78 @@ const weightOf = (kind: string) => {
 
 // ---------------------------------------------------------------- waves
 
-function startWave(taken: boolean) {
+/** What the last runs started with, so this one starts with something else. */
+let starts: string[] = [];
+function firstTheme(open: Theme[]) {
+  try {
+    starts = JSON.parse(localStorage.getItem(STARTS_KEY) ?? "[]") as string[];
+  } catch {
+    // Private window: it remembers until the page closes.
+  }
+  if (!Array.isArray(starts)) starts = [];
+  const fresh = open.filter((t) => !starts.includes(t.id));
+  const theme = any(fresh.length ? fresh : open);
+  starts = [...starts, theme.id].slice(-REMEMBER_STARTS);
+  try {
+    localStorage.setItem(STARTS_KEY, JSON.stringify(starts));
+  } catch {
+    // As above.
+  }
+  return theme;
+}
+
+const any = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+/** Not one of the last waves nor the rhythm of the last one, and sooner the ones this run has seen least. */
+function nextTheme(): Theme {
+  const open = THEMES.filter((t) => t.from <= minutes());
+  if (!run.past.length) return firstTheme(open);
+  const recent = run.past.slice(-REMEMBER);
+  const fresh = open.filter((t) => !recent.includes(t.id));
+  const other = fresh.filter((t) => t.tempo !== run.theme?.tempo);
+  const from = other.length ? other : fresh;
+  const times = (t: Theme) => run.past.filter((id) => id === t.id).length;
+  const least = Math.min(...from.map(times));
+  return any(from.filter((t) => times(t) === least));
+}
+
+function bossTheme(): Theme {
+  const { escorts, ...theme } = BOSS_THEME;
+  run.lastEscort = run.lastEscort < 0 ? Math.floor(Math.random() * escorts.length) : (run.lastEscort + 1) % escorts.length;
+  return { ...theme, acts: escorts[run.lastEscort] };
+}
+
+function startWave() {
   const wave = useSurvival.getState().wave + 1;
-  const open = THEMES.filter((t) => t !== run.theme && ROSTER.find((r) => r.kind in t.more)!.from <= minutes());
   const bossDue = run.boss === null && minutes() >= BOSS_FROM && wave - run.bossWave >= BOSS_EVERY;
   if (bossDue) {
     run.boss = 1;
     run.bossWave = wave;
   }
-  run.theme = run.boss !== null ? BOSS_THEME : wave === 1 ? THEMES[0] : (open[Math.floor(Math.random() * open.length)] ?? THEMES[0]);
+  run.theme = bossDue ? bossTheme() : nextTheme();
+  run.past.push(run.theme.id);
   run.waveAt = clock.time;
-  // Taking an objective buys a breath; being overrun doesn't.
-  if (taken) setPace("breather", 2.5);
-  if (taken || wave === 1) restock(Math.max(0.25, 0.8 - minutes() * 0.05));
+  run.due = false;
+  run.restUntil = null;
+  // The front: more or less where the player is going.
+  front.copy(direction()).applyAxisAngle(UP, (Math.random() - 0.5) * 2.4);
+  startAct(0);
+  if (wave === 1) restock(0.8);
   if (wave % 2 === 0) hidePower(useSurvival.getState().objective?.place ?? "");
-  setSurvival({ wave, waveName: run.theme.name });
-  emit("survival:wave", { wave, name: run.theme.name });
+  const { id, name } = run.theme;
+  setSurvival({ wave, waveName: name });
+  emit("survival:wave", { wave, id, name });
   // The plain wave event, for the sounds that already listen to it.
   emit("arena:wave", { arena: run.region, wave, waves: wave + 1 });
 }
 
-function setPace(pace: Pace, seconds = Infinity) {
-  run.paceEnds = clock.time + seconds;
-  run.paceAt = clock.time;
+function startAct(act: number) {
+  run.act = act;
+  run.actAt = clock.time;
+  run.sent = run.groups = 0;
+  run.full = false;
+}
+
+function setPace(pace: Pace) {
   if (useSurvival.getState().pace === pace) return;
   setSurvival({ pace });
   emit("survival:pace", { pace });
@@ -123,23 +197,39 @@ function mercy() {
   return v.health > 60 && clock.time - run.hurtAt > 12 ? 1.25 : 1;
 }
 
-/** The weight of the crowd to aim for, and the most bodies. */
-const wanted = () => Math.min(48, (7 + 3.4 * minutes()) * (run.theme?.size ?? 1) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3));
-const crowd = () => Math.min(MAX_ALIVE, Math.round(4 + 1.6 * minutes() + run.eclipse * 3));
+/** The weight of the crowd the moment asks for, and the most bodies. */
+const wanted = () => Math.min(48, (7 + 3.4 * minutes()) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3) * (run.boss !== null && run.theme?.id !== BOSS_THEME.id ? 0.55 : 1));
+function crowd(act: Act) {
+  const usual = 4 + 1.6 * minutes() + run.eclipse * 3;
+  // A big moment goes over the usual number, but not over what can be read on screen.
+  return Math.min(MAX_ALIVE, Math.round(Math.max(usual, Math.min(MOST_AT_ONCE, usual * act.fill * 1.2))));
+}
 
-function recruit(crew: Enemy[]): Recruit | undefined {
-  const fits = ROSTER.map((r) => {
-    const camped = run.camp > 0.3;
-    // Sit still and the mortars find you, and a summit brings the flyers, however early it is.
-    const from = (camped && r.kind === "bombardero") || (run.high && r.kind === "puas") ? 0.4 : r.from;
-    const same = crew.filter((e) => e.def.kind === r.kind).length;
-    if (minutes() < from || same + (r.pack ?? 1) > Math.round(mix(...r.most, minutes() / 10))) return { r, share: 0 };
-    const hunter = r.kind === "bombardero" ? 5 : r.kind === "acechador" ? 3 : 1;
-    return { r, share: r.share * (run.theme?.more[r.kind] ?? 1) * (camped ? hunter : 1) * (run.high ? (CLIMBERS[r.kind] ?? 1) : 1) };
+const recruitOf = (kind: string): Recruit | undefined => {
+  const r = ROSTER.find((x) => x.kind === kind);
+  return r && !exists(kind) ? ROSTER.find((x) => x.kind === r.standIn) : r;
+};
+
+/** Sit still and the mortars find you, and a summit brings the flyers, whatever the wave is about. */
+function shares(act: Act): Record<string, number> {
+  if (run.camp > 0.3 && Math.random() < 0.5) return { bombardero: 3, acechador: 2 };
+  if (run.high && Math.random() < 0.3) return { puas: 1 };
+  return act.who;
+}
+const early = (kind: string) => (run.camp > 0.3 && kind === "bombardero") || (run.high && kind === "puas");
+
+/** One of these kinds that has room for one more. */
+function recruit(who: Record<string, number>, crew: string[], most: number): Recruit | undefined {
+  const fits = Object.entries(who).flatMap(([kind, share]) => {
+    const r = recruitOf(kind);
+    if (!r || !exists(r.kind) || minutes() < (early(r.kind) ? 0.4 : r.from)) return [];
+    if (crew.filter((k) => k === r.kind).length + (r.pack ?? 1) > Math.round(mix(...r.most, minutes() / 10) * most)) return [];
+    return [{ r, share: share * (run.high ? (CLIMBERS[r.kind] ?? 1) : 1) }];
   });
   let at = Math.random() * fits.reduce((n, f) => n + f.share, 0);
-  return fits.find((f) => f.share > 0 && (at -= f.share) <= 0)?.r;
+  return fits.find((f) => (at -= f.share) <= 0)?.r;
 }
+const everybody = Object.fromEntries(ROSTER.map((r) => [r.kind, r.share]));
 
 /** Where the player is going, else where the objective is. */
 function direction() {
@@ -149,24 +239,90 @@ function direction() {
   return heading.normalize();
 }
 
+/** Where group number `n` of an act comes from. */
+function bearing(side: Side, n: number) {
+  if (side === "ahead") return direction();
+  const off = (Math.random() - 0.5) * 0.5;
+  if (side === "behind") return toward.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)).applyAxisAngle(UP, off * 2);
+  const turn = { front: 0, back: Math.PI, flanks: n % 2 ? -Math.PI / 2 : Math.PI / 2, around: n * 2.4 }[side];
+  return toward.copy(front).applyAxisAngle(UP, turn + off);
+}
+
+/** Sends the next group of this act, if there is room. */
+function send(act: Act, crew: string[], room: number) {
+  const where = { heading: bearing(act.side, run.groups), strict: true, range: act.range, rise: act.rise };
+  const who = shares(act);
+  const group: string[] = [];
+  const join = (r: Recruit | undefined) => {
+    for (let i = 0; r && i < (r.pack ?? 1) && group.length < room; i++) group.push(r.kind);
+    return !!r;
+  };
+  if (act.lead) join(recruit({ [act.lead]: 1 }, crew, 1));
+  // Shoulder to shoulder with its own kind, unless there is no more of it.
+  const kind = recruit(who, crew, act.most ?? 1);
+  while (group.length < Math.min(act.group, room)) {
+    const now = [...crew, ...group];
+    const r = (kind && recruit({ [kind.kind]: 1 }, now, act.most ?? 1)) ?? recruit(act.who, now, act.most ?? 1);
+    if (!join(r)) break;
+  }
+  if (!group.length) join(recruit(everybody, crew, 1));
+  // Nobody else may come right now: these are all there will be.
+  if (!group.length) return -1;
+  const came = arrive(group, act.form, where, run.region);
+  if (came) run.groups++;
+  return came;
+}
+
+/** The wave, act by act. */
 function direct() {
-  const { pace } = useSurvival.getState();
-  const crew = alive();
-  const weight = crew.reduce((n, e) => n + weightOf(e.def.kind), 0);
-  const want = wanted();
+  const theme = run.theme!;
+  const crew = [...alive().map((e) => e.def.kind), ...onTheirWay.map((c) => c.kind)];
+  const weight = crew.reduce((n, k) => n + weightOf(k), 0);
+  const base = wanted();
+  const boss = theme.id === BOSS_THEME.id;
   // A closed night, or a player who won't move, gets no breather.
   const relentless = run.eclipse > 0.6 || run.camp > 0.5;
-  if (pace === "surge" && weight >= want * 0.9) setPace("peak", mix(12, 24, minutes() / 10));
-  else if (pace === "peak" && clock.time >= run.paceEnds) relentless ? setPace("peak", 5) : setPace("breather", 9);
-  else if (pace === "breather" && (clock.time >= run.paceEnds || (clock.time > run.paceAt + 4 && weight < want * 0.35) || (relentless && clock.time > run.paceAt + 2.5))) setPace("surge");
+  const last = theme.acts.length - 1;
+  if (run.due && !boss && run.act < last && clock.time - run.waveAt > WAVE_LEAST) startAct(last);
+  const act = theme.acts[run.act];
+  const elapsed = clock.time - run.actAt;
 
-  const now = useSurvival.getState().pace;
-  if (now === "breather" || clock.time < run.nextSpawnAt || crew.length >= crowd() || weight >= want * (now === "peak" ? 0.8 : 1)) return;
-  const r = recruit(crew);
-  if (!r) return;
-  const came = arrive(r.kind, Math.min(r.pack ?? 1, MAX_ALIVE - crew.length), direction(), run.region);
-  const gap = mix(0.6, 0.18, minutes() / 7) / Math.min(1, mercy());
-  run.nextSpawnAt = clock.time + (came ? gap : 0.1);
+  if (!act) {
+    // The ending. It is over when almost nobody is left, and then it is quiet.
+    if (run.restUntil === null) {
+      const beaten = weight <= Math.max(3, base * 0.2);
+      if (!beaten && theme.rest > 0 && elapsed < (run.due ? WAVE_TAIL / 2 : WAVE_TAIL)) return;
+      run.restUntil = clock.time + (theme.rest === 0 ? 0 : relentless || run.due ? 2 : beaten ? theme.rest : 1);
+      if (theme.rest > 0) setPace("breather");
+    }
+    if (clock.time >= run.restUntil) startWave();
+    return;
+  }
+
+  const empty = act.fill === 0;
+  const want = base * act.fill;
+  const count = act.count && Math.round(mix(...act.count, minutes() / 10) * (relentless ? 1.5 : 1));
+  const over = empty
+    ? elapsed >= (relentless ? Math.min(3, act.lasts) : act.lasts)
+    : elapsed >= act.lasts || (!act.steady && run.full && weight <= want * 0.25);
+  if (over) {
+    // The coloso's guard keeps coming until it falls.
+    const again = boss && run.boss !== null && run.act === last;
+    startAct(again ? 0 : run.act + 1);
+    return;
+  }
+  setPace(empty ? "breather" : act.steady || !run.full ? "surge" : "peak");
+  if (empty || clock.time < run.nextSpawnAt || clock.time < run.breathUntil || (run.full && !act.steady)) return;
+
+  const room = Math.min(crowd(act) - crew.length, count ? count - run.sent : Infinity);
+  if (room <= 0 || (!count && weight >= want)) {
+    run.full = true;
+    return;
+  }
+  const came = send(act, crew, room);
+  if (came < 0 && !act.steady) run.full = true;
+  run.sent += Math.max(0, came);
+  run.nextSpawnAt = clock.time + (came > 0 ? act.gap / Math.min(1, mercy()) : came < 0 ? 0.5 : 0.1);
 }
 
 // ---------------------------------------------------------------- the coloso
@@ -188,7 +344,7 @@ function stepBoss() {
     return;
   }
   // It needs floor to stand on: not on the summits, nor inside.
-  if (run.boss === null || run.high || isCovered(player.pos) || !findSpot(at, direction())) return;
+  if (run.boss === null || run.high || isCovered(player.pos) || !findSpot(at, { heading: direction() })) return;
   const e = spawnEnemy(BOSS, at.x, at.y + 1.5, at.z, { arena: run.region, yaw: Math.atan2(at.x - player.pos.x, at.z - player.pos.z) });
   e.health = e.def.maxHealth * run.boss;
   e.phase = run.boss < 0.34 ? 3 : run.boss < 0.67 ? 2 : 1;
@@ -243,8 +399,10 @@ function take(o: Objective) {
   setSurvival({ objective: null, shards: useSurvival.getState().shards + 1 });
   emit("survival:taken", { objective: o });
   run.objectiveAt = clock.time + NEXT_OBJECTIVE_DELAY;
-  startWave(true);
-  if (o.reward === "calm") setPace("breather", 7);
+  // It buys a breath and supplies, and the next wave is not far.
+  run.due = true;
+  run.breathUntil = clock.time + (o.reward === "calm" ? 7 : 2.5);
+  restock(Math.max(0.25, 0.8 - minutes() * 0.05));
 }
 
 function stepObjective() {
@@ -283,9 +441,9 @@ function stepPressure(dt: number) {
 
   const late = Math.min(6, Math.max(0, minutes() - 10) * 0.5);
   // Under zero there are fewer at a time than the usual four: the first minutes, and when the player is in trouble.
-  setPressure(Math.min(4, minutes() * 0.6 - 1.5) + late + run.eclipse * 2 + run.camp * 2 - (mercy() < 1 ? 1 : 0));
+  setPressure(Math.min(4, minutes() * 0.6 - 1.5) + late + run.eclipse * 2 + run.camp * 2 + (run.theme?.bold ?? 0) - (mercy() < 1 ? 1 : 0));
   setScarcity(Math.max(run.eclipse, run.camp));
-  enemyRules.pace = 1 + Math.min(0.25, minutes() * 0.02) + run.eclipse * 0.1;
+  enemyRules.pace = (1 + Math.min(0.25, minutes() * 0.02) + run.eclipse * 0.1) * (run.theme?.haste ?? 1);
 }
 
 /** Twice a second: who has been left behind, and whose music this is. */
@@ -334,9 +492,10 @@ on("player:died", () => {
 export const encounterSystem: System = {
   reset() {
     Object.assign(run, {
-      theme: null, waveAt: 0, paceAt: 0, paceEnds: 0, nextSpawnAt: 0, shardAt: 0, grace: 0, eclipse: 0, campAt: 0, camp: 0,
+      theme: null, past: [], waveAt: 0, act: 0, actAt: 0, sent: 0, full: false, groups: 0, restUntil: null, due: false, breathUntil: 0, lastEscort: -1, nextSpawnAt: 0, shardAt: 0, grace: 0, eclipse: 0, campAt: 0, camp: 0,
       objectiveAt: 1, pain: 0, hurtAt: 0, boss: null, bossWave: -99, region: "great-plaza", high: false, checkAt: 0,
     });
+    forgetArrivals();
     camp.copy(player.pos);
     resetObjectives();
     resetSurvival();
@@ -353,11 +512,12 @@ export const encounterSystem: System = {
     stepObjective();
     stepChain();
     const { wave } = useSurvival.getState();
-    if (wave === 0 ? clock.time >= FIRST_WAVE_AT : clock.time - run.waveAt > WAVE_TIME) startWave(false);
+    if (wave === 0 ? clock.time >= FIRST_WAVE_AT : clock.time - run.waveAt > WAVE_TIME) startWave();
     stepPressure(dt);
     tidy();
     if (!useSurvival.getState().wave) return;
     direct();
+    stepArrivals();
     stepBoss();
   },
 };

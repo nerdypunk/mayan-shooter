@@ -2,6 +2,7 @@
 // scripted players of several skills. Everything random comes from the seed, so a run can be repeated.
 //   node scripts/survival-sim.mjs routes                       every objective reached with the real movement
 //   node scripts/survival-sim.mjs runs [skill] [seeds] [max minutes]   e.g. runs good 1,2,3 15
+//   node scripts/survival-sim.mjs waves [skill] [seeds] [max minutes]  the waves of each run, and how they played
 //   node scripts/survival-sim.mjs check [skill] [seed]         the same seed twice must give the same run
 // Exit code 1 if something is wrong. The bots cannot tell whether it is fun.
 import { createRequire } from "node:module";
@@ -108,6 +109,8 @@ function tick() {
   for (const s of SYSTEMS) s.frame?.(STEP, 1, camera);
 }
 function begin(s) {
+  // The game remembers how the last runs started. Only "waves" wants that: elsewhere a seed must be enough.
+  if (mode !== "waves") saved.clear();
   seed = s;
   fake = 0;
   freshWorld();
@@ -218,7 +221,9 @@ function play(name, s, minutes, debug = false, noFire = false) {
     for (let z = -4; z <= 4; z++) row.push([-4, 0, 4].map((dx) => nav.navHeight(player.pos.x + dx, player.pos.z + z) ?? "-").join(","));
     console.log("navdbg", k.at?.join(), "cos", nav.pathCost(feet()), "reachable", n, "covered", nav.isCovered(player.pos), "\n   ", row.join(" | "));
   }
+  log.waves = [];
   const off = [
+    on("survival:wave", ({ id, name }) => void log.waves.push({ id, name: name.es, at: clock.time, alive: [], sides: [], kinds: {} })),
     on("survival:taken", ({ objective: o }) => {
       log.taken++;
       log.places[o.place] = (log.places[o.place] ?? 0) + 1;
@@ -233,6 +238,11 @@ function play(name, s, minutes, debug = false, noFire = false) {
     }),
     on("enemy:spawned", ({ kind, pos }) => {
       log.kinds[kind] = (log.kinds[kind] ?? 0) + 1;
+      const w = log.waves.at(-1);
+      if (w) {
+        w.kinds[kind] = (w.kinds[kind] ?? 0) + 1;
+        w.sides.push([+(clock.time - w.at).toFixed(1), Math.round((Math.atan2(pos.x - player.pos.x, -(pos.z - player.pos.z)) * 180) / Math.PI)]);
+      }
       if (kind === "cria") return;
       log.spawned++;
       const d = Math.hypot(pos.x - player.pos.x, pos.z - player.pos.z);
@@ -361,6 +371,7 @@ function play(name, s, minutes, debug = false, noFire = false) {
 
     const n = enemies.filter((e) => e.state !== "dying").length;
     log.peak = Math.max(log.peak, n);
+    if (log.waves.length && Math.round(clock.time * 60) % 60 === 0) log.waves.at(-1).alive.push(n);
     if (debug && Math.round(clock.time * 60) % 180 === 0)
       console.log(clock.time.toFixed(1), player.pos.toArray().map((v) => +v.toFixed(1)).join(), "cost", nav.pathCost(feet()), "reach", nav.reachablePoint(new V(), 15, 48), enemies.filter((e) => e.state !== "dying").map((e) => `${e.def.kind}@${e.pos.toArray().map(Math.round).join(",")}:${e.action}:${e.pos.distanceTo(player.pos).toFixed(1)}:${e.state}`).join(" "));
     // The longest it stayed within 12 m, and how much that hurt.
@@ -425,6 +436,7 @@ else if (mode === "runs") {
     for (const s of seeds.split(",").map(Number)) {
       const from = wall();
       const r = play(name, s, +minutes);
+      delete r.waves;
       all.push(r);
       console.log(JSON.stringify({ ...r, time: time(r.time), longest: Math.round(r.longest), lowSeconds: Math.round(r.lowSeconds), drySeconds: Math.round(r.drySeconds), closest: +r.closest.toFixed(1), ms: +((wall() - from) / (r.time * 60)).toFixed(2) }));
     }
@@ -434,6 +446,20 @@ else if (mode === "runs") {
     const avg = (f) => l.reduce((a, r) => a + f(r), 0) / l.length;
     return { skill: name, runs: l.length, shortest: time(sorted[0]), median: time(sorted[sorted.length >> 1]), longest: time(sorted.at(-1)), waves: +avg((r) => r.wave).toFixed(1), suns: +avg((r) => r.taken).toFixed(1), kills: Math.round(avg((r) => r.kills)), "most at once": Math.max(...l.map((r) => r.peak)), "mean health": Math.round(avg((r) => r.health)), "mean ammo": +avg((r) => r.ammo).toFixed(2), "out of ammo": `${Math.round(avg((r) => (r.drySeconds / r.time) * 100))}%` };
   }));
+} else if (mode === "waves") {
+  const [name = "good", seeds = "1,2,3,4,5", minutes = "20"] = args;
+  const starts = [];
+  for (const s of seeds.split(",").map(Number)) {
+    const r = play(name, s, +minutes);
+    console.log(`\nRun ${s} (${name}): ${time(r.time)}, ${r.kills} kills`);
+    for (const [i, w] of r.waves.entries()) {
+      console.log(`${String(i + 1).padStart(3)}. ${time(w.at)} ${w.name.padEnd(24)} alive each 2 s: ${w.alive.filter((_, n) => n % 2 === 0).join(" ")}  [${Object.entries(w.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}]`);
+      if (r.waves.slice(Math.max(0, i - 3), i).some((o) => o.id === w.id)) failures++, console.log("     ^ seen in the last three waves");
+    }
+    if (starts.includes(r.waves[0]?.id)) failures++, console.log("Starts like another run");
+    starts.push(r.waves[0]?.id);
+    if (process.env.JSON_OUT) (await import("node:fs")).appendFileSync(process.env.JSON_OUT, JSON.stringify({ seed: s, time: r.time, waves: r.waves }) + "\n");
+  }
 } else {
   const [name = "good", s = "1"] = args;
   const runs = [0, 1].map(() => JSON.stringify(play(name, +s, 20)));
