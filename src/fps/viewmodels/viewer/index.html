@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Copán · Arsenal</title>
+    <link rel="icon" href="data:," />
+    <link href="./viewer.css" rel="stylesheet" />
+  </head>
+  <body>
+    <canvas id="range"></canvas>
+    <canvas id="weapon"></canvas>
+    <div class="reticle"></div>
+    <main>
+      <header><i></i> COPÁN <span>/</span> ARSENAL</header>
+      <section id="loadout">
+        <button data-id="jaguar"><b>01</b> Jaguar</button>
+        <button data-id="serpiente"><b>02</b> Serpiente</button>
+        <button data-id="eclipse"><b>03</b> Eclipse</button>
+      </section>
+      <section id="actions">
+        <div>Animación</div>
+        <button id="idle">Reposo</button><button id="run">Correr</button> <button id="shot">Disparar</button
+        ><button id="melee">Remate</button> <button id="swap">Cambio</button><button id="slow">× 0.25</button>
+      </section>
+      <button id="light">Luz de día</button>
+      <output></output>
+    </main>
+    <script type="module" src="./viewer.ts"></script>
+  </body>
+</html>
