@@ -50,6 +50,8 @@ export const ascua: EnemyDef = {
       if (!m.hit && touching(e)) {
         m.hit = 1;
         hurtPlayer(DAMAGE, e.pos);
+        // Bounces off, back to where it can be seen and shot.
+        leap(e, -dir.x * 7, 5, -dir.z * 7);
       }
       if (e.airborne) return;
       setAction(e, "idle");

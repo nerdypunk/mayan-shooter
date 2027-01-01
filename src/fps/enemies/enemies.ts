@@ -201,6 +201,8 @@ function remove(i: number) {
   changed();
 }
 
+/** Kept clear around the player, so a creature never fills the screen from the inside. */
+const PERSONAL_SPACE = 0.7;
 const gap = new Vector3();
 /** Bodies don't block each other; they ease apart. */
 function separate(e: Live) {
@@ -213,7 +215,7 @@ function separate(e: Live) {
   }
   gap.copy(e.pos).sub(player.pos).setY(0);
   const d = gap.length();
-  const min = e.def.radius + PLAYER_RADIUS + 0.2;
+  const min = e.def.radius + PLAYER_RADIUS + PERSONAL_SPACE;
   if (d < min && d > 0.001 && Math.abs(e.pos.y - player.pos.y) < 2) e.vel.addScaledVector(gap, ((min - d) / d) * 10);
 }
 
