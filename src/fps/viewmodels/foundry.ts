@@ -13,6 +13,7 @@ export const jade = "#127365",
   mint = "#37c59a",
   patina = "#104339";
 export const steel = "#73818d",
+  hotSteel = "#505264",
   iron = "#3b4250",
   black = "#1b1a24",
   glass = "#29223c";
@@ -26,7 +27,7 @@ export const plasma = "#4bffcb",
 
 export function alloy() {
   return new ShaderMaterial({
-    uniforms: { kick: { value: 0 }, light: { value: new Color(fire) } },
+    uniforms: { kick: { value: 0 }, light: { value: new Color(fire) }, heat: { value: 0 } },
     vertexShader: `
       attribute vec3 pigment;
       attribute vec2 finish;
@@ -36,15 +37,21 @@ export function alloy() {
         base = pigment;
         p = position;
         surface = finish;
-        vec4 eye = modelViewMatrix * vec4(position,1.);
-        n = normalize(normalMatrix * normal);
+        vec4 local = vec4(position,1.);
+        vec3 face = normal;
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+          face = mat3(instanceMatrix) * face;
+        #endif
+        vec4 eye = modelViewMatrix * local;
+        n = normalize(normalMatrix * face);
         v = -eye.xyz;
         gl_Position = projectionMatrix * eye;
       }`,
     fragmentShader: `
       varying vec3 base, p, n, v;
       varying vec2 surface;
-      uniform float kick;
+      uniform float kick, heat;
       uniform vec3 light;
       float hash(vec3 q) {
         q = fract(q * vec3(.1031,.103,.0973));
@@ -66,7 +73,11 @@ export function alloy() {
         float rim = pow(1.-abs(dot(N,V)),3.);
         rgb += shine*(.85+grain*.22)*(pow(spec,23.)*.24 + pow(spec,110.)*.55);
         rgb += (.06+.32*shine)*rim*mix(vec3(.29,.67,.89),vec3(1.,.53,.19),smoothstep(.1,.6,N.x));
-        rgb += base*surface.y + light*kick*(.12+.74*max(0.,dot(N,normalize(vec3(-.3,.25,-1.)))));
+        rgb += base*max(0.,surface.y) + light*kick*(.12+.74*max(0.,dot(N,normalize(vec3(-.3,.25,-1.)))));
+        if(surface.y < 0.) {
+          float h = heat*(.76+.22*grain+.12*cos(p.z*1.45));
+          rgb = rgb*(1.-.96*h) + vec3(1.85*h,.135*h*h*h,.005*h);
+        }
         gl_FragColor = vec4(rgb,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -74,7 +85,7 @@ export function alloy() {
   });
 }
 
-const metals = new Set([gold, brass, steel, glass, iron, jade, mint, patina, red, rust]);
+const metals = new Set([gold, brass, steel, hotSteel, glass, iron, jade, mint, patina, red, rust]);
 const lights = new Set([plasma, ice, fire, sun]);
 const zAxis = new Vector3(0, 0, 1);
 
@@ -88,7 +99,7 @@ export class Casting {
     const tint = new Color(paint);
     const offset = new Vector3(...center);
     const spec = metals.has(paint) ? 1 : paint === seam ? 0 : 0.12;
-    const glow = lights.has(paint) ? 2.6 : 0;
+    const glow = paint === hotSteel ? -1 : lights.has(paint) ? 2.6 : 0;
     const face = (...points: Point[]) => {
       const idx = this.positions.length / 3;
       for (const point of points) {

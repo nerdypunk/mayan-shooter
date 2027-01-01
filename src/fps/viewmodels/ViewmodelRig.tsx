@@ -14,6 +14,15 @@ import { VIEWMODELS } from "./registry";
 import { finisherDuration, switchDuration } from "./rig";
 import type { ViewmodelState } from "./types";
 
+declare module "../core/events" {
+  interface GameEvents {
+    "finisher:started": { enemy: number; kind: string; pos: THREE.Vector3; strikeIn: number; time: number };
+  }
+}
+
+const live = import.meta.glob<{ weaponLive: { spin: number; heat: number } }>("../weapons/live.ts", { eager: true })[
+  "../weapons/live.ts"
+]?.weaponLive;
 const local = new THREE.Vector3();
 
 export function ViewmodelRig() {
@@ -74,6 +83,8 @@ function Held() {
     fired: -99,
     pendingShot: false,
     hit: -1,
+    duration: finisherDuration,
+    strike: finisherDuration * 0.367,
     yaw: player.yaw,
     pitch: player.pitch,
     x: 0,
@@ -106,14 +117,23 @@ function Held() {
       state.shots++;
       flashLight({
         pos: origin,
-        color: weapon === "serpiente" ? "#58ffda" : "#ffb45a",
-        intensity: 2.2,
-        radius: 9,
-        life: 0.07,
+        color: weapon === "eclipse" ? "#58ffda" : "#ff9e43",
+        intensity: weapon === "serpiente" ? 2.2 : 4.2,
+        radius: weapon === "serpiente" ? 9 : 13,
+        life: weapon === "serpiente" ? 0.06 : 0.115,
       });
     });
+    const start = on("finisher:started", ({ strikeIn, time }) => {
+      m.hit = clock.time;
+      m.duration = time;
+      m.strike = strikeIn;
+    });
     const hit = on("enemy:died", ({ cause }) => {
-      if (cause === "finisher") m.hit = clock.time;
+      if (cause === "finisher" && clock.time - m.hit >= m.duration) {
+        m.hit = clock.time;
+        m.duration = finisherDuration;
+        m.strike = finisherDuration * 0.367;
+      }
     });
     const reset = on("session:reset", () => {
       m.hit = -1;
@@ -128,6 +148,7 @@ function Held() {
     return () => {
       switched();
       fired();
+      start();
       hit();
       reset();
     };
@@ -148,7 +169,13 @@ function Held() {
     const cycle = THREE.MathUtils.clamp(state.sinceDrawn / switchDuration, 0, 1);
     state.weapon = cycle < 0.5 ? m.previous : view.weapon;
     state.lowered = Math.sin(cycle * Math.PI);
-    state.finisher = THREE.MathUtils.clamp((clock.time - m.hit) / finisherDuration, 0, 1);
+    const elapsed = clock.time - m.hit;
+    state.finisher =
+      elapsed < m.strike
+        ? (0.367 * elapsed) / Math.max(0.001, m.strike)
+        : Math.min(1, 0.367 + (0.633 * (elapsed - m.strike)) / Math.max(0.001, m.duration - m.strike));
+    state.spin = live?.spin;
+    state.heat = live?.heat;
     state.ammo = view.ammo[state.weapon] ?? 0;
     state.grounded = player.grounded;
     for (const child of g.children) child.visible = child.name === state.weapon && getPhase() !== "title";

@@ -23,6 +23,9 @@ let time = 0,
   hit = -5,
   previous = performance.now();
 let running = false,
+  burst = false,
+  freeze = false,
+  shots = 0,
   slow = false,
   day = false,
   current = 0,
@@ -37,23 +40,39 @@ window.onresize = resize;
 paint(backdrop, day);
 
 function switchTo(index: number) {
+  shots = 0;
+  burst = freeze = false;
   swap = time;
   next = index;
   shot = hit = -5;
 }
 buttons.forEach((el) => (el.onclick = () => switchTo(weapons.indexOf(el.dataset.id as ModelId))));
 button("idle").onclick = () => {
-  running = false;
+  running = burst = freeze = false;
   shot = hit = swap = -5;
 };
 button("run").onclick = () => {
   running = !running;
 };
-button("shot").onclick = canvas.onclick = () => {
+function fire() {
+  shots++;
   shot = time;
   hit = swap = -5;
+}
+button("shot").onclick = canvas.onclick = () => {
+  burst = freeze = false;
+  fire();
+};
+button("burst").onclick = () => {
+  freeze = false;
+  burst = !burst;
+  if (burst) fire();
+};
+button("freeze").onclick = () => {
+  freeze = !freeze;
 };
 button("melee").onclick = () => {
+  burst = freeze = false;
   hit = time;
   shot = swap = -5;
 };
@@ -68,10 +87,11 @@ window.onkeydown = (e) => {
   if (index >= 0) switchTo(index);
 };
 renderer.setAnimationLoop((now) => {
-  time += Math.min(0.05, (now - previous) * 0.001) * (slow ? 0.25 : 1);
+  if (!freeze) time += Math.min(0.05, (now - previous) * 0.001) * (slow ? 0.25 : 1);
   previous = now;
   const cycle = Math.min(1, (time - swap) / switchDuration);
   if (cycle >= 0.5 && cycle < 1) current = next;
+  if (burst && time - shot >= [0.58, 0.074, 1.03][current]) fire();
   const finisher = Math.min(1, (time - hit) / finisherDuration);
   const shotAge = time - shot;
   models.forEach(({ root }, i) => (root.visible = i === current));
@@ -79,6 +99,7 @@ renderer.setAnimationLoop((now) => {
     time,
     speed: running ? 8 : 0,
     shotAge,
+    shots,
     lowered: Math.sin(cycle * Math.PI),
     finisher,
     aspect: camera.aspect,
@@ -90,6 +111,8 @@ renderer.setAnimationLoop((now) => {
   buttons.forEach((el, i) => press(el, i === current));
   press(button("swap"), cycle < 1);
   press(button("shot"), shotAge < 0.3);
+  press(button("burst"), burst);
+  press(button("freeze"), freeze);
   press(button("melee"), finisher < 1);
   press(button("run"), running);
   press(button("idle"), !running && cycle === 1 && shotAge > 0.3 && finisher === 1);
