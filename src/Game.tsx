@@ -10,6 +10,7 @@ import { useSession } from "./fps/core/session";
 import { STEP } from "./fps/core/system";
 import { EnemyVisuals } from "./fps/creatures/EnemyVisuals";
 import { Hud } from "./fps/hud/Hud";
+import { TitleCamera } from "./fps/hud/TitleCamera";
 import { LightingRig } from "./fps/lighting/LightingRig";
 import { RenderPipeline } from "./fps/lighting/RenderPipeline";
 import { PickupVisuals } from "./fps/pickups/PickupVisuals";
@@ -94,6 +95,7 @@ export default function Game() {
             <CopanColliders />
             <GameLoop />
           </Physics>
+          <TitleCamera />
           <CopanScenery />
           <ArenaVisuals />
           <EnemyVisuals />
