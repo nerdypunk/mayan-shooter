@@ -10,54 +10,66 @@ import { viewmodelPass } from "../lighting/passes";
 import { player } from "../player/player";
 import { MOVE } from "../player/tuning";
 import { muzzle } from "../weapons/arsenal";
+import { alloyLighting } from "./foundry";
 import { VIEWMODELS } from "./registry";
 import { finisherDuration, switchDuration } from "./rig";
 import type { ViewmodelState } from "./types";
 
-declare module "../core/events" {
-  interface GameEvents {
-    "finisher:started": { enemy: number; kind: string; pos: THREE.Vector3; strikeIn: number; time: number };
-  }
-}
+type FinisherCue = { enemy: number; strikeIn?: number; time?: number };
+const onFinisher = on as typeof on & ((name: "finisher:started", fn: (cue: FinisherCue) => void) => () => void);
 
 const live = import.meta.glob<{ weaponLive: { spin: number; heat: number } }>("../weapons/live.ts", { eager: true })[
   "../weapons/live.ts"
 ]?.weaponLive;
 const local = new THREE.Vector3();
 
-export function ViewmodelRig() {
-  const scene = viewmodelPass.scene;
-  return createPortal(
-    <>
-      <Lights />
-      <Held />
-    </>,
-    scene,
-  );
-}
+type LightProbe = {
+  sky: THREE.Color;
+  ground: THREE.Color;
+  sun: THREE.Color;
+  visibility: number;
+  sunDirection: THREE.Vector3;
+  amber: THREE.Color;
+  amberDirection: THREE.Vector3;
+  jade: THREE.Color;
+  jadeDirection: THREE.Vector3;
+  flash: THREE.Color;
+  flashDirection: THREE.Vector3;
+};
+const field = import.meta.glob<{
+  createLightProbe(): LightProbe;
+  sampleLight(position: THREE.Vector3, out: LightProbe): LightProbe;
+}>("../lighting/probe.ts", { eager: true })["../lighting/probe.ts"];
 
-function Lights() {
-  const hemi = useRef<THREE.HemisphereLight>(null);
-  const sun = useRef<THREE.DirectionalLight>(null);
-  const flash = useRef<THREE.PointLight>(null);
-  useEffect(() => on("weapon:fired", () => flash.current && (flash.current.intensity = 1.6)), []);
-  const inverse = useMemo(() => new THREE.Quaternion(), []);
-  useFrame(({ camera }, dt) => {
-    hemi.current?.color.copy(shared.skyColor.value);
-    hemi.current?.groundColor.copy(shared.groundColor.value);
-    if (sun.current) {
-      sun.current.color.copy(shared.sunColor.value);
-      sun.current.position.copy(shared.sunDirection.value).applyQuaternion(inverse.copy(camera.quaternion).invert());
-    }
-    if (flash.current) flash.current.intensity *= Math.exp(-dt * 30);
-  }, FRAME.visuals);
-  return (
-    <>
-      <hemisphereLight ref={hemi} intensity={2} />
-      <directionalLight ref={sun} intensity={2} />
-      <pointLight ref={flash} position={[0.15, 0.05, -0.8]} color="#ffc56b" intensity={0} distance={2} />
-    </>
-  );
+export function ViewmodelRig() {
+  const camera = useThree((s) => s.camera);
+  const scene = viewmodelPass.scene;
+  useEffect(() => {
+    const probe = field?.createLightProbe();
+    const inverse = new THREE.Quaternion();
+    const { upDirection, skyLight, groundLight, radiance, toward } = alloyLighting;
+    const previous = scene.onBeforeRender;
+    scene.onBeforeRender = () => {
+      const light = probe && field.sampleLight(player.eye, probe);
+      inverse.copy(camera.quaternion).invert();
+      upDirection.value.set(0, 1, 0).applyQuaternion(inverse);
+      skyLight.value.copy(light?.sky ?? shared.skyColor.value);
+      groundLight.value.copy(light?.ground ?? shared.groundColor.value);
+      radiance.value[0].copy(light?.sun ?? shared.sunColor.value);
+      toward.value[0].copy(light?.sunDirection ?? shared.sunDirection.value).applyQuaternion(inverse);
+      if (!light) return;
+      radiance.value[1].copy(light.amber);
+      radiance.value[2].copy(light.jade);
+      radiance.value[3].copy(light.flash);
+      toward.value[1].copy(light.amberDirection).applyQuaternion(inverse);
+      toward.value[2].copy(light.jadeDirection).applyQuaternion(inverse);
+      toward.value[3].copy(light.flashDirection).applyQuaternion(inverse);
+    };
+    return () => {
+      scene.onBeforeRender = previous;
+    };
+  }, [camera, scene]);
+  return createPortal(<Held />, scene);
 }
 
 function Held() {
@@ -123,10 +135,10 @@ function Held() {
         life: weapon === "serpiente" ? 0.06 : 0.115,
       });
     });
-    const start = on("finisher:started", ({ strikeIn, time }) => {
+    const start = onFinisher("finisher:started", ({ strikeIn, time }: FinisherCue) => {
       m.hit = clock.time;
-      m.duration = time;
-      m.strike = strikeIn;
+      m.duration = time ?? finisherDuration;
+      m.strike = strikeIn ?? m.duration * 0.367;
     });
     const hit = on("enemy:died", ({ cause }) => {
       if (cause === "finisher" && clock.time - m.hit >= m.duration) {

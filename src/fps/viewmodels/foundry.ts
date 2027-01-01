@@ -25,9 +25,17 @@ export const plasma = "#4bffcb",
   fire = "#ff6619",
   sun = "#ffcf46";
 
+export const alloyLighting = {
+  upDirection: { value: new Vector3(0, 1, 0) },
+  skyLight: { value: new Color(0.64, 0.73, 0.88) },
+  groundLight: { value: new Color(0.18, 0.12, 0.16) },
+  radiance: { value: [new Color(0.92, 0.84, 0.68), new Color(0), new Color(0), new Color(0)] },
+  toward: { value: [new Vector3(-0.55, 0.88, 0.18).normalize(), new Vector3(), new Vector3(), new Vector3()] },
+};
+
 export function alloy() {
   return new ShaderMaterial({
-    uniforms: { kick: { value: 0 }, light: { value: new Color(fire) }, heat: { value: 0 } },
+    uniforms: { ...alloyLighting, kick: { value: 0 }, light: { value: new Color(fire) }, heat: { value: 0 } },
     vertexShader: `
       attribute vec3 pigment;
       attribute vec2 finish;
@@ -52,7 +60,8 @@ export function alloy() {
       varying vec3 base, p, n, v;
       varying vec2 surface;
       uniform float kick, heat;
-      uniform vec3 light;
+      uniform vec3 light, upDirection, skyLight, groundLight;
+      uniform vec3 radiance[4], toward[4];
       float hash(vec3 q) {
         q = fract(q * vec3(.1031,.103,.0973));
         q += dot(q, q.yzx + 33.33);
@@ -60,19 +69,22 @@ export function alloy() {
       }
       void main(){
         vec3 N = normalize(n), V = normalize(v);
-        vec3 L = normalize(vec3(-.55,.88,.18));
-        float diffuse = max(0., dot(N,L));
         float shine = surface.x;
         float worn = hash(floor(p*2.8));
         float grain = hash(floor(p*5.6));
         float freckle = smoothstep(.91, .99, worn);
         vec3 albedo = base * (.76 + .32*grain + .22*hash(floor(p*1.4)) - .34*freckle);
-        vec3 fill = mix(vec3(.18,.12,.16),vec3(.64,.73,.88),N.y*.5+.5);
-        vec3 rgb = albedo * (fill + diffuse*vec3(.92,.84,.68));
-        float spec = max(dot(N,normalize(L+V)),0.);
-        float rim = pow(1.-abs(dot(N,V)),3.);
-        rgb += shine*(.85+grain*.22)*(pow(spec,23.)*.24 + pow(spec,110.)*.55);
-        rgb += (.06+.32*shine)*rim*mix(vec3(.29,.67,.89),vec3(1.,.53,.19),smoothstep(.1,.6,N.x));
+        vec3 fill = mix(groundLight, skyLight, dot(N,upDirection)*.5+.5);
+        float rim = pow(max(0.,1.-abs(dot(N,V))),3.);
+        vec3 rgb = albedo*max(fill,vec3(.042)) + fill*(.06+.4*shine)*rim;
+        float gloss = shine*(.85+grain*.22);
+        for (int i=0; i<4; i++) {
+          vec3 L = toward[i], H = L+V;
+          float diffuse = max(0.,dot(N,L));
+          float spec = max(0.,dot(N,H)*inversesqrt(max(.0001,dot(H,H))));
+          float wet = gloss*(pow(spec,23.)*.24 + pow(spec,110.)*.55);
+          rgb += radiance[i]*(albedo*(.055+.945*diffuse) + wet*min(1.,8.*diffuse) + .19*gloss*rim*diffuse);
+        }
         rgb += base*max(0.,surface.y) + light*kick*(.12+.74*max(0.,dot(N,normalize(vec3(-.3,.25,-1.)))));
         if(surface.y < 0.) {
           float h = heat*(.76+.22*grain+.12*cos(p.z*1.45));
