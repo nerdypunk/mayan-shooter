@@ -23,27 +23,29 @@ flowchart LR
   creatures & vfx & viewmodels --> pipeline[lighting/RenderPipeline]
 ```
 
-## Who owns what
-
-| Lane | Files | Starts from |
-| --- | --- | --- |
-| Movement and weapons | `player/`, `weapons/` | `weapons/jaguar.ts`, `player/tuning.ts` |
-| Enemies and encounters | `enemies/`, `encounters/`, `pickups/` | `enemies/placeholder.ts`, `encounters/waves.ts` |
-| Arenas | `arenas/`, `src/world/siteData.ts` and the other map files in `src/world/`, `src/voxel/` generation (`decorate`, `village`, `mesher`) | `arenas/data.ts` |
-| Weapon models | `viewmodels/` | `viewmodels/Carbine.tsx` |
-| Creature models | `creatures/` | `creatures/Placeholder.tsx` |
-| Lighting and atmosphere | `lighting/`, `vfx/`, `src/voxel/material.ts`, `src/game/time.ts`, `src/world/Environment.tsx`, `Background.tsx`, `Torches.tsx`, `Smoke.tsx`, `Ambient.tsx` | `lighting/mood.ts`, `lighting/RenderPipeline.tsx` |
-| Interface and sound | `hud/`, `audio/`, `core/settings.ts` | `hud/Hud.tsx`, `audio/GameAudio.tsx` |
-| Integration (shared) | `core/` except `settings.ts`, `world/CopanWorld.tsx`, `src/Game.tsx`, `src/App.tsx`, `src/main.tsx`, `package.json`, `docs/`, `CLAUDE.md` | |
+## Where things are
 
 Paths without `src/` are inside `src/fps/`.
 
-If you need something in a file you don't own, prefer a way that stays in yours (below). If there is
-none, make the smallest additive change, in its own commit, and name it in your hand-back.
+| Folder | What is in it |
+| --- | --- |
+| `player/` | Input, movement, mantle, the player capsule and camera (`tuning.ts` has the movement numbers) |
+| `weapons/` | Jaguar, Serpiente and Eclipse (`registry.ts`), the finisher (F), the ammo tool (G) |
+| `enemies/` | One file per kind plus the manager, nav, senses, drops and the director |
+| `creatures/` | How each kind is drawn: one `CreatureDef` per kind |
+| `viewmodels/` | The weapon models in camera space |
+| `encounters/` | The endless run: survival state, objectives, roster, spawner, supplies, score |
+| `arenas/` | Places and routes of the open map (`places.ts`), spawn points, arena visuals |
+| `pickups/` | Pickups and the powers they give |
+| `lighting/`, `vfx/` | Eclipse mood, lights, render pipeline, effects |
+| `hud/` | HUD, menus, crosshair, the HUD lab (`lab/`), text in `text.ts`, game name in `brand.ts` |
+| `audio/` | Music, sound effects (`sfx/`) and their studio, mixer |
+| `world/` | Copán rendered for the game (`CopanWorld.tsx`, `court/`) |
+| `core/` | Loop, session, events, physics filters, combat, projectiles, settings, devtools, autopilot |
+| `src/world/`, `src/voxel/` | Site layout and voxel generation from CopánQuest |
 
 - **New event:** declare it from your own file:
   `declare module "../core/events" { interface GameEvents { "weapon:charged": { level: number } } }`
-- **New dependency:** say so in the hand-back; `package.json` is a shared file.
 
 ## Time and order
 
@@ -56,7 +58,8 @@ none, make the smallest additive change, in its own commit, and name it in your 
 - `reset()` must put a system back to the start of a run: dying and restarting doesn't reload the page.
   Rays see colliders only after a physics step, so look for the ground in `step`, not in `reset`.
 
-Phases (`core/session.ts`): `title → playing ⇄ paused`, `playing → dead | won`, and `restart()` from any of them.
+Phases (`core/session.ts`): `title → playing ⇄ paused`, `playing → dead`. The endless run only ends in
+death; `won` is still in the type but nothing sets it. `restart()` works from any of them.
 
 ## Interfaces
 
@@ -91,19 +94,25 @@ its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `
 `buildPixelModel` paints pixel-art boxes at the world's density. Hit capsules come from `EnemyDef`
 (`radius`, `height`): match them.
 
-### Arenas and encounters: `arenas/types.ts`, `encounters/waves.ts`
-An `ArenaDef` is the place: trigger box, barriers, spawn points, pickups. `WAVES[arena.id]` is the fight:
-which kinds, how many, and optionally which spawn points. Walking into the trigger locks the arena, the
-waves run, and clearing the last one opens it. When every arena is cleared the phase becomes `won`.
-An arena without waves never triggers. Barriers and the map's edge stop bodies, not bullets.
-The map is open and keeps Copán's original layout: no lane adds, moves or removes a building or a wall.
-`arenas/places.ts` has every place of it (`PLACES`: objectives, spawns, pickups), the routes between them (`LINKS`)
-and `placeAt`; `showTrail` in `ArenaVisuals.tsx` draws a route. Arenas are three of those places and have
-no barriers. After changing any of it run `node scripts/check-arenas.mjs` (1 minute, no browser).
-`node scripts/export-layout.mjs` writes the layout as data.
+### Places and the survival run: `arenas/places.ts`, `encounters/`
+The map is open and keeps Copán's original layout: no building or wall is added, moved or removed, and
+`src/world/siteData.ts` does not change. `arenas/places.ts` has every place of it (`PLACES`: objectives,
+spawns, pickups), the routes between them (`LINKS`) and `placeAt`; `showTrail` in `ArenaVisuals.tsx` draws
+a route. After changing any of it run `node scripts/check-arenas.mjs` and `node scripts/check-objectives.mjs`
+(no browser). `node scripts/export-layout.mjs` writes the layout as data.
 
-### Pickups: `pickups/pickups.ts`
-`dropPickup(kind, amount, pos, life?)`. Arenas list theirs in `ArenaDef.pickups`; enemies can drop them.
+The run is endless (`encounters/encounters.ts`): waves keep coming until the player falls, and the time
+survived (`clock.time`) is the score. Two clocks push the player on. The night closes (`eclipse`) from the
+moment an objective (a sun) is taken until the next one is: more creatures, more of them attacking, fewer
+supplies. Staying in one spot (`camping`) brings mortars and stalkers and dries up what the dead leave.
+Objectives come from `encounters/objectives.ts`; the wave roster and themes are in `encounters/roster.ts`,
+and the boss is the Coloso (from wave 4, every five waves). The run's state is `useSurvival` in
+`encounters/survival.ts`, which the HUD, music and sky read; the best run is kept in `localStorage`. XP and
+kill chains are in `encounters/score.ts`.
+
+### Pickups: `pickups/pickups.ts`, `pickups/powers.ts`
+`dropPickup(kind, amount, pos, life?)`. Places list theirs in `PLACES`; enemies can drop them. An objective
+can pay with a power (`powers.ts`): it lasts until `ActivePower.until` and is listed in `useSurvival`.
 
 ### Lighting: `lighting/`
 - `mood.ts`: time of day and haze. `LightingRig.tsx` applies it to the shared uniforms every frame.
@@ -182,9 +191,16 @@ group, so "only enemies" can't be a filter: look the collider up instead, as `hi
 ## Testing
 `npm run dev` or `?debug` gives `window.fps`: `teleport(x, y, z, yaw)`, `spawnEnemy(kind, x, y, z)`,
 `spawnProjectile`, `hurt`, `giveWeapon`, `switchWeapon`, `giveAmmo`, `mood`, `player`, `enemies`, `view()`,
-`phase()`. F3 opens the performance panel and the collider view.
+`phase()`. F3 opens the performance panel and the collider view. `?demo` lets the game play itself
+(Enter takes over), and `?hud` opens the HUD lab.
+
+- `npm run playtest` (after `npm run build`, with Chrome) plays the built game through `window.fps`.
+- `node scripts/check-arenas.mjs`: places reachable, spawns, objectives and pickups usable.
+- `node scripts/check-objectives.mjs`: every objective reachable from the start.
+- `node scripts/survival-sim.mjs routes|runs|check`: scripted bots play the run on the real colliders;
+  everything random comes from the seed, so a run repeats.
+- `node scripts/export-layout.mjs`: writes Copán's layout and the game's places as data.
 
 ## Not built yet
-Enemy drops, checkpoints (dying restarts the run), flyers
-(supported by the manager, no example), pathfinding (the placeholder walks straight and can get stuck),
-ladders (drawn by CopánQuest, not mounted or climbable), a minimap, and touch controls.
+Checkpoints (dying restarts the run), climbable ladders (drawn by CopánQuest), a minimap, and touch
+controls.
