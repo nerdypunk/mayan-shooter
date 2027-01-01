@@ -1,6 +1,5 @@
 // What the run draws in the world: the sun shard to fetch and its column of light, the trail that leads
 // there, the black sun, and the mark on the ground where a mortar is about to land.
-import { ObjectiveModel } from "../pickups/PickupVisuals";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";

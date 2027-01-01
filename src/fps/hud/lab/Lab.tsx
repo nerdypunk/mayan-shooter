@@ -128,8 +128,8 @@ const GROUPS: [string, Record<string, Action>][] = [
     camping: () => setSurvival({ camping: !useSurvival.getState().camping }),
     "total-eclipse": () => (setSurvival({ eclipse: 1 }), emit("survival:eclipse", { level: 4 })),
     power: () => emit("pickup:taken", { kind: "eclipse", amount: 1, pos: P }),
-    "dead-record": () => (setSurvival({ best: { time: 277.4, wave: 9, kills: 214, shards: 8 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, record: true } }), screen("dead")),
-    "dead-short": () => (setSurvival({ best: { time: 372.8, wave: 12, kills: 301, shards: 11 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, record: false } }), screen("dead")),
+    "dead-record": () => (setSurvival({ best: { time: 277.4, wave: 9, kills: 214, shards: 8, xp: 4200 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, xp: 4200, record: true } }), screen("dead")),
+    "dead-short": () => (setSurvival({ best: { time: 372.8, wave: 12, kills: 301, shards: 11, xp: 4200 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, xp: 4200, record: false } }), screen("dead")),
   }],
   ["Jefe", {
     boss: () => void (lab.boss = { kind: "coloso", health: 6400, max: 10000 }),
