@@ -1,13 +1,5 @@
 // The arenas, on the real Copán layout (src/world/siteData.ts: x = east, z = south, origin = Stela C).
-// The ramparts, portals, platforms and cover that shape them are in siteData.ts too.
-import { GATES } from "../../world/siteData";
-import type { ArenaDef, Box } from "./types";
-
-/** Fills a portal, and the air over it, so nobody jumps across. */
-const closed = ({ at: [x0, z0, x1, z1], y }: { at: [number, number, number, number]; y: number }): Box => {
-  const thin = 0.5;
-  return x1 - x0 > z1 - z0 ? [x0, y, z0 + thin, x1, y + 50, z1 - thin] : [x0 + thin, y, z0, x1 - thin, y + 50, z1];
-};
+import type { ArenaDef } from "./types";
 
 export const ARENAS: ArenaDef[] = [
   {
@@ -15,8 +7,8 @@ export const ARENAS: ArenaDef[] = [
     id: "great-plaza",
     name: { es: "Gran Plaza", en: "Great Plaza" },
     trigger: [-49, -2, -37, 50, 30, 84],
-    barriers: [closed(GATES.plaza)],
-    exits: [closed(GATES.middle)],
+    barriers: [],
+    exits: [],
     approach: [[-88, 0, 78], [-74, 0, 75], [-53, 0, 72], [-40, 0, 69]],
     spawns: [
       { id: "nw", at: [-44, 3, -12], type: "ground" },
@@ -57,8 +49,8 @@ export const ARENAS: ArenaDef[] = [
     id: "ballcourt",
     name: { es: "Juego de Pelota", en: "Ball Court" },
     trigger: [-8, -2, 120.5, 77.5, 30, 187],
-    barriers: [closed(GATES.ballcourt)],
-    exits: [closed(GATES.stairway)],
+    barriers: [],
+    exits: [],
     approach: [[10, 0, 56], [14, 0, 66], [19, 0, 78], [19, 0, 88], [24, 0, 98], [34, 0, 107], [36.5, 0, 118], [36.5, 2.5, 124]],
     spawns: [
       { id: "n", at: [20, 3, 124], type: "ground" },
@@ -99,7 +91,7 @@ export const ARENAS: ArenaDef[] = [
     id: "acropolis",
     name: { es: "Acrópolis", en: "Acropolis" },
     trigger: [49.5, 10, 247.5, 138, 45, 312],
-    barriers: [closed(GATES.acropolis)],
+    barriers: [],
     exits: [],
     approach: [
       [36.5, 0, 180], [32, 0, 186], [17, 0, 187], [17, 0, 193], [26, 0, 201], [50, 0, 202.3], [56, 0, 203], [61, 2, 204], [82, 21, 204],

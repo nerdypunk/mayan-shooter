@@ -2,7 +2,7 @@
 // (grass, ferns, flowers, heliconias). Runs in the worker after the site is rasterized.
 import { B, BLOCK, PL } from "./blocks";
 import { CS, NX, NZ, REGION, VoxelWorld, hash2, valueNoise } from "./voxelWorld";
-import { ARRIVAL, BOUNDS, CLEAR_AREAS, FIXED_TREES, OPEN_AREAS, PATHS } from "../world/siteData";
+import { ARRIVAL, BOUNDS, FIXED_TREES, OPEN_AREAS, PATHS } from "../world/siteData";
 import { VILLAGE_RECTS, WORKSHOP } from "../world/villageData";
 import { ladderSegments } from "../world/ladders";
 
@@ -18,7 +18,6 @@ const toZ = (iz: number) => REGION.minZ + (iz + 0.5) * BLOCK;
 const inRect = (x: number, z: number, r: [number, number, number, number], pad = 0) =>
   x >= r[0] - pad && x <= r[2] + pad && z >= r[1] - pad && z <= r[3] + pad;
 const inOpen = (x: number, z: number, pad = 0) => OPEN_AREAS.some((r) => inRect(x, z, r, pad));
-const inArena = (x: number, z: number) => CLEAR_AREAS.some((r) => inRect(x, z, r));
 const inBounds = (x: number, z: number) => x >= BOUNDS.minX && x <= BOUNDS.maxX && z >= BOUNDS.minZ && z <= BOUNDS.maxZ;
 const inArrival = (x: number, z: number) => x >= ARRIVAL.minX - 2 && x <= BOUNDS.minX && z >= ARRIVAL.minZ - 2 && z <= ARRIVAL.maxZ + 2;
 
@@ -204,7 +203,7 @@ export function scatterFragments(w: VoxelWorld) {
       if (hash2(ix * 5, iz * 3) > 0.12) continue;
       const s = w.surface(ix, iz);
       if (s.id !== B.Grass && s.id !== B.GrassStone) continue;
-      if (nearLadder(toX(ix), toZ(iz)) || inArena(toX(ix), toZ(iz))) continue;
+      if (nearLadder(toX(ix), toZ(iz))) continue;
       let wall = false;
       for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]] as const) {
         const n = w.surface(ix + dx, iz + dz);
@@ -235,7 +234,7 @@ export function placeBenches(w: VoxelWorld) {
         const cx = toIx(x);
         const cz = toIz(z);
         const s = w.surface(cx, cz);
-        if (s.id !== B.Grass || inArena(x, z)) continue;
+        if (s.id !== B.Grass) continue;
         const alongX = Math.abs(bx - ax) > Math.abs(bz - az);
         for (let q = -2; q <= 2; q++) w.setIfAir(cx + (alongX ? q : 0), s.y, cz + (alongX ? 0 : q), B.Stone);
         w.addCollider(cx - (alongX ? 2 : 0), s.y, cz - (alongX ? 0 : 2), cx + (alongX ? 2 : 0), s.y, cz + (alongX ? 0 : 2));
@@ -252,7 +251,7 @@ export function plantBushes(w: VoxelWorld) {
       const s = w.surface(ix, iz);
       // Natural ground only: no bushes on pyramid terraces or platform tops (grass there is fine).
       if (s.id !== B.Grass) continue;
-      if (nearLadder(toX(ix), toZ(iz)) || inArena(toX(ix), toZ(iz))) continue;
+      if (nearLadder(toX(ix), toZ(iz))) continue;
       // Next to a wall at least 1.5 m taller?
       let wall = false;
       for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3]] as const) {
@@ -288,7 +287,7 @@ export function plantTrees(w: VoxelWorld) {
       const iz = gz + Math.floor(hash2(gz, gx + 9) * (step - 4));
       const x = toX(ix);
       const z = toZ(iz);
-      if (inOpen(x, z, 2) || inArena(x, z) || VILLAGE_RECTS.some((r) => inRect(x, z, r, 4))) continue;
+      if (inOpen(x, z, 2) || VILLAGE_RECTS.some((r) => inRect(x, z, r, 4))) continue;
       if (Math.hypot(x - WORKSHOP[0], z - WORKSHOP[1]) < 10) continue;
       // Keep the boundary fence clear of trunks and crowns.
       const edge = Math.min(Math.abs(x - BOUNDS.minX), Math.abs(x - BOUNDS.maxX), Math.abs(z - BOUNDS.minZ), Math.abs(z - BOUNDS.maxZ));

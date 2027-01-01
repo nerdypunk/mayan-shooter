@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Slab } from "./layout";
 import { random } from "./textures";
-import { CLEAR_AREAS } from "../../../world/siteData";
+import { OPEN_AREAS, MOUNDS } from "../../../world/siteData";
 
 type V = T.Vector3;
 const pt = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -176,7 +176,13 @@ export function forest(low: boolean) {
       dist = 34 + ring() * 61;
     const x = 37 + Math.cos(angle) * dist,
       z = 167 + Math.sin(angle) * dist * 1.24;
-    if (CLEAR_AREAS.some(([x0, z0, x1, z1]) => x > x0 - 2 && z > z0 - 2 && x < x1 + 2 && z < z1 + 2)) continue;
+    if (OPEN_AREAS.some(([x0, z0, x1, z1]) => x > x0 - 2 && z > z0 - 2 && x < x1 + 2 && z < z1 + 2)) continue;
+    if (
+      MOUNDS.some(
+        ({ center, size }) => Math.abs(center[0] - x) < size[0] / 2 + 3 && Math.abs(center[1] - z) < size[1] / 2 + 3,
+      )
+    )
+      continue;
     ceiba(x, z, 10 + ring() * 19, 4 + ring() * 7, false);
   }
   function tuft(x: number, y: number, z: number, s: number, flower: boolean) {

@@ -109,10 +109,8 @@ function ballcourtRooms(id: string, x0: number, x1: number, z0: number, z1: numb
   });
   const back = doorsEast ? [x0, x0 + t] : [x1 - t, x1];
   const front = doorsEast ? [x1 - t, x1] : [x0, x0 + t];
-  const door = 2;
-  // Breach in the back wall of each room (a game change): nobody gets cornered in there.
-  const breach = 2.5;
-  const out: Block[] = [];
+  const door = 1.5;
+  const out: Block[] = [wall("back", back[0], back[1], z0, z1)];
   const step = (z1 - z0) / rooms;
   for (let k = 0; k <= rooms; k++) {
     const z = Math.min(z1 - t, Math.max(z0, z0 + k * step - t / 2));
@@ -124,226 +122,9 @@ function ballcourtRooms(id: string, x0: number, x1: number, z0: number, z1: numb
     const m = (a + b) / 2;
     out.push(wall(`front-${k}a`, front[0], front[1], a, m - door / 2));
     out.push(wall(`front-${k}b`, front[0], front[1], m + door / 2, b));
-    out.push(wall(`back-${k}a`, back[0], back[1], a, m - breach / 2));
-    out.push(wall(`back-${k}b`, back[0], back[1], m + breach / 2, b));
   }
   return out;
 }
-
-/** Height of the Acropolis courts above the Great Plaza (est.). */
-export const ACROPOLIS_TOP = 12;
-
-// ---------- Game architecture: none of this is historical ----------
-
-/** A stretch of the walls that close off the route. [minX, minZ, maxX, maxZ]. */
-interface Rampart {
-  id: string;
-  rect: [number, number, number, number];
-  /** Height of the ground it stands on, and its own height before erosion. */
-  y?: number;
-  h?: number;
-}
-
-/**
- * Walls around the route of the game: start → Great Plaza → Ball Court → Hieroglyphic Stairway →
- * Acropolis. Each one also gets an invisible wall above it, so the player can't leave by jumping;
- * bullets fly over. The openings are the GATES.
- */
-const RAMPARTS: Rampart[] = [
-  // Start
-  { id: "start-w", rect: [-101, 63, -99.5, 87.5] },
-  { id: "start-n", rect: [-101, 63, -52.5, 64.5] },
-  { id: "plaza-w-n", rect: [-54, 63, -52.5, 67] },
-  { id: "plaza-w-s", rect: [-54, 77, -52.5, 87.5] },
-  // Great Plaza: parapets on top of the stands, walls on the south side
-  { id: "plaza-stands-w", rect: [-74, -21, -73, 57], y: 4.5, h: 1.5 },
-  { id: "plaza-stands-n", rect: [-74, -36, 52, -35], y: 4.5, h: 1.5 },
-  { id: "plaza-stands-e", rect: [50, -23, 51, 51], y: 3, h: 1.5 },
-  { id: "plaza-e", rect: [51.5, 55, 53, 87.5] },
-  { id: "plaza-s-w", rect: [-99.5, 86, 14, 87.5] },
-  { id: "plaza-s-e", rect: [24, 86, 66.5, 87.5] },
-  // Middle plaza
-  { id: "middle-w", rect: [-9.5, 87.5, -8, 232.5] },
-  { id: "middle-e", rect: [65, 87.5, 66.5, 116] },
-  // Ball Court
-  { id: "court-n-w", rect: [-8, 116, 31.5, 117.5] },
-  { id: "court-n-e", rect: [41.5, 116, 79, 117.5] },
-  { id: "court-e", rect: [77.5, 117.5, 79, 182] },
-  // Low, so the stairway and the sky over it stay in view from the alley.
-  { id: "court-s-w", rect: [-8, 190, 12, 191.5], h: 3 },
-  { id: "court-s-e", rect: [22, 190, 65.5, 191.5], h: 3 },
-  // Court of the Hieroglyphic Stairway
-  { id: "stairway-s", rect: [-8, 231, 19.5, 232.5] },
-  { id: "stairway-sw", rect: [18, 232.5, 19.5, 238] },
-  // Acropolis
-  { id: "acropolis-n-rim", rect: [58, 235, 59.5, 243], y: ACROPOLIS_TOP },
-  { id: "acropolis-n-w", rect: [48, 243, 70, 244.5], y: ACROPOLIS_TOP },
-  { id: "acropolis-n-e", rect: [80, 243, 88.5, 244.5], y: ACROPOLIS_TOP },
-  { id: "acropolis-w", rect: [48, 244.5, 49.5, 313.5], y: ACROPOLIS_TOP },
-  { id: "acropolis-s-w", rect: [49.5, 312, 53, 313.5], y: ACROPOLIS_TOP },
-  { id: "acropolis-s-e", rect: [91, 312, 138, 313.5], y: ACROPOLIS_TOP },
-  { id: "acropolis-e", rect: [138, 243.5, 139, 313.5], y: ACROPOLIS_TOP, h: 2 },
-  { id: "acropolis-ne", rect: [124, 242, 139, 243.5], y: ACROPOLIS_TOP },
-  { id: "temple22-n-w", rect: [91, 231, 96, 232], y: 21, h: 1.5 },
-  { id: "temple22-n-e", rect: [116, 231, 121, 232], y: 21, h: 1.5 },
-];
-
-/** Invisible walls with nothing built under them [minX, minZ, maxX, maxZ]: the sides of the climb. */
-const LIMITS: [number, number, number, number][] = [
-  [-74, -37, -73, 64.5],
-  [50, -37, 51, 52],
-  [50.8, 51, 53, 56],
-  // Temple 26: up the stairway and down its south side, nowhere else
-  [65, 190, 89, 191.5],
-  [88.5, 190, 89.5, 244.5],
-  [77.5, 181, 79, 191.5],
-  [18, 237, 19.5, 242],
-  // Acropolis
-  [88, 231, 124, 232],
-  [123.5, 231, 125, 243.5],
-  [48, 312, 139, 313.5],
-];
-
-/**
- * The stone portals in the ramparts. `at` = the opening [minX, minZ, maxX, maxZ], `y` = its floor.
- * What closes them is in src/fps/arenas/.
- */
-export const GATES = {
-  plaza: { at: [-54, 67, -52.5, 77], y: 0 },
-  middle: { at: [14, 86, 24, 87.5], y: 0 },
-  ballcourt: { at: [31.5, 116, 41.5, 117.5], y: 0 },
-  /** Off the alley's axis, whose view ends on a plain wall; only pillars, to keep the sky open. */
-  stairway: { at: [12, 190, 22, 191.5], y: 0, open: true },
-  acropolis: { at: [70, 243, 80, 244.5], y: ACROPOLIS_TOP },
-} satisfies Record<string, { at: [number, number, number, number]; y: number; open?: boolean }>;
-
-const box = (id: string, x0: number, z0: number, x1: number, z1: number, y: number, h: number, material: Material, erode?: number): Block => ({
-  id,
-  position: [(x0 + x1) / 2, y + h / 2, (z0 + z1) / 2],
-  size: [x1 - x0, h, z1 - z0],
-  material,
-  collider: true,
-  erode,
-});
-
-/** Two carved pillars, a lintel and a stepped crest. */
-function gateBlocks(id: string, [x0, z0, x1, z1]: [number, number, number, number], y: number, open = false): Block[] {
-  const alongX = x1 - x0 > z1 - z0;
-  const [a0, a1] = alongX ? [x0, x1] : [z0, z1];
-  const [c0, c1] = alongX ? [z0, z1] : [x0, x1];
-  const mid = (a0 + a1) / 2;
-  const part = (k: string, a: number, b: number, grow: number, py: number, h: number, material: Material) =>
-    alongX
-      ? box(`gate-${id}-${k}`, a, c0 - grow, b, c1 + grow, y + py, h, material)
-      : box(`gate-${id}-${k}`, c0 - grow, a, c1 + grow, b, y + py, h, material);
-  return [
-    part("foot-a", a0 - 3, a0, 1, 0, 1, "stone"),
-    part("foot-b", a1, a1 + 3, 1, 0, 1, "stone"),
-    part("pillar-a", a0 - 2.5, a0, 0.5, 1, 4.5, "glyph"),
-    part("pillar-b", a1, a1 + 2.5, 0.5, 1, 4.5, "glyph"),
-    ...(open ? [] : [
-    part("lintel", a0 - 3, a1 + 3, 0.5, 5.5, 1, "stone"),
-    part("crest-1", mid - 4.5, mid + 4.5, 0, 6.5, 1, "glyph"),
-    part("crest-2", mid - 2.5, mid + 2.5, 0, 7.5, 1, "stone"),
-    ]),
-  ];
-}
-
-/** Broken wall to hide behind: [center x, center z, length along x, length along z, height]. */
-const COVER: Record<string, { y: number; walls: [number, number, number, number, number][] }> = {
-  plaza: {
-    y: 0,
-    walls: [
-      [-24, -13, 6, 1.5, 2.5], [-27.5, -10, 1.5, 4, 2.5],
-      [15, -13, 1.5, 7, 3],
-      [9, 29, 6, 1.5, 2.5], [12.5, 26, 1.5, 4, 2.5],
-      [-36, 32, 1.5, 7, 3],
-      [38, 32, 5, 1.5, 2.5],
-      [-5, 44, 6, 1.5, 2],
-      [-34, 55, 6, 1.5, 2.5], [-30.5, 58, 1.5, 4, 2.5],
-      [22, 66, 1.5, 7, 3],
-      [-30, 75, 6, 1.5, 2.5],
-    ],
-  },
-  ballcourt: {
-    y: 0,
-    walls: [
-      [-2, 150, 5, 1.5, 2.5],
-      [-3, 180, 1.5, 5, 2.5],
-      [18, 143.5, 6, 1.5, 3],
-      [71, 170, 5, 1.5, 2.5],
-      [72, 127, 1.5, 5, 2.5],
-    ],
-  },
-  acropolis: {
-    y: ACROPOLIS_TOP,
-    walls: [
-      [56, 258, 1.5, 6, 3],
-      [57, 287, 6, 1.5, 2.5],
-      [98, 257, 6, 1.5, 3], [101.5, 260, 1.5, 4, 3],
-      [123, 255, 1.5, 6, 2.5],
-      [102, 303, 1.5, 6, 3],
-      [113, 290, 7, 1.5, 2.5],
-      [124, 304, 6, 1.5, 2.5],
-    ],
-  },
-};
-
-/**
- * Fires that belong to the layout. `at` = the bottom of the flame. Lighting draws them; the
- * pedestals of the "brazier" ones are solid (1.5 m square, 1.5 m high).
- */
-export const FIRES: { at: [number, number, number]; kind: "brazier" | "bowl" | "torch"; color: "ember" | "jade" }[] = [
-  // Ball Court, as in the concept, looking south down the alley
-  { at: [30.5, 1.5, 149], kind: "brazier", color: "ember" },
-  { at: [43, 1.5, 149], kind: "brazier", color: "ember" },
-  { at: [26.5, 4.5, 156.5], kind: "torch", color: "ember" },
-  { at: [47, 4.5, 156.5], kind: "torch", color: "ember" },
-  { at: [26.5, 3.7, 172], kind: "bowl", color: "jade" },
-  { at: [47, 3.7, 172], kind: "bowl", color: "jade" },
-  { at: [39.3, 0.6, 181.5], kind: "bowl", color: "ember" },
-  // Hieroglyphic Stairway
-  { at: [57, 1.5, 197], kind: "brazier", color: "jade" },
-  { at: [57, 1.5, 211], kind: "brazier", color: "jade" },
-  // Great Plaza: both sides of Structure 4's north stair
-  { at: [-10, 1.5, 48], kind: "brazier", color: "ember" },
-  { at: [0, 1.5, 48], kind: "brazier", color: "ember" },
-  // Acropolis: the Jaguar Stairway and Temple 22's stair
-  { at: [95, 13.5, 276], kind: "brazier", color: "jade" },
-  { at: [95, 13.5, 294], kind: "brazier", color: "jade" },
-  { at: [99, 13.5, 250], kind: "brazier", color: "ember" },
-  { at: [113, 13.5, 250], kind: "brazier", color: "ember" },
-  // Both sides of every portal
-  ...Object.values(GATES).flatMap(({ at: [x0, z0, x1, z1], y }) => {
-    const side = x1 - x0 > z1 - z0 ? [[x0 - 1.2, z0 - 0.9], [x1 + 1.2, z0 - 0.9]] : [[x0 - 0.9, z0 - 1.2], [x0 - 0.9, z1 + 1.2]];
-    return side.map(([x, z]) => ({ at: [x, y + 3, z] as [number, number, number], kind: "torch" as const, color: "ember" as const }));
-  }),
-];
-
-const GAME_BLOCKS: Block[] = [
-  ...RAMPARTS.map(({ id, rect: [x0, z0, x1, z1], y = 0, h = 5 }) => box(`rampart-${id}`, x0, z0, x1, z1, y, h, "stone", h > 3 ? 3 : h > 2 ? 2 : 1)),
-  ...Object.entries(COVER).flatMap(([id, c]) =>
-    c.walls.map(([x, z, w, d, h], i) => {
-      // On the half-metre grid, so the erosion cuts whole blocks.
-      const [x0, z0] = [Math.round(x * 2 - w) / 2, Math.round(z * 2 - d) / 2];
-      return box(`cover-${id}-${i}`, x0, z0, x0 + w, z0 + d, c.y, h, "stone", 2);
-    }),
-  ),
-  ...Object.entries(GATES).flatMap(([id, g]) => gateBlocks(id, g.at as [number, number, number, number], g.y, "open" in g)),
-  ...FIRES.filter((f) => f.kind === "brazier").map(({ at: [x, y, z] }, i) => box(`brazier-${i}`, x - 0.75, z - 0.75, x + 0.75, z + 0.75, y - 1.5, 1.5, "stone")),
-  // Level steps from Temple 26's south terraces to the platform behind it
-  box("climb-step-high", 72, 215.5, 88.5, 217.5, 6, 8, "stone"),
-  box("climb-step-low", 62, 215.5, 72, 220.5, 6, 6, "stone"),
-];
-
-/** Nothing solid grows here by chance (trees, bushes, fallen stones, benches): only what this file places. */
-export const CLEAR_AREAS: [number, number, number, number][] = [
-  [-100, -38, 53, 87],
-  [-9, 87, 66, 117],
-  [-9, 117, 79, 191],
-  [-9, 190, 90, 245],
-  [48, 231, 139, 314],
-];
 
 /** Dirt paths (present-day visitor trails, laid out for the game). y = approximate surface. */
 export interface PathLine {
@@ -375,13 +156,11 @@ export const TERRAIN_SCULPT = [
   { minX: 150, maxX: 240, minZ: 215, maxZ: 420, y: -9, falloff: 25 },
 ];
 
-/** Extra invisible walls [centerX, centerZ, width(x), depth(z)]: the El Corte cliff edge and the route. */
-export const EXTRA_WALLS: [number, number, number, number][] = [
-  [143.5, 299, 1, 164],
-  ...[...RAMPARTS.map((r) => r.rect), ...LIMITS].map(
-    ([x0, z0, x1, z1]): [number, number, number, number] => [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0],
-  ),
-];
+/** Extra invisible walls [centerX, centerZ, width(x), depth(z)]: the El Corte cliff edge. */
+export const EXTRA_WALLS: [number, number, number, number][] = [[143.5, 299, 1, 164]];
+
+/** Height of the Acropolis courts above the Great Plaza (est.). */
+export const ACROPOLIS_TOP = 12;
 
 /**
  * Arrival area outside the entrance gate (west of the park): the visit starts here, beside the
@@ -402,10 +181,10 @@ export const JEEP = { at: [-160.5, 76.4] as [number, number], yaw: Math.PI / 2 }
  */
 export const BUGGY = { at: [-127, 75.5] as [number, number], yaw: Math.PI / 2 };
 
-/** Start on the entrance trail, looking east through the first gate at Structure 4. */
-export const PLAYER_SPAWN: [number, number, number] = [-92, 1.5, 79];
+/** Start on the trail just south of the Great Plaza, looking northeast across it. */
+export const PLAYER_SPAWN: [number, number, number] = [-38, 1.5, 79];
 /** 0 = looking north, −π/2 = looking east. */
-export const SPAWN_YAW = -1.43;
+export const SPAWN_YAW = -0.35;
 
 export const MOUNDS: Mound[] = [
   // ---------- Great Plaza (north) ----------
@@ -474,7 +253,7 @@ export const MOUNDS: Mound[] = [
     setback: 1,
     // Stairs up the south end from the Court of the Hieroglyphic Stairway (seen in photos from
     // Temple 11), and up the outer (west) side north of Stela 1. Room ruins on top (BLOCKS).
-    stairs: [{ face: "s", width: 6, run: 3 }, { face: "w", width: 10, offset: 8, run: 3 }, { face: "n", width: 6, run: 3 }],
+    stairs: [{ face: "s", width: 6, run: 3 }, { face: "w", width: 10, offset: 8, run: 3 }],
     material: "stone",
   },
   {
@@ -501,7 +280,7 @@ export const MOUNDS: Mound[] = [
     tiers: 2,
     tierHeight: 1.25,
     setback: 2.5,
-    stairs: [{ face: "s", width: 18, run: 3 }, { face: "n", width: 12, run: 3 }],
+    stairs: [{ face: "s", width: 18, run: 3 }],
     material: "stone",
   },
   // Raised area northeast of the ball court, part of the platform complex that runs south to
@@ -513,7 +292,6 @@ export const MOUNDS: Mound[] = [
     tiers: 2,
     tierHeight: 1.5,
     setback: 1.5,
-    stairs: [{ face: "w", width: 8, offset: -8.5 }, { face: "e", width: 8 }],
     material: "stone",
   },
 
@@ -562,7 +340,7 @@ export const MOUNDS: Mound[] = [
     tierHeight: 3.5,
     setback: 3.3,
     stairs: [{ face: "w", width: 10, steps: 62, glyphs: true }],
-    temple: [10, 5, 8],
+    temple: [12, 5, 10],
     material: "stone",
   },
 
@@ -642,7 +420,6 @@ export const MOUNDS: Mound[] = [
     tiers: 1,
     tierHeight: 2,
     setback: 1,
-    stairs: [{ face: "w", width: 10 }, { face: "e", width: 10 }, { face: "n", width: 6 }],
     material: "stone",
   },
   {
@@ -666,7 +443,7 @@ export const MOUNDS: Mound[] = [
     tiers: 3,
     tierHeight: 3,
     setback: 1.5,
-    stairs: [{ face: "s", width: 10, run: 9 }],
+    stairs: [{ face: "s", width: 10 }],
     temple: [20, 5, 8],
     material: "stone",
   },
@@ -679,7 +456,7 @@ export const MOUNDS: Mound[] = [
     tiers: 2,
     tierHeight: 0.9,
     setback: 1.2,
-    stairs: [{ face: "e", width: 14 }, { face: "w", width: 10 }],
+    stairs: [{ face: "e", width: 14 }],
     material: "stone",
   },
   {
@@ -695,32 +472,29 @@ export const MOUNDS: Mound[] = [
     temple: [10, 4, 8],
     material: "stone",
   },
-
-  // ---------- Game architecture (not historical): platforms for the arenas ----------
-  // Great Plaza: the corners join the stands into one raised walk around three sides.
-  { id: "arena-plaza-nw", center: [-63, -28.5], size: [22, 17], tiers: 1, tierHeight: 4.5, setback: 1, material: "stone" },
-  { id: "arena-plaza-ne", center: [47, -30], size: [10, 14], tiers: 1, tierHeight: 4.5, setback: 1, stairs: [{ face: "s", width: 4, offset: -2, run: 4.5 }], material: "stone" },
-  { id: "arena-plaza-w", center: [-34, 8], size: [14, 12], tiers: 2, tierHeight: 1, setback: 1, stairs: [{ face: "e", width: 6 }, { face: "w", width: 6 }], material: "stone" },
-  { id: "arena-plaza-e", center: [34, 2], size: [10, 16], tiers: 2, tierHeight: 1, setback: 1, stairs: [{ face: "n", width: 5 }, { face: "s", width: 5 }], material: "stone" },
-  // Ball Court: the lawn northwest of it
-  { id: "arena-court-nw", center: [8, 134], size: [12, 12], tiers: 2, tierHeight: 1, setback: 1, stairs: [{ face: "e", width: 5 }, { face: "w", width: 5 }], material: "stone" },
-  // Acropolis: fills the trench behind Temple 26; then the East Court's center and cliff-side terrace
-  { id: "arena-acropolis-infill", center: [73, 238.5], baseY: 6, size: [30, 7], tiers: 1, tierHeight: 6, setback: 0, material: "stone" },
-  { id: "arena-acropolis-dais", center: [112, 272], baseY: ACROPOLIS_TOP, size: [12, 12], tiers: 2, tierHeight: 1, setback: 1, stairs: [{ face: "n", width: 4 }, { face: "s", width: 4 }, { face: "e", width: 4 }, { face: "w", width: 4 }], material: "stone" },
-  { id: "arena-acropolis-e", center: [134, 278], baseY: ACROPOLIS_TOP, size: [10, 34], tiers: 2, tierHeight: 1.5, setback: 1.5, stairs: [{ face: "n", width: 5 }, { face: "s", width: 5 }, { face: "w", width: 8 }], material: "stone" },
 ];
 
 export const BLOCKS: Block[] = [
-  ...GAME_BLOCKS,
   // Ball court: ruined room buildings on Structures 9 and 10 (rows of rooms in the imagery).
   ...ballcourtRooms("str9-rooms", 10, 25, 157.5, 176, 3, true),
   ...ballcourtRooms("str10-rooms", 47.5, 62.5, 153.5, 174, 3, false),
-  // Ball court: stepped sides from the alley (x 33.5 / 40) up to the structures, as in the approved
-  // concept (specs/copan-fps-look/concept-ballcourt.jpg). The real ones slope.
-  ...[0, 1, 2, 3, 4, 5].flatMap((i) => [
-    box(`ballcourt-step-w${i}`, 26, 152.5, 33.5 - 1.25 * i, 180.5, 0, 0.5 * (i + 1), "stone"),
-    box(`ballcourt-step-e${i}`, 40 + 1.25 * i, 152.5, 47.5, 180.5, 0, 0.5 * (i + 1), "stone"),
-  ]),
+  // Ball court: sloped playing walls from the alley edges (x 33.6 / 40) up to the structures.
+  {
+    id: "ballcourt-slope-w",
+    position: [29.95, 1.5, 166.4],
+    size: [7.9, 0.6, 28],
+    rotation: [0, 0, -0.39],
+    material: "stone",
+    collider: true,
+  },
+  {
+    id: "ballcourt-slope-e",
+    position: [43.75, 1.5, 166.4],
+    size: [7.9, 0.6, 28],
+    rotation: [0, 0, 0.39],
+    material: "stone",
+    collider: true,
+  },
   { id: "ballcourt-alley", position: [36.8, 0, 166.4], size: [6.4, 0, 28.4], material: "sand" },
   { id: "ballcourt-marker-n", position: [36.8, 0, 156.4], size: [1.5, 0, 1.5], material: "stone" },
   { id: "ballcourt-marker-c", position: [36.8, 0, 166.4], size: [1.5, 0, 1.5], material: "stone" },
@@ -744,7 +518,7 @@ export const PATHS: PathLine[] = [
   // 3: South past Structure 4, then across the middle plaza to join trail 2
   { y: 0, width: 3, points: [[14, 56], [13, 90], [12, 102], [-4, 118], [-24, 136]] },
   // 4: Spur east across the Court of the Hieroglyphic Stairway, south of the ball court
-  { y: 0, width: 2.5, points: [[-4, 210], [20, 208], [38, 205], [50, 204]] },
+  { y: 0, width: 2.5, points: [[-22, 206], [-4, 210], [20, 208], [38, 205], [50, 204]] },
   // Across the West Court to Altar Q, then around Temple 16 to the East Court. Starts at the top
   // of the Acropolis' west stair (x −33, z 288) and curves north of Platform 13 (x −21…12 with
   // its east stair, z 321…342) and south of Temple 11's south stair (z ≤ 285): no stonework.
@@ -755,7 +529,7 @@ export const PATHS: PathLine[] = [
   { y: 12, width: 2.5, points: [[30, 324], [44, 300], [60, 299.5], [91, 299.5], [98, 296], [106, 288], [112, 270], [106, 250]] },
   // 7: East ward: from the Great Plaza around the south end of the east stands to the sacbe,
   // passing between the northeast gallery and Mound 3
-  { y: 0, width: 2.5, points: [[57, 62], [80, 52], [100, 40], [114, 19], [146, 17], [151, 20]] },
+  { y: 0, width: 2.5, points: [[24, 44], [36, 62], [56, 62], [80, 52], [100, 40], [114, 19], [146, 17], [151, 20]] },
   // 8: East ward, south lane between the houses
   { y: 0, width: 2, points: [[100, 40], [104, 70], [100, 100], [90, 118]] },
   // 9: West ward lane, off trail 2 (between Mound 7 and Mound 8, west of the real platforms)

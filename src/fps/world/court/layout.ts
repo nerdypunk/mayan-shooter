@@ -1,6 +1,6 @@
 import * as T from "three";
 import { buildGreybox } from "../../../world/buildGreybox";
-import { BLOCKS, FIRES, PATHS, MOUNDS } from "../../../world/siteData";
+import { BLOCKS, PATHS, MOUNDS } from "../../../world/siteData";
 import { boxBlocks, erodedTop, REGION } from "../../../voxel/voxelWorld";
 import { ARENAS } from "../../arenas/data";
 import { fieldBounds } from "../../lighting/probe";
@@ -9,12 +9,33 @@ import type { FireSite } from "../../lighting/Fires";
 
 const alley = BLOCKS.find((b) => b.id === "ballcourt-alley")!;
 export const axis = alley.position[0];
-export const fires: FireSite[] = FIRES.map(({ at: [x, y, z], kind, color }) => [
-  x,
-  y - (kind === "torch" ? 1.84 : 1.26),
-  z,
-  kind === "torch" ? "torch" : color === "jade" ? "jade" : undefined,
-]);
+export const fires: FireSite[] = [
+  [26, 3, 159, "torch"],
+  [47.5, 3, 159, "torch"],
+  [26, 3, 171, "jade"],
+  [47.5, 3, 171, "jade"],
+  [39.3, 0, 181.5],
+  [57, 0, 197],
+  [57, 0, 211],
+  [-10, 0, 48],
+  [0, 0, 48],
+  [-4, 0, 1, "jade"],
+  [4, 0, 1, "jade"],
+  [95, 12, 276, "jade"],
+  [95, 12, 294, "jade"],
+  [99, 12, 250],
+  [113, 12, 250],
+  [-42, 0, 71],
+  [-34, 0, 71],
+  [13, 0, 89, "torch"],
+  [23, 0, 89, "torch"],
+  [72, 12, 342, "jade"],
+  [79, 12, 342, "jade"],
+  [72, 12, 318],
+  [79, 12, 318],
+  [85, 12, 328, "torch"],
+  [85, 12, 332, "torch"],
+];
 for (const z of [197.85, 210.15])
   for (const tier of [1, 3, 5, 6]) {
     fires.push([65.95 + (tier - 1) * 3.3, tier * 3.5, z]);
@@ -40,7 +61,18 @@ export function masonry() {
   for (const s of shapes) {
     const [x, y, z] = s.position,
       [w, h, d] = s.size;
-    if (!h || s.carve || s.rotation) continue;
+    if (!h || s.carve) continue;
+    if (s.rotation) {
+      const angle = s.rotation[2],
+        sign = Math.sign(angle),
+        width = (w * Math.cos(angle)) / 10;
+      for (let i = 0; i < 10; i++) {
+        const cx = x + sign * (i - 4.5) * width - (h / 2) * Math.sin(angle);
+        const top = y + (i - 4.5) * width * Math.abs(Math.tan(angle)) + (h / 2) * Math.cos(angle);
+        blocks.push([cx, top / 2, z, width, top, d]);
+      }
+      continue;
+    }
     if (s.erode) {
       const { x0, x1, y0, y1, z0, z1 } = boxBlocks(s.position, s.size);
       for (let j = z0; j <= z1; j++) {
@@ -62,13 +94,6 @@ export function masonry() {
       }
       continue;
     }
-    if (
-      w === 1.5 &&
-      d === 1.5 &&
-      h === 1.5 &&
-      FIRES.some((f) => f.kind === "brazier" && f.at[0] === x && f.at[2] === z)
-    )
-      continue;
     const glyph = s.material === "glyph";
     blocks.push([x, y, z, w, h, d, glyph ? 1.48 : 1]);
     if (h >= 1.2 && w > 4 && d > 4) {
@@ -94,13 +119,6 @@ export function masonry() {
         [x, y + 0.81, z, 0.13, 1.62, 0.13, 0.24],
         [x, y + 1.55, z, 0.23, 0.24, 0.23, 0.55],
         [x, y + 1.68, z, 0.32, 0.095, 0.32, 0.37],
-      );
-    } else if (FIRES.some((f) => f.kind === "brazier" && f.at[0] === x && f.at[2] === z)) {
-      blocks.push([x, y - 0.24 + 0.75, z, 1.32, 1.5, 1.32, 0.38]);
-      coping.push(
-        [x, y - 0.04, z, 1.5, 0.4, 1.5, 0.58],
-        [x, y + 1.08, z, 1.5, 0.34, 1.5, 0.49],
-        [x, y + 0.94, z, 1.4, 0.19, 1.4, 0.75],
       );
     } else {
       coping.push(

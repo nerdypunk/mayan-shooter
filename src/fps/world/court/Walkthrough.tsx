@@ -1,49 +1,50 @@
-import { Suspense, useEffect, useRef } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Physics } from "@react-three/rapier";
-import { useGame, useQualityLevel } from "../../../state/useGame";
+import { useEffect, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useGame } from "../../../state/useGame";
 import { LAYER_CHARACTERS } from "../../../game/layers";
 import { shared } from "../../../voxel/material";
-import { GameLoop } from "../../core/GameLoop";
-import "../../core/devtools";
-import { setPhase, useSession } from "../../core/session";
+import { setPhase } from "../../core/session";
 import { useSettings } from "../../core/settings";
-import { STEP, FRAME } from "../../core/system";
-import { LightingRig } from "../../lighting/LightingRig";
-import { RenderPipeline } from "../../lighting/RenderPipeline";
-import { Sky } from "../../lighting/Sky";
+import { FRAME } from "../../core/system";
 import { installInput, play } from "../../player/input";
 import { player, teleportPlayer } from "../../player/player";
-import { Vfx } from "../../vfx/Vfx";
-import { ViewmodelRig } from "../../viewmodels/ViewmodelRig";
-import { EnemyVisuals } from "../../creatures/EnemyVisuals";
 import { WEAPONS, STARTING_WEAPONS } from "../../weapons/registry";
-import { Court, CourtColliders } from "./Court";
-import { axis, fires } from "./layout";
+import { axis, sources } from "./layout";
+import { addEmitter } from "../../audio/live";
+import { PLAYER_SPAWN, SPAWN_YAW } from "../../../world/siteData";
 import { SYSTEMS } from "../../core/systems";
 import { arenaSystem } from "../../arenas/arenaSystem";
 import { encounterSystem } from "../../encounters/encounters";
 
 const params = new URLSearchParams(location.search);
-for (const system of [arenaSystem, encounterSystem]) {
-  const i = SYSTEMS.indexOf(system);
-  if (i >= 0) SYSTEMS.splice(i, 1);
-}
-useGame.getState().setQuality(params.has("low") ? "low" : "high");
-useSettings.setState({ fov: 54 });
+export const tour = ["start", "plaza", "acropolis", "court", "pyramid", "tour", "rosalila"].some((key) =>
+  params.has(key),
+);
+if (tour)
+  for (const system of [arenaSystem, encounterSystem]) {
+    const i = SYSTEMS.indexOf(system);
+    if (i >= 0) SYSTEMS.splice(i, 1);
+  }
+if (params.has("low")) useGame.getState().setQuality("low");
+else if (tour) useGame.getState().setQuality("high");
+if (tour) useSettings.setState({ fov: 54 });
 if (STARTING_WEAPONS[0] === "carbine") {
   WEAPONS.push({ ...WEAPONS[0], id: "jaguar" });
   STARTING_WEAPONS[0] = "jaguar";
 }
 
-function Controls() {
+export function Controls() {
   const canvas = useThree((s) => s.gl.domElement);
   const camera = useThree((s) => s.camera);
   const stats = useRef({ frames: 0, elapsed: 0 });
   useEffect(() => {
     camera.layers.enable(LAYER_CHARACTERS);
     const home = () => {
-      if (params.has("court")) {
+      if (params.has("start")) teleportPlayer(...PLAYER_SPAWN, SPAWN_YAW);
+      else if (params.has("rosalila")) teleportPlayer(87, 12.93, 330, Math.PI / 2);
+      else if (params.has("plaza")) teleportPlayer(-43, 0.93, 68, -0.94);
+      else if (params.has("acropolis")) teleportPlayer(75, 12.93, 249, Math.PI);
+      else if (params.has("court")) {
         teleportPlayer(axis, 0.93, 145.4, Math.PI);
         player.pitch = 0.044;
       } else {
@@ -51,11 +52,14 @@ function Controls() {
         player.pitch = 0.173;
       }
     };
-    home();
-    setPhase("playing");
+    if (tour) {
+      home();
+      setPhase("playing");
+    }
+    const detach = sources.map((pos) => addEmitter({ sound: "ambient.fire", pos }));
     const remove = installInput(canvas);
     const capture = (event: MouseEvent) => {
-      if (!document.pointerLockElement) {
+      if (tour && !document.pointerLockElement) {
         event.stopPropagation();
         play();
       }
@@ -64,7 +68,7 @@ function Controls() {
       if (!document.pointerLockElement && !e.buttons) e.stopImmediatePropagation();
     };
     const keys = (e: KeyboardEvent) => {
-      if (e.code === "Home") home();
+      if (tour && e.code === "Home") home();
       if (e.code === "F2") {
         e.preventDefault();
         const state = useGame.getState();
@@ -76,6 +80,7 @@ function Controls() {
     window.addEventListener("keydown", keys);
     return () => {
       remove();
+      detach.forEach((fn) => fn());
       canvas.removeEventListener("mousedown", capture);
       window.removeEventListener("mousemove", guard, true);
       window.removeEventListener("keydown", keys);
@@ -102,48 +107,21 @@ function Controls() {
   return null;
 }
 
-export default function Walkthrough() {
-  const low = useQualityLevel() === "low";
-  const playing = useSession((s) => s.phase === "playing");
+export function FrameTime() {
   return (
-    <>
-      <Canvas
-        className="game-canvas"
-        flat
-        dpr={low ? 0.72 : [1, 1.5]}
-        gl={{ antialias: false, powerPreference: "high-performance" }}
-        camera={{ fov: 54, near: 0.07, far: 410 }}
-      >
-        <Suspense fallback={null}>
-          <Physics timeStep={STEP} paused={!playing}>
-            <CourtColliders />
-            <GameLoop />
-          </Physics>
-          <Controls />
-          <LightingRig locations={fires} />
-          <hemisphereLight args={["#e7c9bc", "#75637a", 1.25]} />
-          <directionalLight position={[0.84, 0.44, 0.37]} intensity={1.5} color="#ffa673" />
-          <Sky />
-          <Court />
-          <EnemyVisuals />
-          <Vfx />
-          <ViewmodelRig />
-          <RenderPipeline />
-        </Suspense>
-      </Canvas>
-      <output
-        id="frametime"
-        style={{
-          position: "fixed",
-          right: 12,
-          top: 10,
-          pointerEvents: "none",
-          color: "#fbecd7",
-          opacity: 0.8,
-          font: "12px monospace",
-          textShadow: "0 1px 3px black",
-        }}
-      />
-    </>
+    <output
+      id="frametime"
+      style={{
+        position: "fixed",
+        zIndex: 25,
+        right: 12,
+        top: 10,
+        pointerEvents: "none",
+        color: "#fbecd7",
+        opacity: 0.8,
+        font: "12px monospace",
+        textShadow: "0 1px 3px black",
+      }}
+    />
   );
 }
