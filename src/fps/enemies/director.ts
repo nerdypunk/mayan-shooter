@@ -3,6 +3,7 @@ import { on } from "../core/events";
 import { clock } from "../core/system";
 import { player } from "../player/player";
 import { enemies } from "./enemies";
+import { bearing, broken, pushing, resetPatience, squad, together, wrap } from "./squad";
 import type { Enemy } from "./types";
 
 const POOLS = {
@@ -18,6 +19,10 @@ const POOLS = {
 export type AttackPool = keyof typeof POOLS;
 const NAMES = Object.keys(POOLS) as AttackPool[];
 const TOTAL = 5;
+/** Two don't jump in from the same side at once, unless one has asked for this long. */
+const SAME_SIDE = 0.4;
+const ASKED_LONG = 0.3;
+const TOUCHES: AttackPool[] = ["close", "ambush", "slam"];
 
 let pressure = 0;
 /** 0 in the first arena; each point lets one more enemy attack at once. */
@@ -36,7 +41,7 @@ on("player:hurt", ({ amount }) => {
   burstAt = clock.time;
   if (burst < BURST) return;
   burst = 0;
-  quietUntil = clock.time + RESPITE;
+  quietUntil = clock.time + (pushing() ? RESPITE * 0.5 : RESPITE);
 });
 on("session:reset", () => {
   burst = burstAt = quietUntil = 0;
@@ -49,20 +54,33 @@ const attacking = (e: Enemy) => e.state === "active" && (e.action === "windup" |
 export function claimAttack(e: Enemy, pool: AttackPool) {
   if (clock.time < readyAt[pool] || clock.time < quietUntil) return false;
   const index = NAMES.indexOf(pool);
+  const m = e.memory;
+  const touches = TOUCHES.includes(pool);
+  // A broken pack gathers first; whoever shoots covers it.
+  if (broken() && touches && !e.def.rooted && (e.def.knockback ?? 1) > 0.3) return false;
+  if (!(clock.time - m.askedLast < 0.5)) m.askedAt = clock.time;
+  m.askedLast = clock.time;
+  const eager = pushing() || together();
+  const side = bearing(e);
   let same = 0;
   let all = 0;
   for (const o of enemies) {
     if (o === e || !attacking(o)) continue;
     if (!o.def.swarm) all++;
     if (o.memory.pool === index) same++;
+    if (touches && TOUCHES.includes(NAMES[o.memory.pool]) && Math.abs(wrap(bearing(o) - side)) < SAME_SIDE && clock.time - m.askedAt < ASKED_LONG) return false;
   }
-  // From behind, one at a time.
+  // From behind only a few.
   const seen = (e.pos.x - player.pos.x) * -Math.sin(player.yaw) + (e.pos.z - player.pos.z) * -Math.cos(player.yaw) > 0;
-  const room = pool === "close" || pool === "shot" || pool === "swarm" ? pressure : 0;
+  const room = pool === "close" || pool === "shot" || pool === "swarm" ? pressure + +eager : 0;
   // Small bites don't take anybody's turn.
-  if (pool !== "swarm" && all >= (seen ? TOTAL + pressure : 1)) return false;
+  if (pool !== "swarm" && all >= (seen ? TOTAL + pressure : 2 + +eager + +(pressure > 1))) return false;
   if (same >= POOLS[pool].limit + room) return false;
-  e.memory.pool = index;
-  readyAt[pool] = clock.time + POOLS[pool].gap;
+  m.pool = index;
+  m.askedLast = -1;
+  resetPatience(e);
+  // Shooters keep the player busy while the others go around.
+  const covering = squad.flanking > 0 && (pool === "shot" || pool === "lob");
+  readyAt[pool] = clock.time + POOLS[pool].gap * (eager || covering ? 0.65 : 1);
   return true;
 }

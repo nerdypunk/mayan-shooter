@@ -30,6 +30,20 @@ const GUIDE_POPS = 2500;
 /** The grid is measured in squares of this many metres, the nearest to the player first. */
 const TILE = 16;
 const FREE_RADIUS = 45;
+/** The way around keeps within this of the player, and pays this much for walking in their sight or on a taken route. */
+const FLANK_RADIUS = 58;
+const FLANK_COST = 210;
+/** Steps along the trail where a running player is cut off. */
+const CUT_OFF = 16;
+const SIGHT_COST = 1.6;
+const TAKEN_COST = 4;
+/** That close to the end of the way around it looks for the player. */
+const ARRIVED = 5;
+/** What the player can see is worked out this far, with rays over the height grid. */
+const SIGHT_RADIUS = 46;
+const SIGHT_RAYS = 288;
+/** How high a creature sticks out of the ground, more or less. */
+const BODY = 1.1;
 const VOID = -1000;
 const DOWN = new Vector3(0, -1, 0);
 
@@ -42,6 +56,9 @@ let fixed = false;
 let covered: Box[] = [];
 let heights = new Float32Array(0);
 let sloped = new Uint8Array(0);
+/** By column: in the player's sight, and on the way of somebody who goes straight in. */
+let inSight = new Uint8Array(0);
+let taken = new Uint8Array(0);
 let tiles: number[] = [];
 let measured = 0;
 
@@ -64,6 +81,8 @@ class Flow {
     private maxCost: number,
     private hopUp: number,
     private hopCost: number,
+    /** What a column costs on top, or Infinity to keep out of it. */
+    private toll?: (column: number) => number,
   ) {}
 
   resize(n: number) {
@@ -142,7 +161,8 @@ class Flow {
       const column = c % layer;
       const cx = column % w;
       const cz = (column / w) | 0;
-      const extra = nearWall(c) ? WALL_COST : 0;
+      const extra = (nearWall(c) ? WALL_COST : 0) + (this.toll?.(column) ?? 0);
+      if (extra === Infinity) continue;
       for (let dz = -1; dz <= 1; dz++)
         for (let dx = -1; dx <= 1; dx++) {
           if ((!dx && !dz) || cx + dx < 0 || cz + dz < 0 || cx + dx >= w || cz + dz >= d) continue;
@@ -170,6 +190,15 @@ class Flow {
 /** To the player, for the creatures; and to the objective, for the player. */
 const hunt = new Flow(MAX_COST, HOP_UP, HOP_COST);
 const guide = new Flow(Infinity, GUIDE_HOP, GUIDE_HOP_COST);
+/** To where the player is heading, out of their sight and by streets nobody else is using. */
+const flank = new Flow(FLANK_COST, HOP_UP, HOP_COST, (column) => {
+  const dist = Math.hypot(x0 + (column % w) + 0.5 - player.pos.x, z0 + Math.floor(column / w) + 0.5 - player.pos.z);
+  if (dist > FLANK_RADIUS) return Infinity;
+  return dist < 6 ? 0 : inSight[column] * SIGHT_COST + taken[column] * TAKEN_COST;
+});
+let flankWanted = false;
+/** The hunt and the flank take turns: whose it is. */
+let flankTurn = false;
 let goal: Vector3 | null = null;
 
 function setGrid(minX: number, minZ: number, maxX: number, maxZ: number) {
@@ -180,6 +209,12 @@ function setGrid(minX: number, minZ: number, maxX: number, maxZ: number) {
   const n = w * d;
   heights = new Float32Array(n * 2).fill(VOID);
   sloped = new Uint8Array(n * 2);
+  inSight = new Uint8Array(n);
+  taken = new Uint8Array(n);
+  stamp = new Int32Array(n * 2);
+  cameFrom = new Int32Array(n * 2);
+  stamps = 0;
+  flank.resize(n * 2);
   hunt.resize(n * 2);
   guide.resize(n * 2);
   tiles = [];
@@ -196,6 +231,7 @@ function setGrid(minX: number, minZ: number, maxX: number, maxZ: number) {
 export function setNavArea(box: Box | null, roofs: Box[] = []) {
   if (box && fixed && w && Math.floor(box[0]) === x0 && Math.floor(box[2]) === z0) {
     hunt.forget();
+    flank.forget();
     guide.forget();
     goal = null;
     return;
@@ -208,6 +244,7 @@ export function setNavArea(box: Box | null, roofs: Box[] = []) {
     w = d = 0;
     tiles = [];
     hunt.forget();
+    flank.forget();
     guide.forget();
   }
 }
@@ -324,9 +361,136 @@ export function stepNav() {
     guide.grow(GUIDE_POPS);
   }
   // Around the player too: on top of a stela, the crowd gathers at its base.
-  if (!hunt.building) hunt.start(player.pos.x, player.pos.y - PLAYER_FEET, player.pos.z, 3);
-  hunt.grow(POPS_PER_STEP);
+  const flow = flankTurn ? flank : hunt;
+  if (!flow.building) {
+    if (!flankTurn) scanSight();
+    if (flankTurn) foresee(ahead);
+    else ahead.copy(player.pos).setY(player.pos.y - PLAYER_FEET);
+    flow.start(ahead.x, ahead.y, ahead.z, 3);
+  }
+  flow.grow(POPS_PER_STEP);
+  if (!flow.building) flankTurn = flankWanted && !flankTurn;
 }
+
+const ahead = new Vector3();
+/** Where the player will be shortly: along the trail if that is where they are going, else straight on. */
+function foresee(out: Vector3) {
+  out.copy(player.pos).setY(player.pos.y - PLAYER_FEET);
+  const { x, z } = player.vel;
+  if (Math.hypot(x, z) < 5) return;
+  const [next] = guidePath(out, 1, CUT_OFF);
+  if (next && (next.x - out.x) * x + (next.z - out.z) * z > 0) return void out.copy(next);
+  for (const t of [1.6, 1, 0.5]) {
+    if (!clearWalk(out, out.x + x * t, out.z + z * t)) continue;
+    out.set(out.x + x * t, navHeight(out.x + x * t, out.z + z * t) ?? out.y, out.z + z * t);
+    return;
+  }
+}
+
+/** Is anybody going around? Without it the second field isn't worked out. */
+export function wantFlank(yes: boolean) {
+  flankWanted = yes;
+  if (!yes) flank.usable = false;
+}
+
+/** Which columns the player can see a body in: rays over the heights, each remembering the steepest thing so far. */
+function scanSight() {
+  inSight.fill(0);
+  if (isCovered(player.pos)) return;
+  const eye = player.eye.y;
+  for (let i = 0; i < SIGHT_RAYS; i++) {
+    const a = (i / SIGHT_RAYS) * Math.PI * 2;
+    const sin = Math.sin(a);
+    const cos = Math.cos(a);
+    let steepest = -Infinity;
+    for (let r = 1.5; r < SIGHT_RADIUS; r += 0.9) {
+      const c = cellAt(player.pos.x + sin * r, player.pos.z + cos * r);
+      if (c < 0) break;
+      if (heights[c] === VOID) continue;
+      if ((heights[c] + BODY - eye) / r >= steepest) inSight[c] = 1;
+      steepest = Math.max(steepest, (heights[c] - eye) / r);
+    }
+  }
+}
+
+/** Out of the player's sight here? */
+export function hidden(p: Vector3) {
+  const c = cellAt(p.x, p.z);
+  return c >= 0 && !inSight[c];
+}
+
+export const clearTaken = () => void taken.fill(0);
+/** Somebody goes straight in from here: the others should find another way. */
+export function markTaken(pos: Vector3) {
+  let c = cellOf(pos);
+  if (!hunt.usable || c < 0) return;
+  for (let i = 0; i < 70 && c >= 0; i++, c = hunt.front.next[c]) {
+    if (i % 2) continue;
+    const column = c % (w * d);
+    const cx = column % w;
+    const cz = (column / w) | 0;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (cx + dx >= 0 && cz + dz >= 0 && cx + dx < w && cz + dz < d) taken[column + dx + dz * w] = 1;
+  }
+}
+
+let stamp = new Int32Array(0);
+let cameFrom = new Int32Array(0);
+let stamps = 0;
+const queue: number[] = [];
+const spotAt = new Vector3();
+/**
+ * The best place out of the player's sight that it can walk to in about `reach` steps, at least `min` metres
+ * from the player and closest to `near` if given. Fills `out` with the place and `via` with the first stretch
+ * of the way. False if everything around is in the open.
+ */
+export function shelter(pos: Vector3, out: Vector3, via: Vector3, reach: number, min: number, near?: Vector3) {
+  const start = cellOf(pos);
+  if (start < 0 || heights[start] === VOID) return false;
+  const layer = w * d;
+  const sx = (start % layer) % w;
+  const sz = ((start % layer) / w) | 0;
+  stamps++;
+  stamp[start] = stamps;
+  cameFrom[start] = -1;
+  queue.length = 0;
+  queue.push(start);
+  let best = -1;
+  let top = Infinity;
+  for (let q = 0; q < queue.length; q++) {
+    const c = queue[q];
+    const column = c % layer;
+    const cx = column % w;
+    const cz = (column / w) | 0;
+    pointOf(c, spotAt);
+    const walked = Math.hypot(cx - sx, cz - sz);
+    const toPlayer = Math.hypot(spotAt.x - player.pos.x, spotAt.z - player.pos.z);
+    if (!inSight[column] && toPlayer >= min) {
+      const score = walked + (near ? 0.6 * Math.hypot(spotAt.x - near.x, spotAt.z - near.z) : 0);
+      if (score < top) {
+        top = score;
+        best = c;
+        if (!near) break;
+      }
+    }
+    for (const [dx, dz] of SIDES) {
+      if (cx + dx < 0 || cz + dz < 0 || cx + dx >= w || cz + dz >= d || Math.hypot(cx + dx - sx, cz + dz - sz) > reach) continue;
+      const to = layerAt(column + dx + dz * w, heights[c]);
+      if (stamp[to] === stamps || heights[to] === VOID || !joined(c, to) || !walkable(c, to, 1) || heights[c] - heights[to] > 2) continue;
+      stamp[to] = stamps;
+      cameFrom[to] = c;
+      queue.push(to);
+    }
+  }
+  if (best < 0) return false;
+  pointOf(best, out);
+  // Back along the way to the first point it can walk to in a straight line.
+  for (let c = best; c >= 0; c = cameFrom[c]) {
+    pointOf(c, via);
+    if (clearWalk(pos, via.x, via.z)) break;
+  }
+  return true;
+}
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** Steps of walking from here to the objective; null while it is being worked out, Infinity = no way. */
 export function guideCost(pos: Vector3) {
@@ -370,10 +534,10 @@ export function clearWalk(a: Vector3, bx: number, bz: number) {
 
 const pointOf = (i: number, out: Vector3) => out.set(x0 + (i % w) + 0.5, heights[i], z0 + Math.floor((i % (w * d)) / w) + 0.5);
 
-/** Where to go next: fills `out` with a point on the way to the player. */
-export function nextStep(pos: Vector3, out: Vector3): "walk" | "hop" | null {
-  const { next } = hunt.front;
+/** Where to go next: fills `out` with a point on the way to the player, or on the way around. */
+export function nextStep(pos: Vector3, out: Vector3, around = false): "walk" | "hop" | null {
   let c = cellOf(pos);
+  const { next } = around && flank.usable && c >= 0 && flank.front.next[c] >= 0 && flank.front.cost[c] > ARRIVED ? flank.front : hunt.front;
   if (!hunt.usable || c < 0 || next[c] < 0) return null;
   const first = next[c];
   if (!walkable(c, first, 1.414)) {

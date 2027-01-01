@@ -9,6 +9,7 @@ import { clock, phys, type System } from "../core/system";
 import { player, PLAYER_RADIUS } from "../player/player";
 import { forgetNav, reachablePoint, stepNav } from "./nav";
 import { ENEMIES } from "./registry";
+import { offSide, stepSquad } from "./squad";
 import type { Enemy, EnemyState } from "./types";
 
 declare module "../core/events" {
@@ -258,7 +259,7 @@ function separate(e: Live) {
   const toX = player.pos.x - e.pos.x;
   const toZ = player.pos.z - e.pos.z;
   const reach = Math.hypot(toX, toZ) || 1;
-  const turnWay = e.id % 2 ? 1 : -1;
+  const turnWay = Math.sign(offSide(e)) || (e.id % 2 ? 1 : -1);
   let ahead = 0;
   apart.set(0, 0, 0);
   for (const o of live) {
@@ -353,6 +354,7 @@ export const enemySystem: System = {
   step(real) {
     const dt = real * enemyRules.time;
     stepNav();
+    stepSquad(dt);
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
       e.stateTime += dt;

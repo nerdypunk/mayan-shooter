@@ -3,15 +3,17 @@
 //   node scripts/survival-sim.mjs routes                       every objective reached with the real movement
 //   node scripts/survival-sim.mjs runs [skill] [seeds] [max minutes]   e.g. runs good 1,2,3 15
 //   node scripts/survival-sim.mjs check [skill] [seed]         the same seed twice must give the same run
+//   node scripts/survival-sim.mjs groups                       packs against a player who doesn't shoot: how well they surround
 // Exit code 1 if something is wrong. The bots cannot tell whether it is fun.
 import { createRequire } from "node:module";
 import { createServer } from "vite";
+import { crowdStats, meanStats } from "./lib/crowd-stats.mjs";
 
 const [mode = "routes", ...args] = process.argv.slice(2);
 Object.assign(globalThis, { window: globalThis, location: { search: "" }, addEventListener() {}, matchMedia: () => ({ matches: false }) });
 const saved = new Map();
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => void saved.set(k, v), removeItem: (k) => void saved.delete(k) } });
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: "custom", logLevel: "error" });
 const load = (p) => vite.ssrLoadModule(p);
 const fromGame = createRequire(createRequire(import.meta.url).resolve("@react-three/rapier"));
 const RAPIER = fromGame("@dimforge/rapier3d-compat");
@@ -27,7 +29,7 @@ const { useView, setPhase, getPhase } = await load("/src/fps/core/session.ts");
 const { player, teleportPlayer, PLAYER_FEET } = await load("/src/fps/player/player.ts");
 const { input } = await load("/src/fps/player/input.ts");
 const { on } = await load("/src/fps/core/events.ts");
-const { enemies } = await load("/src/fps/enemies/enemies.ts");
+const { enemies, spawnEnemy } = await load("/src/fps/enemies/enemies.ts");
 const { projectiles } = await load("/src/fps/core/projectiles.ts");
 const { pickups } = await load("/src/fps/pickups/pickups.ts");
 const nav = await load("/src/fps/enemies/nav.ts");
@@ -37,6 +39,7 @@ const { weaponById } = await load("/src/fps/weapons/registry.ts");
 const { PerspectiveCamera, Vector3 } = await import("three");
 
 const V = player.pos.constructor;
+const watch = () => crowdStats({ enemies, player, clock, cost: nav.pathCost, sees: (e) => lineOfSight(new V(e.pos.x, e.pos.y + e.def.height * 0.8, e.pos.z), player.pos) });
 const camera = new PerspectiveCamera();
 
 // ---------------------------------------------------------------- randomness and time
@@ -198,6 +201,8 @@ const SKILLS = {
   average: { aim: 0.055, turn: 6, react: 0.32, dodge: 0.55, seek: true },
   good: { aim: 0.028, turn: 10, react: 0.2, dodge: 0.8, seek: true, sprint: true },
   expert: { aim: 0.014, turn: 16, react: 0.12, dodge: 0.95, seek: true, sprint: true },
+  // A good shot who holds the plaza, running in wide circles.
+  fighter: { aim: 0.028, turn: 10, react: 0.2, dodge: 0.8, seek: false, circle: 11 },
   // A good shot who never leaves where the run starts, and one who stands on top of Structure 4.
   camper: { aim: 0.028, turn: 10, react: 0.2, dodge: 0.8, seek: false },
   roof: { aim: 0.028, turn: 10, react: 0.2, dodge: 0.8, seek: false, at: [-5, 9, 62.5] },
@@ -251,6 +256,7 @@ function play(name, s, minutes, debug = false, noFire = false) {
   let sideAt = 0;
   let wobble = [0, 0];
   const judged = new Map();
+  const group = watch();
   while (getPhase() === "playing" && clock.time < minutes * 60) {
     const live = enemies.filter((e) => e.state !== "dying");
     const v = useView.getState();
@@ -267,7 +273,8 @@ function play(name, s, minutes, debug = false, noFire = false) {
       }
       wobble = [(Math.random() - 0.5) * 2 * k.aim, (Math.random() - 0.5) * 2 * k.aim];
     }
-    const [gx, gz] = k.seek ? follow() : [0, 0];
+    const round = clock.time * 0.65 * (Math.floor(clock.time / 7) % 2 ? -1 : 1);
+    const [gx, gz] = k.seek ? follow() : k.circle ? [-3 + Math.sin(round) * k.circle - player.pos.x, 27 + Math.cos(round) * k.circle - player.pos.z] : [0, 0];
     let [mx, mz] = [gx, gz];
     const glen = Math.hypot(mx, mz) || 1;
     mx /= glen;
@@ -348,7 +355,7 @@ function play(name, s, minutes, debug = false, noFire = false) {
         mx += (useful.pos.x - player.pos.x) * 0.35;
         mz += (useful.pos.z - player.pos.z) * 0.35;
       }
-    } else if (foe && dist < 7 && !k.at) {
+    } else if (foe && dist < 7 && !k.at && !k.circle) {
       mx -= aimDir.x / dist;
       mz -= aimDir.z / dist;
       // Stays within a few metres of its spot.
@@ -358,6 +365,7 @@ function play(name, s, minutes, debug = false, noFire = false) {
     wish.sprint = !!k.sprint && !foe;
     go(mx, mz);
     tick();
+    group.step();
 
     const n = enemies.filter((e) => e.state !== "dying").length;
     log.peak = Math.max(log.peak, n);
@@ -378,7 +386,47 @@ function play(name, s, minutes, debug = false, noFire = false) {
   off.forEach((f) => f());
   const mean = (l) => l.reduce((a, b) => a + b, 0) / (l.length || 1);
   const { wave } = useSurvival.getState();
-  return { skill: name, seed: s, time: clock.time, wave, kills: useView.getState().kills, ...log, crowd: log.crowd.map(([a, b]) => Math.round(a / b)), health: Math.round(mean(log.health)), ammo: +mean(log.ammo).toFixed(2), alive: getPhase() === "playing" };
+  return { skill: name, seed: s, time: clock.time, wave, kills: useView.getState().kills, ...log, crowd: log.crowd.map(([a, b]) => Math.round(a / b)), health: Math.round(mean(log.health)), ammo: +mean(log.ammo).toFixed(2), alive: getPhase() === "playing", group: group.result() };
+}
+
+/** Packs that arrive from one side, in the open and among ruins, against somebody who can't die and doesn't shoot. */
+async function packFights() {
+  const { encounterSystem } = await load("/src/fps/encounters/encounters.ts");
+  begin(1);
+  const { step } = encounterSystem;
+  encounterSystem.step = undefined;
+  const packs = { "6 ascua": Array(6).fill("ascua"), "4 escudo": Array(4).fill("escudo"), "3 ascua 2 astilla 1 escudo": ["ascua", "ascua", "ascua", "astilla", "astilla", "escudo"] };
+  const rows = [];
+  for (const [place, at] of [["plaza", [-3, 2, 27]], ["ball court", PLACES.find((p) => p.id === "ballcourt").objectives[0]], ["acropolis", PLACES.find((p) => p.id === "acropolis").objectives[0]]])
+    for (const [pack, kinds] of Object.entries(packs))
+      for (const walks of [false, true]) {
+        begin(7);
+        teleportPlayer(at[0], (groundY(at[0], at[2], at[1] + 3) ?? at[1]) + PLAYER_FEET + 0.05, at[2]);
+        wish.x = wish.z = 0;
+        for (let i = 0; i < 200; i++) tick();
+        const spot = new V();
+        for (let i = 0; i < 400 && !(nav.reachablePoint(spot, 22, 30) && Math.hypot(spot.x - player.pos.x, spot.z - player.pos.z) > 18); i++);
+        for (const [i, kind] of kinds.entries()) spawnEnemy(kind, spot.x + Math.cos(i) * 1.5, spot.y + 1.5, spot.z + Math.sin(i) * 1.5);
+        const group = watch();
+        const home = player.pos.clone();
+        let first = null;
+        for (let t = 0; t < 30; t += STEP) {
+          useView.setState({ health: 100, armor: 100 });
+          const foe = [...enemies].sort((a, b) => a.pos.distanceTo(player.pos) - b.pos.distanceTo(player.pos))[0];
+          const want = Math.atan2(player.pos.x - foe.pos.x, player.pos.z - foe.pos.z) - player.yaw;
+          player.yaw += Math.max(-4 * STEP, Math.min(4 * STEP, Math.atan2(Math.sin(want), Math.cos(want))));
+          if (walks) go(home.x + Math.sin(t) * 5 - player.pos.x, home.z + Math.cos(t * 0.7) * 5 - player.pos.z);
+          tick();
+          group.step();
+          const angles = enemies.filter((e) => e.pos.distanceTo(player.pos) < 14).map((e) => Math.atan2(e.pos.x - player.pos.x, e.pos.z - player.pos.z)).sort((a, b) => a - b);
+          const gap = Math.max(...angles.map((a, i) => (i ? a - angles[i - 1] : a + 2 * Math.PI - angles.at(-1))));
+          if (first === null && angles.length >= 3 && gap < Math.PI) first = t;
+        }
+        rows.push({ place, pack, player: walks ? "moves" : "stands", "surrounded after s": first === null ? 30 : +first.toFixed(1), ...group.result() });
+      }
+  encounterSystem.step = step;
+  console.table(rows.map(({ place, pack, player: p, ...r }) => ({ place, pack, player: p, after: r["surrounded after s"], overlap: r["overlapping %"], useful: r["useful %"], file: r["in single file %"], sides: r["sides attacked from /8"], "way out": r["widest way out °"], around: r["surrounded %"], unseen: r["approach out of sight %"], attacks: r.attacks })));
+  console.log("mean", JSON.stringify(meanStats(rows.map(({ place, pack, player: p, ...r }) => r))));
 }
 const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -416,7 +464,8 @@ if (mode === "probe") {
     rows.push({ spot: id, at: at.join(), stood: time(r.time), hurt, by: Object.entries(r.hurt).map(([k, v]) => `${k} ${v}`).join(" "), peak: r.peak, alive: r.alive });
   }
   console.table(rows);
-} else if (mode === "routes") failures = await routes();
+} else if (mode === "groups") await packFights();
+else if (mode === "routes") failures = await routes();
 else if (mode === "runs") {
   const [who = "all", seeds = "1,2,3", minutes = "20"] = args;
   const names = who === "all" ? Object.keys(SKILLS) : who.split(",");
@@ -434,6 +483,7 @@ else if (mode === "runs") {
     const avg = (f) => l.reduce((a, r) => a + f(r), 0) / l.length;
     return { skill: name, runs: l.length, shortest: time(sorted[0]), median: time(sorted[sorted.length >> 1]), longest: time(sorted.at(-1)), waves: +avg((r) => r.wave).toFixed(1), suns: +avg((r) => r.taken).toFixed(1), kills: Math.round(avg((r) => r.kills)), "most at once": Math.max(...l.map((r) => r.peak)), "mean health": Math.round(avg((r) => r.health)), "mean ammo": +avg((r) => r.ammo).toFixed(2), "out of ammo": `${Math.round(avg((r) => (r.drySeconds / r.time) * 100))}%` };
   }));
+  console.table(names.map((name) => ({ skill: name, ...meanStats(all.filter((r) => r.skill === name).map((r) => r.group)) })));
 } else {
   const [name = "good", s = "1"] = args;
   const runs = [0, 1].map(() => JSON.stringify(play(name, +s, 20)));
