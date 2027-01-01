@@ -20,7 +20,7 @@ const GUIDE_HOP = 2.6;
 const DROP = 16;
 const HOP_COST = 7;
 const WALL_COST = 1.5;
-const SAMPLE_MS = 1.5;
+const SAMPLE_MS = 2;
 const POPS_PER_STEP = 1800;
 /** Nobody hunts from further away than this. */
 const MAX_COST = 150;
@@ -216,20 +216,31 @@ export function forgetNav() {
 
 const from = new Vector3();
 const CORNERS = [[0, 0], [0.35, 0.35], [-0.35, 0.35], [0.35, -0.35], [-0.35, -0.35]];
+/** The invisible walls at the edge of the map end up here, over everything else. Only bodies feel them. */
+const WALL_TOP = 50;
+/** An edge runs through it: take the highest of its corners too. */
+function sampleCorners(i: number) {
+  if (heights[i] === VOID) return;
+  const x = x0 + (i % w) + 0.5;
+  const z = z0 + Math.floor(i / w) + 0.5;
+  for (const [dx, dz] of CORNERS) {
+    const hit = raycast(from.set(x + dx, SKY, z + dz), DOWN, SKY + 60);
+    if (hit) heights[i] = Math.max(heights[i], hit.point.y);
+  }
+}
 function sample(i: number) {
   const x = x0 + (i % w) + 0.5;
   const z = z0 + Math.floor(i / w) + 0.5;
-  let top = VOID;
-  CORNERS.forEach(([dx, dz], k) => {
-    const hit = raycast(from.set(x + dx, SKY, z + dz), DOWN, SKY + 60);
-    if (!hit) return;
-    top = Math.max(top, hit.point.y);
-    if (k === 0) sloped[i] = hit.normal.y < 0.9 ? 1 : 0;
-  });
-  // The invisible walls at the edge of the map reach the sky, and only bodies feel them.
-  const wall = raycast(from.set(x, SKY, z), DOWN, SKY + 60, MOVE_FILTER);
-  if (wall && wall.point.y > top + 8) return;
+  const hit = raycast(from.set(x, SKY, z), DOWN, SKY + 60, MOVE_FILTER);
+  if (!hit || hit.point.y > WALL_TOP) return;
+  const top = hit.point.y;
   heights[i] = top;
+  sloped[i] = hit.normal.y < 0.9 ? 1 : 0;
+  for (const o of [i - 1, i + 1, i - w, i + w])
+    if (heights[o] !== undefined && heights[o] !== VOID && Math.abs(heights[o] - top) > 0.05) {
+      sampleCorners(o);
+      sampleCorners(i);
+    }
   const roof = covered.find((b) => x > b[0] && z > b[2] && x < b[3] && z < b[5]);
   if (!roof) return;
   const head = roof[1] + 2;
@@ -296,10 +307,9 @@ export function setGuide(to: Vector3 | null) {
   guide.forget();
 }
 
-/** Once per fixed step while there are enemies, or an area to measure. */
-export function stepNav(busy: boolean) {
+/** Once per fixed step. */
+export function stepNav() {
   if (!fixed) {
-    if (!busy) return;
     const { x, z } = player.pos;
     if (!w || Math.max(Math.abs(x - x0 - w / 2), Math.abs(z - z0 - d / 2)) > FREE_RADIUS / 2)
       setGrid(x - FREE_RADIUS, z - FREE_RADIUS, x + FREE_RADIUS, z + FREE_RADIUS);
@@ -310,7 +320,6 @@ export function stepNav(busy: boolean) {
     if (!guide.building) guide.start(goal.x, goal.y, goal.z, 0);
     guide.grow(GUIDE_POPS);
   }
-  if (!busy) return;
   // Around the player too: on top of a stela, the crowd gathers at its base.
   if (!hunt.building) hunt.start(player.pos.x, player.pos.y - PLAYER_FEET, player.pos.z, 3);
   hunt.grow(POPS_PER_STEP);

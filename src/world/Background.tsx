@@ -2,11 +2,14 @@
 // Minecraft-style block clouds. They live in their own scene with a long-range camera that is
 // drawn first; then the depth buffer is cleared and the world is drawn on top. That keeps
 // depth precision for nearby blocks while showing mountains 15 km away.
-import { use, useEffect, useMemo } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { shared } from "../voxel/material";
 import { dayClock, skyTop } from "../game/time";
 import { backgroundPass } from "../fps/lighting/passes";
+import { Sky } from "../fps/lighting/Sky";
+import { mood } from "../fps/lighting/mood";
 
 interface Region {
   size: number;
@@ -423,6 +426,14 @@ const skyMaterial = () =>
  * The background scene. src/fps/lighting/RenderPipeline.tsx draws it behind the world.
  */
 export function Background() {
+  const [eclipse, setEclipse] = useState(!!mood.eclipse);
+  useFrame(() => {
+    if (eclipse !== !!mood.eclipse) setEclipse(!!mood.eclipse);
+  });
+  return eclipse ? <Sky /> : <Daylight />;
+}
+
+function Daylight() {
   const region = use(regionPromise);
   const { scene, camera, clouds, sky } = useMemo(() => {
     const scene = new THREE.Scene();

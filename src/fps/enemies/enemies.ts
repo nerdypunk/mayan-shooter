@@ -303,7 +303,7 @@ export const enemySystem: System = {
   },
   step(real) {
     const dt = real * enemyRules.time;
-    stepNav(live.some((e) => !e.passive && e.state !== "dying"));
+    stepNav();
     for (let i = live.length - 1; i >= 0; i--) {
       const e = live[i];
       e.stateTime += dt;

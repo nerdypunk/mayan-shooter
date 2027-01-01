@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { playerState } from "../player/playerState";
 import { useQualityLevel } from "../state/useGame";
 import { dayClock } from "../game/time";
+import { mood } from "../fps/lighting/mood";
 
 const BUTTERFLY_COLORS = ["#f2c42c", "#ff8a3d", "#6a7fe0", "#f4f1e8", "#e86aa4", "#58c4e8"];
 
@@ -140,8 +141,8 @@ export function Ambient() {
   const level = useQualityLevel();
   return (
     <>
-      <Butterflies count={level === "low" ? 8 : 16} />
-      <Pollen count={level === "low" ? 80 : 200} />
+      {!mood.eclipse && <Butterflies count={level === "low" ? 8 : 16} />}
+      {level !== "low" && <Pollen count={mood.eclipse ? 90 : 200} />}
     </>
   );
 }
