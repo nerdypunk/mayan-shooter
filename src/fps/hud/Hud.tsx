@@ -1,122 +1,43 @@
 // What you read while fighting. Reads useView and the event bus; never changes the game.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+// React draws a piece only when its number changes. Everything that moves every frame (sway, shake, the sight,
+// damage arcs, the boss bar, the arena pointer) is written straight to the element from one shared tick.
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Vector3 } from "three";
-import { useL10n } from "../../i18n";
+import { useL10n, type L10n } from "../../i18n";
 import { useGame } from "../../state/useGame";
 import { DebugOverlay } from "../../ui/DebugOverlay";
 import { ARENAS } from "../arenas/data";
 import { on } from "../core/events";
-import { getPhase, useSession, useView } from "../core/session";
+import { useView } from "../core/session";
 import { useSettings } from "../core/settings";
 import { player } from "../player/player";
-import { WEAPONS, weaponById } from "../weapons/registry";
-import { Carved, Icon, isIcon, Num } from "./art";
+import { WEAPONS } from "../weapons/registry";
+import { BOSSES } from "./bosses";
+import { GAME_TITLE } from "./brand";
+import { Crosshair, pop } from "./Crosshair";
+import { Fret, Icon, Numeral, Struck, WeaponMark, type IconName } from "./glyphs";
 import { Menus } from "./Menus";
-import { canFinish, LOW_HEALTH, useHud, useTick } from "./state";
-import { PICKUP_TEXT, TEXT } from "./text";
+import "./mouse";
+import { bossNow, fighting, lab, LOW_HEALTH, unit, useHud, useScreen, useTick } from "./state";
+import { ARENA_NAMES, PICKUP_TEXT, TEXT } from "./text";
+import { hudWeapon } from "./weapons";
+import "./fonts/fonts.css";
 import "./hud.css";
+import "./menus.css";
 
-/** Blocks [x, y, w, h] around the centre, one shape per weapon. */
-const ring = [[-3, -9, 6, 2], [-3, 7, 6, 2], [-9, -3, 2, 6], [7, -3, 2, 6], [-7, -7, 3, 2], [4, -7, 3, 2], [-7, 5, 3, 2], [4, 5, 3, 2]];
-const SIGHTS: Record<string, number[][]> = {
-  jaguar: [[-13, -9, 2, 6], [-13, -9, 5, 2], [11, -9, 2, 6], [8, -9, 5, 2], [-13, 3, 2, 6], [-13, 7, 5, 2], [11, 3, 2, 6], [8, 7, 5, 2], [-1, -1, 2, 2]],
-  serpiente: [[-1, -10, 2, 5], [-1, 5, 2, 5], [-10, -1, 5, 2], [5, -1, 5, 2], [-1, -1, 2, 2]],
-  eclipse: [...ring, [-1, -1, 2, 2]],
-};
+const LAB = new URLSearchParams(location.search).has("hud");
+const Lab = LAB ? lazy(() => import("./lab/Lab")) : null;
 
-function Crosshair() {
-  const l = useL10n();
-  const weapon = useView((s) => s.weapon);
-  const empty = useView((s) => s.ammo[s.weapon] < (weaponById(s.weapon)?.ammo.perShot ?? 1));
-  const sight = useRef<SVGSVGElement>(null);
-  const hit = useRef<HTMLDivElement>(null);
-  const kill = useRef<HTMLDivElement>(null);
-  const prompt = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const play = (el: Element | null, frames: Keyframe[], duration: number) => {
-      el?.getAnimations().forEach((a) => a.cancel());
-      el?.animate(frames, { duration, easing: "steps(6)" });
-    };
-    const off = [
-      on("weapon:fired", () => play(sight.current, [{ scale: 1.35 }, { scale: 1 }], 130)),
-      on("hit:enemy", ({ killed }) => !killed && play(hit.current, [{ opacity: 1, scale: 1 }, { opacity: 1, scale: 0.9, offset: 0.5 }, { opacity: 0, scale: 0.8 }], 170)),
-      on("enemy:died", ({ cause }) => {
-        kill.current?.classList.toggle("finisher", cause === "finisher");
-        play(kill.current, [{ opacity: 1, scale: 1.6 }, { opacity: 1, scale: 1, offset: 0.35 }, { opacity: 0, scale: 0.9 }], cause === "finisher" ? 620 : 420);
-      }),
-    ];
-    return () => off.forEach((f) => f());
-  }, []);
-  useTick(() => void prompt.current?.classList.toggle("on", canFinish()));
-  const blocks = SIGHTS[weapon] ?? SIGHTS.serpiente;
+const cells = (v: number, max: number) => ({ "--v": Math.max(0, Math.min(1, v / max)).toFixed(3) }) as CSSProperties;
+const arenaName = (id: string): L10n => ARENAS.find((a) => a.id === id)?.name ?? ARENA_NAMES[id] ?? { es: id, en: id };
+
+/** A row of slanted cells. The pale layer behind lags, so a hit shows what it took. */
+function Cells({ v, max, className = "" }: { v: number; max: number; className?: string }) {
   return (
-    <div className="fps-crosshair">
-      <svg ref={sight} viewBox="-16 -16 32 32">
-        {blocks.map(([x, y, w, h], i) => <rect key={i} x={x - 1} y={y - 1} width={w + 2} height={h + 2} fill="#100d14b0" />)}
-        {blocks.map(([x, y, w, h], i) => <rect key={i} x={x} y={y} width={w} height={h} fill={empty ? "#ff5a36" : "#ffeccb"} />)}
-      </svg>
-      <div ref={hit} className="fps-hit" />
-      <div ref={kill} className="fps-hit kill" />
-      <div ref={prompt} className="fps-finish">
-        <kbd>F</kbd> <Carved text={l(TEXT.finish)} px={3} />
-      </div>
-      {empty && weapon && <div className="fps-empty">{l(TEXT.noAmmo)}</div>}
+    <div className={`fps-cells ${className}`} style={cells(v, max)}>
+      <i className="ghost" />
+      <i className="fill" />
     </div>
-  );
-}
-
-interface Hurt {
-  from: Vector3;
-  el: HTMLDivElement | null;
-  age: number;
-}
-const WEDGES = [0, 1, 2, 3];
-const WEDGE_LIFE = 1.1;
-
-/** Red edges, and up to four wedges that keep pointing at who did it while you turn. */
-function Damage() {
-  const edge = useRef<HTMLDivElement>(null);
-  const wedges = useRef<(HTMLDivElement | null)[]>([]);
-  const hurts = useRef<(Hurt | null)[]>(WEDGES.map(() => null));
-  const last = useRef(performance.now());
-  const low = useView((s) => s.health > 0 && s.health <= LOW_HEALTH);
-  const bearing = (v: Vector3) => Math.atan2(-(v.x - player.pos.x), -(v.z - player.pos.z));
-
-  useEffect(
-    () =>
-      on("player:hurt", ({ from, amount }) => {
-        edge.current?.animate([{ opacity: Math.min(1, 0.45 + amount * 0.02) }, { opacity: 0 }], { duration: 480, easing: "steps(8)" });
-        if (!from) return;
-        const list = hurts.current;
-        // The same attacker keeps its wedge; otherwise take a free one, or the oldest.
-        const near = (h: Hurt | null) => !!h && Math.abs(Math.sin((bearing(h.from) - bearing(from)) / 2)) < 0.15;
-        let i = list.findIndex(near);
-        if (i < 0) i = list.indexOf(null);
-        if (i < 0) i = list.reduce((a, h, j) => (h!.age > list[a]!.age ? j : a), 0);
-        list[i] = { from: from.clone(), el: wedges.current[i], age: 0 };
-      }),
-    [],
-  );
-  useTick(() => {
-    const now = performance.now();
-    const dt = getPhase() === "playing" ? (now - last.current) / 1000 : 0;
-    last.current = now;
-    hurts.current.forEach((h, i) => {
-      if (!h?.el) return;
-      h.age += dt;
-      h.el.style.rotate = `${player.yaw - bearing(h.from)}rad`;
-      h.el.style.opacity = String(Math.max(0, Math.ceil((1 - h.age / WEDGE_LIFE) * 6) / 6));
-      if (h.age >= WEDGE_LIFE) hurts.current[i] = null;
-    });
-  });
-  return (
-    <>
-      <div ref={edge} className="fps-edge" />
-      {low && <div className="fps-edge low" />}
-      {WEDGES.map((i) => (
-        <div key={i} ref={(el) => void (wedges.current[i] = el)} className="fps-from"><i /></div>
-      ))}
-    </>
   );
 }
 
@@ -126,156 +47,255 @@ function Vitals() {
   const maxHealth = useView((s) => s.maxHealth);
   const armor = Math.ceil(useView((s) => s.armor));
   const maxArmor = useView((s) => s.maxArmor);
-  const low = health <= LOW_HEALTH;
-  const fill = (v: number, max: number) => ({ "--fill": `${Math.min(100, (v / max) * 100)}%` }) as CSSProperties;
+  const low = health > 0 && health <= LOW_HEALTH;
+  const num = useRef<HTMLElement>(null);
+  const was = useRef(health);
+  useEffect(() => {
+    const up = health > was.current;
+    if (health !== was.current) pop(num.current, [{ scale: up ? 1.12 : 1.22, color: up ? "#8dffd6" : "#ff2038" }, { scale: 1 }], up ? 420 : 300);
+    was.current = health;
+  }, [health]);
   return (
-    <div className="fps-box fps-vitals">
-      <div className="fps-row armor" aria-label={l(TEXT.armor)}>
-        <Icon name="shield" px={3} />
-        <div className="fps-bar" style={fill(armor, maxArmor)} />
-        <Num value={armor} px={3} />
-      </div>
-      <div className={`fps-row health ${low ? "low" : ""}`} aria-label={l(TEXT.health)}>
-        <Icon name="heart" px={4} />
-        <div className="fps-bar" style={fill(health, maxHealth)} />
-        <Num value={health} px={5.5} />
-      </div>
-      {low && health > 0 && <p className="fps-low">{l(TEXT.lowHealth)}</p>}
-    </div>
-  );
-}
-
-function Arsenal() {
-  const l = useL10n();
-  const weapon = useView((s) => s.weapon);
-  const owned = useView((s) => s.weapons);
-  const ammo = useView((s) => s.ammo);
-  const def = weaponById(weapon);
-  if (!def) return null;
-  const left = ammo[weapon] ?? 0;
-  const state = left < def.ammo.perShot ? "out" : left <= def.ammo.max * 0.15 ? "low" : "";
-  return (
-    <div className="fps-right">
-      <Tool />
-      <div className="fps-box fps-arsenal">
-        <div className={`fps-ammo ${state}`}>
-          <Carved text={l(def.name)} px={2.5} />
-          <Num value={left} px={6.5} className="count" />
+    <div className={`fps-vitals ${low ? "low" : ""}`}>
+      <Icon name="health" className="heart" />
+      <b ref={num} className="fps-big" aria-label={l(TEXT.health)}>{health}</b>
+      <div className="col">
+        <div className={`armor ${armor ? "" : "none"}`} aria-label={l(TEXT.armor)}>
+          <Icon name="armor" />
+          <Cells v={armor} max={maxArmor} />
+          <b>{armor}</b>
         </div>
-        <ol>
-          {[...WEAPONS].sort((a, b) => a.slot - b.slot).map((w) => (
-            <li key={w.id} className={`${w.id === weapon ? "on" : ""} ${owned.includes(w.id) ? "" : "missing"}`}>
-              {isIcon(w.id) && <Icon name={w.id} px={3} />}
-              <Num value={w.slot} px={2} className="slot" />
-              {owned.includes(w.id) && <Num value={ammo[w.id] ?? 0} px={2} />}
-            </li>
-          ))}
-        </ol>
+        <Cells v={health} max={maxHealth} className="health" />
+        <p className="fps-warn">{l(TEXT.lowHealth)}</p>
       </div>
     </div>
   );
 }
 
 function Tool() {
+  const l = useL10n();
   const tool = useHud((s) => s.tool);
+  const box = useRef<HTMLDivElement>(null);
+  const charges = tool?.charges ?? 0;
+  const was = useRef(charges);
+  useEffect(() => {
+    if (charges > was.current) pop(box.current, [{ scale: 1.25, filter: "brightness(2.2)" }, { scale: 1, filter: "brightness(1)" }], 520);
+    was.current = charges;
+  }, [charges]);
   if (!tool) return null;
-  const ready = tool.charges > 0;
+  const ready = charges > 0;
   return (
-    <div className={`fps-box fps-tool ${ready ? "ready" : ""}`}>
-      <div className="fps-vessel" style={{ "--fill": `${(ready ? 1 : tool.progress) * 100}%` } as CSSProperties}>
-        <Icon name="tool" px={5} />
+    <div ref={box} className={`fps-tool ${ready ? "ready" : ""}`} style={{ "--fill": `${Math.round((ready ? 1 : tool.progress) * 100)}%` } as CSSProperties} aria-label={l(TEXT.tool)}>
+      <div className="gem"><Icon name="tool" /></div>
+      <div className="tag">
+        <kbd>G</kbd>
+        {tool.max > 1 && <span className="pips">{Array.from({ length: tool.max }, (_, i) => <i key={i} className={i < charges ? "on" : ""} />)}</span>}
+        <em>{ready ? l(TEXT.ready) : `${Math.round(tool.progress * 100)}%`}</em>
       </div>
-      <kbd>G</kbd>
-      {tool.max > 1 && <div className="fps-pips">{Array.from({ length: tool.max }, (_, i) => <i key={i} className={i < tool.charges ? "on" : ""} />)}</div>}
     </div>
   );
 }
 
-/** During a fight: the waves and who is left. Between fights: where the next one is. */
-function Arena() {
+function Ammo() {
+  const l = useL10n();
+  const weapon = useView((s) => s.weapon);
+  const left = useView((s) => s.ammo[s.weapon] ?? 0);
+  const def = hudWeapon(weapon);
+  const num = useRef<HTMLElement>(null);
+  const was = useRef(left);
+  useEffect(() => {
+    if (left > was.current) pop(num.current, [{ scale: 1.16, color: "#ffc46b" }, { scale: 1 }], 380);
+    was.current = left;
+  }, [left]);
+  if (!def) return null;
+  const state = left < def.perShot ? "out" : left <= def.max * 0.2 ? "low" : "";
+  return (
+    <div className={`fps-ammo ${state}`}>
+      <div className="col">
+        <div className="name">
+          <WeaponMark sight={def.sight} />
+          <span>{l(def.name)}</span>
+        </div>
+        <Cells v={left} max={def.max} />
+      </div>
+      <b ref={num} className="fps-big" aria-label={l(TEXT.ammo)}>{left}</b>
+    </div>
+  );
+}
+
+/** The three weapons down the right edge, for a moment after switching or finding one. */
+function Switcher() {
+  const l = useL10n();
+  const weapon = useView((s) => s.weapon);
+  const owned = useView((s) => s.weapons);
+  const ammo = useView((s) => s.ammo);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const show = () => {
+      setShown(true);
+      clearTimeout(timer);
+      if (!lab.hold) timer = window.setTimeout(() => setShown(false), 1700);
+    };
+    const off = [on("weapon:switched", show), on("session:reset", () => setShown(false))];
+    return () => {
+      clearTimeout(timer);
+      off.forEach((f) => f());
+    };
+  }, []);
+  const list = [...new Set([...WEAPONS.map((w) => w.id), ...owned])].map(hudWeapon).filter((w) => !!w).sort((a, b) => a.slot - b.slot);
+  if (list.length < 2) return null;
+  return (
+    <ol className={`fps-switch ${shown ? "on" : ""}`}>
+      {list.map((w) => {
+        const has = owned.includes(w.id);
+        const n = ammo[w.id] ?? 0;
+        return (
+          <li key={w.id} className={`${w.id === weapon ? "on" : ""} ${has ? "" : "missing"} ${has && n < w.perShot ? "out" : ""}`}>
+            <i className="slot">{w.slot}</i>
+            <WeaponMark sight={w.sight} />
+            <span className="nm">{l(w.name)}</span>
+            <b>{has ? n : "—"}</b>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** During a fight: the wave and who is left. Between fights: where the next one is. */
+function Tracker() {
   const l = useL10n();
   const arena = useView((s) => s.arena);
   const cleared = useHud((s) => s.cleared);
   const arrow = useRef<HTMLElement>(null);
-  const metres = useRef<HTMLSpanElement>(null);
+  const metres = useRef<HTMLElement>(null);
   const next = ARENAS.find((a) => !cleared.includes(a.id));
+  const shown = useRef("");
   useTick(() => {
     if (arena || !next || !arrow.current || !metres.current) return;
     const [x0, , z0, x1, , z1] = next.trigger;
     // The nearest point of the arena, or its middle from inside.
     const x = Math.max(x0, Math.min(x1, player.pos.x)) - player.pos.x || (x0 + x1) / 2 - player.pos.x;
     const z = Math.max(z0, Math.min(z1, player.pos.z)) - player.pos.z || (z0 + z1) / 2 - player.pos.z;
-    arrow.current.style.rotate = `${player.yaw - Math.atan2(-x, -z)}rad`;
-    metres.current.textContent = `${Math.round(Math.hypot(x, z))} m`;
+    arrow.current.style.rotate = `${(player.yaw - Math.atan2(-x, -z)).toFixed(3)}rad`;
+    const text = `${Math.round(Math.hypot(x, z))} m`;
+    if (text !== shown.current) metres.current.textContent = shown.current = text;
   });
   if (arena) {
-    const def = ARENAS.find((a) => a.id === arena.id);
     return (
-      <div className="fps-box fps-arena">
-        {def && <Carved text={l(def.name)} px={2} />}
-        <span className="fps-waves" role="img" aria-label={`${l(TEXT.wave)} ${arena.wave}/${arena.waves}`}>
-          {Array.from({ length: arena.waves }, (_, i) => <i key={i} className={i + 1 < arena.wave ? "done" : i + 1 === arena.wave ? "on" : ""} />)}
+      <div className="fps-tracker fight">
+        <span className="wave">
+          <Numeral n={arena.wave} />
+          <em>{l(TEXT.wave)}</em>
+          <b>{arena.wave}</b><small>/{arena.waves}</small>
         </span>
-        <span className="fps-left">{l(TEXT.left)} <Num value={arena.remaining} px={2.5} /></span>
+        <span className="name">{l(arenaName(arena.id))}</span>
+        <span className="left"><em>{l(TEXT.left)}</em><b>{arena.remaining}</b></span>
+        <i className="prog" style={{ "--v": (arena.waves ? (arena.wave - 1) / arena.waves : 0).toFixed(3) } as CSSProperties} />
       </div>
     );
   }
   if (!next) return null;
   return (
-    <div className="fps-box fps-arena">
-      <i ref={arrow} className="fps-arrow" />
-      <span>{l(TEXT.next)}</span>
-      <Carved text={l(next.name)} px={2} />
-      <span ref={metres} className="fps-metres" />
+    <div className="fps-tracker">
+      <i ref={arrow} className="arrow"><Icon name="arrow" /></i>
+      <span className="wave"><em>{l(TEXT.next)}</em></span>
+      <span className="name">{l(next.name)}</span>
+      <span className="left"><b ref={metres} /></span>
     </div>
   );
 }
 
+function Boss() {
+  const l = useL10n();
+  const [kind, setKind] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const live = useRef({ kind: "", v: -1 });
+  useTick(() => {
+    const b = bossNow();
+    const s = live.current;
+    const k = b?.kind ?? "";
+    if (k !== s.kind) {
+      s.kind = k;
+      s.v = -1;
+      setKind(k);
+    }
+    if (!b || !box.current) return;
+    const v = Math.round((b.health / b.max) * 500) / 500;
+    if (v === s.v) return;
+    // The bar jolts when it loses health.
+    if (s.v >= 0 && v < s.v && !useSettings.getState().reducedMotion) pop(box.current.firstElementChild, [{ translate: "0 2px", filter: "brightness(1.8)" }, { translate: "0 0", filter: "brightness(1)" }], 160);
+    s.v = v;
+    box.current.style.setProperty("--v", String(v));
+  });
+  if (!kind) return null;
+  return (
+    <div ref={box} className="fps-boss">
+      <div className="bar">
+        <i className="ghost" />
+        <i className="fill" />
+        <i className="marks" />
+      </div>
+      <p>
+        <Fret />
+        <span>{l(BOSSES[kind] ?? { es: kind, en: kind })}</span>
+        <Fret className="flip" />
+      </p>
+    </div>
+  );
+}
+
+type Tone = "lock" | "wave" | "last" | "clear" | "weapon";
 function Banner() {
   const l = useL10n();
-  // `l` is a new function every render: a ref keeps the effect (and its timer) from restarting.
+  // `l` is a new function every render: a ref keeps the effect (and its timers) from restarting.
   const say = useRef(l);
   say.current = l;
-  const [text, setText] = useState<{ big: string; small: string; key: number } | null>(null);
+  const [text, setText] = useState<{ big: string; small: string; tone: Tone; key: number; out: boolean } | null>(null);
   useEffect(() => {
-    let timer = 0;
+    let timers: number[] = [];
     let key = 0;
-    const show = (big: string, small = "") => {
-      setText({ big, small, key: key++ });
-      clearTimeout(timer);
-      timer = window.setTimeout(() => setText(null), 2400);
+    const clear = () => timers.forEach(clearTimeout);
+    const show = (tone: Tone, big: string, small = "") => {
+      setText({ big, small, tone, key: key++, out: false });
+      clear();
+      if (lab.hold) return;
+      timers = [window.setTimeout(() => setText((t) => t && { ...t, out: true }), 2300), window.setTimeout(() => setText(null), 2700)];
     };
-    const name = (id: string) => say.current(ARENAS.find((a) => a.id === id)?.name ?? { es: id, en: id });
+    const name = (id: string) => say.current(arenaName(id));
     const off = [
-      on("arena:locked", ({ arena }) => show(name(arena))),
+      on("arena:locked", ({ arena }) => show("lock", name(arena), say.current(TEXT.sealed))),
       on("arena:wave", ({ wave, waves }) => {
-        if (wave > 1) show(say.current(wave === waves ? TEXT.lastWave : TEXT.wave), `${wave}/${waves}`);
+        if (wave > 1) show(wave === waves ? "last" : "wave", say.current(wave === waves ? TEXT.lastWave : TEXT.wave) + (wave === waves ? "" : ` ${wave}`), wave === waves ? `${wave} / ${waves}` : say.current(TEXT.incoming));
       }),
-      on("arena:cleared", ({ arena }) => show(say.current(TEXT.cleared), name(arena))),
+      on("arena:cleared", ({ arena }) => show("clear", say.current(TEXT.cleared), name(arena))),
       useView.subscribe((v, old) => {
-        if (getPhase() !== "playing" || !old.weapons.length || v.weapons.length <= old.weapons.length) return;
-        const def = weaponById(v.weapons.find((w) => !old.weapons.includes(w))!);
-        if (def) show(say.current(def.name), say.current(TEXT.newWeapon));
+        if (!fighting() || !old.weapons.length || v.weapons.length <= old.weapons.length) return;
+        const def = hudWeapon(v.weapons.find((w) => !old.weapons.includes(w))!);
+        if (def) show("weapon", say.current(def.name), say.current(TEXT.newWeapon));
       }),
       on("session:reset", () => setText(null)),
     ];
     return () => {
-      clearTimeout(timer);
+      clear();
       off.forEach((f) => f());
     };
   }, []);
   return text ? (
-    <div key={text.key} className="fps-banner">
-      <Carved text={text.big} px={7} deep />
-      {text.small && <Carved text={text.small} px={3} className="small" />}
+    <div key={text.key} className={`fps-banner ${text.tone} ${text.out ? "out" : ""}`} role="status">
+      <i className="rule" />
+      <Struck text={text.big} />
+      {text.small && <span><Fret />{text.small}<Fret className="flip" /></span>}
     </div>
   ) : null;
 }
 
-/** "+25 Vida" above the health, three at most. */
+/** "+25 Vida" above the health, three at most, and a glow of the same colour along the bottom. */
 function Pickups() {
   const l = useL10n();
   const [list, setList] = useState<{ key: number; kind: string; amount: number }[]>([]);
+  const glow = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let key = 0;
     const timers = new Set<number>();
@@ -283,50 +303,220 @@ function Pickups() {
       if (!PICKUP_TEXT[kind]) return;
       const id = key++;
       setList((s) => [...s, { key: id, kind, amount: Math.ceil(amount) }].slice(-3));
+      if (glow.current) {
+        glow.current.dataset.kind = kind;
+        pop(glow.current, [{ opacity: 0.9 }, { opacity: 0 }], 520, "ease-out");
+      }
+      if (lab.hold) return;
       const t = window.setTimeout(() => {
         timers.delete(t);
         setList((s) => s.filter((p) => p.key !== id));
-      }, 1600);
+      }, 1900);
       timers.add(t);
     });
+    const reset = on("session:reset", () => setList([]));
     return () => {
       off();
+      reset();
       timers.forEach(clearTimeout);
     };
   }, []);
   return (
-    <ul className="fps-taken">
-      {list.map((p) => (
-        <li key={p.key} className={p.kind}>+{p.amount} {l(PICKUP_TEXT[p.kind])}</li>
+    <>
+      <div ref={glow} className="fps-glow" />
+      <ul className="fps-taken">
+        {list.map((p) => (
+          <li key={p.key} className={p.kind}>
+            <Icon name={(p.kind in { health: 1, armor: 1, ammo: 1 } ? p.kind : "ammo") as IconName} />
+            {/* Ammo arrives as a share of every pool: it has no single number worth showing. */}
+            <b>{p.kind === "ammo" && p.amount <= 1 ? "+" : `+${p.amount}`}</b>
+            <span>{l(PICKUP_TEXT[p.kind])}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+interface Hurt {
+  from: Vector3;
+  el: HTMLDivElement | null;
+  age: number;
+}
+const WEDGES = [0, 1, 2, 3];
+const WEDGE_LIFE = 1.25;
+const bearing = (v: Vector3) => Math.atan2(-(v.x - player.pos.x), -(v.z - player.pos.z));
+
+/** A red flash at the edges, and up to four arcs that keep pointing at who did it while you turn. */
+function Damage() {
+  const edge = useRef<HTMLDivElement>(null);
+  const wedges = useRef<(HTMLDivElement | null)[]>([]);
+  const hurts = useRef<(Hurt | null)[]>(WEDGES.map(() => null));
+  const low = useView((s) => s.health > 0 && s.health <= LOW_HEALTH);
+
+  useEffect(
+    () =>
+      on("player:hurt", ({ from, amount }) => {
+        pop(edge.current, [{ opacity: Math.min(1, 0.5 + amount * 0.02) }, { opacity: 0 }], 520, "ease-out");
+        if (!from) return;
+        const list = hurts.current;
+        // The same attacker keeps its arc; otherwise take a free one, or the oldest.
+        const near = (h: Hurt | null) => !!h && Math.abs(Math.sin((bearing(h.from) - bearing(from)) / 2)) < 0.15;
+        let i = list.findIndex(near);
+        if (i < 0) i = list.indexOf(null);
+        if (i < 0) i = list.reduce((a, h, j) => (h!.age > list[a]!.age ? j : a), 0);
+        list[i] = { from: from.clone(), el: wedges.current[i], age: 0 };
+      }),
+    [],
+  );
+  useTick((dt) => {
+    const run = fighting() && !lab.hold ? dt : 0;
+    hurts.current.forEach((h, i) => {
+      if (!h?.el) return;
+      h.age += run;
+      const left = 1 - h.age / WEDGE_LIFE;
+      h.el.style.rotate = `${(player.yaw - bearing(h.from)).toFixed(3)}rad`;
+      h.el.style.opacity = Math.max(0, Math.min(1, left * 2.2)).toFixed(2);
+      if (left <= 0) hurts.current[i] = null;
+    });
+  });
+  return (
+    <>
+      <div ref={edge} className="fps-edge" />
+      {low && <div className="fps-edge low" />}
+      {WEDGES.map((i) => (
+        <div key={i} ref={(el) => void (wedges.current[i] = el)} className="fps-from">
+          <svg viewBox="-110 -200 220 80">
+            <path className="haze" d="M-92 -152A178 178 0 0 1 92 -152L74 -122A144 144 0 0 0 -74 -122z" />
+            <path className="core" d="M-66 -158A172 172 0 0 1 66 -158L60 -148A160 160 0 0 0 -60 -148z" />
+            <path className="tip" d="M0 -186 12 -170H-12z" />
+          </svg>
+        </div>
       ))}
-    </ul>
+    </>
+  );
+}
+
+/**
+ * The corners of the HUD drift against the way you turn and move, dip when you land and rattle when you are hit:
+ * a visor on a head, not a sticker on the glass. The sight never moves.
+ */
+function useSway() {
+  const left = useRef<HTMLDivElement>(null);
+  const right = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const s = useRef({ x: 0, y: 0, roll: 0, shake: 0, dip: 0, yaw: player.yaw, pitch: player.pitch, u: unit(), still: true });
+  useEffect(() => {
+    const size = () => void (s.current.u = unit());
+    addEventListener("resize", size);
+    const off = [
+      on("player:hurt", ({ amount }) => void (s.current.shake = Math.min(1, s.current.shake + 0.35 + amount / 40))),
+      on("player:land", ({ speed }) => void (s.current.dip = Math.min(1, speed / 18))),
+      on("weapon:fired", ({ weapon }) => void (s.current.dip = Math.max(s.current.dip, (hudWeapon(weapon)?.kick ?? 0.3) * 0.28))),
+    ];
+    return () => {
+      removeEventListener("resize", size);
+      off.forEach((f) => f());
+    };
+  }, []);
+  useTick((dt) => {
+    const v = s.current;
+    if (useSettings.getState().reducedMotion || !fighting()) {
+      if (!v.still) for (const el of [left, right, top]) if (el.current) el.current.style.transform = "";
+      v.still = true;
+      v.yaw = player.yaw;
+      v.pitch = player.pitch;
+      return;
+    }
+    const turn = Math.atan2(Math.sin(player.yaw - v.yaw), Math.cos(player.yaw - v.yaw)) / Math.max(dt, 1e-3);
+    const nod = (player.pitch - v.pitch) / Math.max(dt, 1e-3);
+    v.yaw = player.yaw;
+    v.pitch = player.pitch;
+    // Sideways speed, in the player's own frame.
+    const side = player.vel.x * Math.cos(player.yaw) - player.vel.z * Math.sin(player.yaw);
+    const clamp = (n: number, m: number) => Math.max(-m, Math.min(m, n));
+    const tx = clamp(turn * 2.6, 13) - clamp(side * 0.5, 6);
+    const ty = clamp(nod * 2.6, 9) + clamp(-player.vel.y * 0.45, 8) + v.dip * 9;
+    const k = 1 - Math.exp(-11 * dt);
+    v.x += (tx - v.x) * k;
+    v.y += (ty - v.y) * k;
+    v.roll += (clamp(side * 0.06, 0.7) - v.roll) * k;
+    v.dip *= Math.exp(-9 * dt);
+    v.shake *= Math.exp(-7 * dt);
+    const jx = (Math.random() - 0.5) * v.shake * 12;
+    const jy = (Math.random() - 0.5) * v.shake * 12;
+    const moving = Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.roll) + v.shake > 0.02;
+    if (!moving && v.still) return;
+    v.still = !moving;
+    const u = v.u;
+    const at = (gx: number, gy: number, roll: number) => (moving ? `translate3d(${((v.x * gx + jx) * u).toFixed(2)}px,${((v.y * gy + jy) * u).toFixed(2)}px,0) rotate(${roll.toFixed(3)}deg)` : "");
+    if (left.current) left.current.style.transform = at(1, 1, v.roll);
+    if (right.current) right.current.style.transform = at(1, 1, v.roll);
+    if (top.current) top.current.style.transform = at(0.5, 0.4, 0);
+  });
+  return { left, right, top };
+}
+
+function Fight({ live }: { live: boolean }) {
+  const sway = useSway();
+  return (
+    <div className={`fps-fight ${live ? "" : "away"}`}>
+      <Pickups />
+      <div ref={sway.top} className="fps-top">
+        <Tracker />
+        <Boss />
+        <Banner />
+      </div>
+      <div ref={sway.left} className="fps-corner left">
+        <div className="tilt">
+          <Vitals />
+          <Tool />
+        </div>
+      </div>
+      <div ref={sway.right} className="fps-corner right">
+        <div className="tilt">
+          <Ammo />
+        </div>
+        <Switcher />
+      </div>
+      {live && <Crosshair />}
+    </div>
   );
 }
 
 export function Hud({ ready, progress }: { ready: boolean; progress: number }) {
-  const phase = useSession((s) => s.phase);
+  const screen = useScreen();
   const showFps = useSettings((s) => s.showFps);
+  const calm = useSettings((s) => s.reducedMotion);
   const debug = useGame((s) => s.showDebug);
+  const live = screen === "playing" || screen === "hud";
+  const flash = useRef<HTMLDivElement>(null);
+  const was = useRef(screen);
+  useEffect(() => {
+    // Stepping into the fight burns the menu away.
+    if (screen === "playing" && was.current !== "playing" && !calm) pop(flash.current, [{ opacity: was.current === "paused" ? 0.3 : 1 }, { opacity: 0 }], 420, "ease-out");
+    was.current = screen;
+  }, [screen, calm]);
+  useEffect(() => void (document.title = GAME_TITLE.replace(/\S+/g, (w) => w[0] + w.slice(1).toLowerCase())), []);
   return (
-    <div className="fps-hud">
-      {phase !== "title" && (
+    <div className={`fps-hud ${calm ? "calm" : ""}`}>
+      {screen !== "title" && (
         <>
           <Damage />
-          <div className={`fps-fight ${phase === "playing" ? "" : "away"}`}>
-            <Vitals />
-            <Pickups />
-            <Arsenal />
-            <Arena />
-            <Banner />
-            {phase === "playing" && <Crosshair />}
-          </div>
+          <Fight live={live} />
         </>
       )}
-      <Menus ready={ready} progress={progress} />
-      {phase !== "title" && (
+      {!live && <Menus screen={screen} ready={ready} progress={progress} />}
+      {screen !== "title" && (
         <div className={`fps-debug ${showFps || debug ? "" : "off"}`}>
           <DebugOverlay />
         </div>
+      )}
+      <div ref={flash} className="fps-flash" />
+      {Lab && (
+        <Suspense fallback={null}>
+          <Lab />
+        </Suspense>
       )}
     </div>
   );

@@ -14,9 +14,12 @@ export interface Settings {
   /** The renderer reads it from useGame; kept here so it is saved. */
   quality: Quality;
   showFps: boolean;
+  /** No HUD shake, sweeps or pulses. Starts as the system's own setting. */
+  reducedMotion: boolean;
 }
 const KEY = "copan-fps-settings";
-const defaults: Settings = { sensitivity: 1, invertY: false, fov: 72, volume: 0.7, musicVolume: 0.7, quality: "auto", showFps: false };
+const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const defaults: Settings = { sensitivity: 1, invertY: false, fov: 72, volume: 0.7, musicVolume: 0.7, quality: "auto", showFps: false, reducedMotion: calm };
 
 function load(): Settings {
   try {
