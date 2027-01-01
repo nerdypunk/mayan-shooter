@@ -9,6 +9,10 @@ for (const [path, url] of Object.entries(takes)) {
   if (name.startsWith("ambient.")) Object.assign(sound, { loop: true, vary: 0, priority: 0 });
   if (name.startsWith("coloso.")) Object.assign(sound, { reach: 48, priority: 3, max: 2 });
   if (name.startsWith("cria.")) Object.assign(sound, { reach: 10, max: 2, gap: .14 });
+  if (name.startsWith("sacerdote.")) Object.assign(sound, { reach: 24 });
+  if (name.endsWith(".windup")) Object.assign(sound, { db: 5, reach: Math.max(20, sound.reach ?? 0) });
+  if (/\.attack\.raise$/.test(name)) Object.assign(sound, { reach: 40, priority: 3, max: 2 });
+  if (/^(descarnado|guerrero|sacerdote)\.step$/.test(name)) Object.assign(sound, { priority: 0, max: 3, gap: .09, reach: 8, vary: .07 });
   if (name.startsWith("xp.")) Object.assign(sound, { bus: "player", max: 2, priority: 1, vary: .055 });
   if (name === "hit.kill") Object.assign(sound, { gap: .04, max: 3, priority: 2, vary: .065 });
 }
@@ -19,6 +23,7 @@ SFX["hit.world"] = SFX["hit.stone"];
 const materials = {
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
   acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
+  descarnado: "bone", guerrero: "bone", sacerdote: "bone",
 };
 for (const [kind, material] of Object.entries(materials)) {
   SFX[`${kind}.impact`] = { files: SFX[`hit.${material}`].files, max: 2, gap: .075, priority: 0 };
