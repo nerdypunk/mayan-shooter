@@ -11,6 +11,7 @@ import { guerrero } from "./guerrero";
 import { invocador } from "./invocador";
 import { placeholder } from "./placeholder";
 import { puas } from "./puas";
+import { sacerdote } from "./sacerdote";
 import type { EnemyDef } from "./types";
 
-export const ENEMIES: EnemyDef[] = [placeholder, ascua, astilla, puas, caldera, cria, acechador, escudo, bombardero, invocador, coloso, guerrero];
+export const ENEMIES: EnemyDef[] = [placeholder, ascua, astilla, puas, caldera, cria, acechador, escudo, bombardero, invocador, coloso, guerrero, sacerdote];

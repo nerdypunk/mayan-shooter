@@ -17,6 +17,9 @@ for (const [path, url] of Object.entries(takes)) {
 export const originals = Object.keys(SFX);
 SFX["player.step"] = SFX["player.step.stone"];
 SFX["hit.world"] = SFX["hit.stone"];
+// Until it has a voice of its own.
+for (const name of originals)
+  if (name.startsWith("invocador.")) SFX[name.replace("invocador", "sacerdote")] ??= SFX[name];
 const materials = {
   descarnado: "bone", guerrero: "bone", sacerdote: "bone",
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",

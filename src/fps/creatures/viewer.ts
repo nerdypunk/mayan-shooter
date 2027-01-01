@@ -20,6 +20,7 @@ const specimens = [
   { name: "Invocador", role: "Ritual", color: "#ed7dff", radius: 1.97, yaw: .24 },
   { name: "Coloso", role: "Acrópolis", color: "#ffcd73", radius: 4.86, yaw: -.31 },
   { name: "Guerrero", role: "Flanco", color: "#c7a07b", radius: 1.5, yaw: .4 },
+  { name: "Sacerdote", role: "Ritual", color: "#d8a24a", radius: 2.15, yaw: -.3 },
 ];
 const animations: [Pose, string, number][] = [
   ["idle", "Reposo", 4], ["move", "Avance", 2.5], ["windup", "Carga", 1.5], ["attack", "Ataque", .62],
