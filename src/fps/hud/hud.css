@@ -137,7 +137,7 @@
 .fps-banner::before { content: ""; position: absolute; z-index: -1; inset: calc(-12 * var(--u)) 0 calc(-14 * var(--u)); background: linear-gradient(90deg, #07060a00 12%, #07060ac2 34% 66%, #07060a00 88%); }
 .fps-banner .rule { width: calc(560 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, transparent, var(--c2) 30%, var(--c) 50%, var(--c2) 70%, transparent); animation: fps-rule 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 .fps-banner .fps-struck { font: 400 calc(70 * var(--u)) / 1.06 "Anton", sans-serif; letter-spacing: 0.05em; text-transform: uppercase; --face: linear-gradient(180deg, #fff6e0 12%, var(--c) 46%, var(--c2) 92%); }
-.fps-banner span { display: flex; align-items: center; gap: calc(16 * var(--u)); font: 700 calc(17 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.32em; text-indent: 0.32em; text-transform: uppercase; text-shadow: var(--ink); }
+.fps-banner .sub { display: flex; align-items: center; gap: calc(16 * var(--u)); font: 700 calc(17 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.32em; text-indent: 0.32em; text-transform: uppercase; text-shadow: var(--ink); }
 .fps-banner .fps-fret { color: var(--c2); width: calc(56 * var(--u)); }
 .fps-banner:is(.lock, .last) { --c: #ff6a4a; --c2: var(--blood); }
 .fps-banner.clear { --c: var(--mint); --c2: var(--jade); }

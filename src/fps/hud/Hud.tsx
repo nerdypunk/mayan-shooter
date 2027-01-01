@@ -286,7 +286,7 @@ function Banner() {
     <div key={text.key} className={`fps-banner ${text.tone} ${text.out ? "out" : ""}`} role="status">
       <i className="rule" />
       <Struck text={text.big} />
-      {text.small && <span><Fret />{text.small}<Fret className="flip" /></span>}
+      {text.small && <span className="sub"><Fret />{text.small}<Fret className="flip" /></span>}
     </div>
   ) : null;
 }
