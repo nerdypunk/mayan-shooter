@@ -112,6 +112,7 @@ output {
 }
 .reticle {
   position: fixed;
+  pointer-events: none;
   top: 50%;
   left: 50%;
   width: 5px;

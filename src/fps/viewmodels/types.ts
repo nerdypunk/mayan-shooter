@@ -8,6 +8,8 @@ export interface ViewmodelState {
   weapon: string;
   lowered: number;
   finisher: number;
+  spin?: number;
+  heat?: number;
   /** Seconds since the last shot (large when it hasn't fired). */
   sinceFired: number;
   /** Shots fired since drawn: changes on every shot, for alternating or spinning parts. */
