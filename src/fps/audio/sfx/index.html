@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101312">
+<link rel="icon" href="data:,">
+<title>Xibalbá — Copán / SFX</title>
+<link rel="stylesheet" href="studio.css">
+<body>
+<main>
+  <header>
+    <svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+      <path d="M2 15h7V9h7V3h14v6h7v6h7v15h-7v7h-7v6H16v-6H9v-7H2Z"/>
+      <path d="M8 23h5m3-6v12m7-18v24m7-18v12m3-6h5" stroke-width="4"/>
+    </svg>
+    <div><b>COPÁN</b> <span>/ XIBALBÁ</span><small id="sub"></small></div>
+    <button id="lang"></button>
+  </header>
+  <section id="monitor">
+    <div id="panel">
+      <small id="code"></small>
+      <h1></h1>
+      <div class="line"><button id="go"></button><span id="time"></span></div>
+    </div>
+    <div id="scope"><canvas></canvas><small id="duration"></small></div>
+  </section>
+  <section id="tools">
+    <button id="scene"></button>
+    <label><span id="level"></span><input id="gain" type="range" min="0" max="100" value="65"><output>65%</output></label>
+  </section>
+  <div id="library">
+    <nav></nav>
+    <div id="clips">
+      <div id="legend"><small id="category"></small><small id="takes"></small></div>
+      <div id="list"></div>
+    </div>
+  </div>
+</main>
+<script type="module" src="./board.js"></script>
+</body>
+</html>

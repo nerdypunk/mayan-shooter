@@ -1,0 +1,23 @@
+import type { SoundRegistry } from "../types";
+
+export const SFX: SoundRegistry = {};
+const takes = import.meta.glob<string>("./bank/*.ogg", { eager: true, import: "default", query: "?url" });
+for (const [path, url] of Object.entries(takes)) {
+  const name = path.slice("./bank/".length, path.lastIndexOf("-"));
+  const sound = SFX[name] ??= { files: [] };
+  sound.files.push(url);
+  if (name.startsWith("ambient.")) Object.assign(sound, { loop: true, vary: 0, priority: 0 });
+  if (name.startsWith("coloso.")) Object.assign(sound, { reach: 48, priority: 3, max: 2 });
+  if (name.startsWith("cria.")) Object.assign(sound, { reach: 10, max: 2, gap: .14 });
+}
+
+export const originals = Object.keys(SFX);
+SFX["player.step"] = SFX["player.step.stone"];
+SFX["hit.world"] = SFX["hit.stone"];
+const materials = {
+  ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
+  acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
+};
+for (const [kind, material] of Object.entries(materials)) {
+  SFX[`${kind}.impact`] = { files: SFX[`hit.${material}`].files, max: 2, gap: .075, priority: 0 };
+}

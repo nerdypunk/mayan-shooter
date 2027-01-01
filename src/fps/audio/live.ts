@@ -1,0 +1,92 @@
+// The one mixer the game plays through, and the worker that fills it.
+import { useSettings } from "../core/settings";
+import type { Baked } from "./bake.worker";
+import { Mixer, type PlayOptions, type Voice } from "./mixer";
+import { FIRST_TRACK, Music } from "./music";
+import { SFX } from "./sfx";
+
+let mixer: Mixer | null = null;
+let music: Music | null = null;
+/** What the worker made before the first click. */
+let waiting: Baked[] = [];
+let worker: Worker | null = null;
+
+function store(b: Baked) {
+  if (!mixer || !music) waiting.push(b);
+  else if ("sound" in b) mixer.addSound(b.sound, b.takes);
+  else music.add(b);
+}
+
+/** Downloads every recorded file at once; each name switches over from the synthesized sound as it arrives. */
+const files = new Map<string, Promise<ArrayBuffer[]>>();
+function download() {
+  const get = async (url: string) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${r.status} ${url}`);
+    return r.arrayBuffer();
+  };
+  for (const [name, def] of Object.entries(SFX)) {
+    const all = Promise.all(def.files.map(get));
+    all.catch((e) => console.warn(`Sound "${name}" did not load.`, e));
+    files.set(name, all);
+  }
+}
+function decode(m: Mixer) {
+  for (const [name, all] of files)
+    all
+      .then((raw) => Promise.all(raw.map((r) => m.ctx.decodeAudioData(r))))
+      .then((takes) => m.addRecording(name, takes, SFX[name]))
+      .catch(() => {}); // already reported, or unreadable: the synthesized sound stays
+}
+
+/** Starts making and downloading the sounds, so they are ready before the first shot. */
+export function bakeAudio() {
+  if (worker) return;
+  download();
+  worker = new Worker(new URL("./bake.worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = (e: MessageEvent<Baked>) => store(e.data);
+  worker.postMessage(FIRST_TRACK);
+  worker.onerror = (e) => console.warn("No sound: the audio worker failed.", e.message);
+}
+
+/** Browsers only allow sound after a click or key press: call it from one. */
+export function unlockAudio() {
+  if (!mixer) {
+    const ctx = new AudioContext({ latencyHint: "interactive" });
+    const m = (mixer = new Mixer(ctx));
+    music = new Music(m, (track) => worker?.postMessage(track));
+    const apply = () => {
+      const { volume, musicVolume } = useSettings.getState();
+      // Squared: the slider feels even from end to end.
+      m.volume.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.02);
+      m.music.gain.setTargetAtTime(musicVolume ** 2 * 1.7, ctx.currentTime, 0.02);
+    };
+    apply();
+    useSettings.subscribe(apply);
+    document.addEventListener("visibilitychange", () => void (document.hidden ? ctx.suspend() : ctx.resume()));
+    waiting.forEach(store);
+    waiting = [];
+    decode(m);
+  }
+  const { ctx } = mixer;
+  if (ctx instanceof AudioContext && ctx.state !== "running") void ctx.resume();
+}
+
+export const playSound = (name: string, o?: PlayOptions): Voice | null => mixer?.play(name, o) ?? null;
+/** Plays the first of these names that exists: the most specific one first. */
+export const playFirst = (names: string[], o?: PlayOptions) => playSound(names.find(hasSound) ?? names[0], o);
+export const hasSound = (name: string) => !!mixer?.has(name);
+export const getMusic = () => music;
+
+/** Places that hum, crackle or roar without stopping. The nearest few are heard. */
+export interface Emitter {
+  /** A sound with `loop: true`. */
+  sound: string;
+  pos: { x: number; y: number; z: number };
+}
+export const emitters = new Set<Emitter>();
+/** Returns the function that removes it, which fits a React effect. */
+export function addEmitter(e: Emitter) {
+  emitters.add(e);
+  return () => void emitters.delete(e);
+}
