@@ -9,42 +9,13 @@ import { on } from "../core/events";
 import { clock, FRAME } from "../core/system";
 import { addLight, flashLight, removeLight } from "../lighting/lights";
 import { guidePath } from "../enemies/nav";
+import { ObjectiveModel } from "../pickups/PickupVisuals";
 import { blackSun, POWERS } from "../pickups/powers";
 import { player } from "../player/player";
 import { useSurvival, type Objective } from "./survival";
 
 const REWARD_COLORS = { ammo: "#ffb02e", health: "#ff4a5c", armor: "#3cc7ff", calm: "#fff2b8", power: "#2ff0a0" };
 export const objectiveColor = (o: Objective) => (o.power ? POWERS[o.power].color : REWARD_COLORS[o.reward]);
-
-const PIXEL = 0.11;
-/** A pixel sun: a face inside a disc, and stepped rays. White, so the colour comes from the material. */
-function sunGeometry() {
-  const position: number[] = [];
-  const color: number[] = [];
-  const box = new THREE.BoxGeometry(PIXEL, PIXEL, PIXEL * 2).toNonIndexed();
-  const p = box.getAttribute("position");
-  const n = box.getAttribute("normal");
-  const R = 9;
-  for (let y = -R; y <= R; y++)
-    for (let x = -R; x <= R; x++) {
-      const d = Math.hypot(x, y);
-      const a = Math.atan2(y, x);
-      const ray = d > 6.5 && d <= R && Math.cos(a * 8) > 0.55;
-      const eye = y === 1 && (Math.abs(x) === 2 || Math.abs(x) === 3);
-      const mouth = y === -2 && Math.abs(x) < 3;
-      if (!(d <= 5.6 || ray) || eye || mouth) continue;
-      const tone = ray ? 0.8 : d > 4.6 ? 1.5 : 1;
-      for (let i = 0; i < p.count; i++) {
-        position.push(p.getX(i) + x * PIXEL, p.getY(i) + y * PIXEL, p.getZ(i));
-        const v = tone * (n.getY(i) > 0.5 ? 1.2 : Math.abs(n.getZ(i)) > 0.5 ? 1 : 0.55);
-        color.push(v, v, v);
-      }
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-  return g;
-}
 
 const BEAM_HEIGHT = 120;
 const beamMaterial = () =>
@@ -71,27 +42,20 @@ const beamMaterial = () =>
   });
 
 function Shard({ objective }: { objective: Objective }) {
-  const sun = useRef<THREE.Mesh>(null);
   const beam = useRef<THREE.Mesh>(null);
   const color = objectiveColor(objective);
-  const geometry = useMemo(sunGeometry, []);
-  const material = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, color }), [color]);
   const light = useMemo(beamMaterial, []);
   useEffect(() => {
     light.uniforms.color.value.set(color);
     const l = addLight({ pos: objective.pos.clone().setY(objective.pos.y + 1.6), color, intensity: 2.2, radius: 14 });
     return () => {
       removeLight(l);
-      geometry.dispose();
-      material.dispose();
       light.dispose();
     };
-  }, [color, geometry, light, material, objective]);
+  }, [color, light, objective]);
   useFrame(({ camera }) => {
-    if (!sun.current || !beam.current) return;
+    if (!beam.current) return;
     light.uniforms.time.value = clock.time;
-    sun.current.position.y = 1.7 + Math.sin(clock.time * 2) * 0.15;
-    sun.current.rotation.y = clock.time * 1.6;
     const dx = camera.position.x - objective.pos.x;
     const dz = camera.position.z - objective.pos.z;
     const d = Math.hypot(dx, dz);
@@ -101,7 +65,7 @@ function Shard({ objective }: { objective: Objective }) {
   }, FRAME.visuals);
   return (
     <group position={objective.pos}>
-      <mesh ref={sun} geometry={geometry} material={material} />
+      <ObjectiveModel pos={objective.pos} color={color} />
       <mesh ref={beam} material={light} position-y={BEAM_HEIGHT / 2} renderOrder={5}>
         <planeGeometry args={[1, BEAM_HEIGHT]} />
       </mesh>
