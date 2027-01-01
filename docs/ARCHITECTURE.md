@@ -94,6 +94,11 @@ its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `
 `buildPixelModel` paints pixel-art boxes at the world's density. Hit capsules come from `EnemyDef`
 (`radius`, `height`): match them.
 
+A sculpt (`rig.ts`) only poses its joints. `body.ts` then adds the weight: joints lag and swing back, the trunk leans,
+feet stay where they step, and `rig.strike` throws the part a shot hit. Feet are found by themselves: joints that reach
+the ground and swing when `run` is 1. `t` restarts with each state; use `life` for what never stops. `skin.ts` rounds
+each box along its longest side; pale warm colours are bone, and small loose bones get a point.
+
 ### Places and the survival run: `arenas/places.ts`, `encounters/`
 The map is open and keeps Copán's original layout: no building or wall is added, moved or removed, and
 `src/world/siteData.ts` does not change. `arenas/places.ts` has every place of it (`PLACES`: objectives,
@@ -109,6 +114,13 @@ Objectives come from `encounters/objectives.ts`; the wave roster and themes are 
 and the boss is the Coloso (from wave 4, every five waves). The run's state is `useSurvival` in
 `encounters/survival.ts`, which the HUD, music and sky read; the best run is kept in `localStorage`. XP and
 kill chains are in `encounters/score.ts`.
+
+**Missions** (`encounters/missions.ts`): from wave 2 on, most waves bring one short optional mission near the player:
+hunt a marked beast, hold a brazier, break three totems, break a ritual. `mission` is the live one (changed in place),
+`useMission` what the HUD line (`hud/MissionLine.tsx`) draws, `mission:*` the events; `encounters/MissionVisuals.tsx` and
+`missionModels.ts` draw it. With `?debug`, `window.missions.start("hunt" | "brazier" | "totems" | "ritual")` starts one.
+A mission gives a creature its own behaviour by swapping its `def`, keeping the kind, so looks and sounds stay. After
+changing any of it run `node scripts/check-missions.mjs` (no browser).
 
 ### Pickups: `pickups/pickups.ts`, `pickups/powers.ts`
 `dropPickup(kind, amount, pos, life?)`. Places list theirs in `PLACES`; enemies can drop them. An objective

@@ -96,7 +96,8 @@ export function finishRun(run: RunResult) {
 
 declare module "../core/events" {
   interface GameEvents {
-    "survival:wave": { wave: number; name: L10n };
+    /** `id` = the theme (roster.ts): it stays the same whatever the name says. */
+    "survival:wave": { wave: number; id: string; name: L10n };
     "survival:pace": { pace: Pace };
     /** A new objective is out there. */
     "survival:objective": { objective: Objective };

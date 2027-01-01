@@ -11,6 +11,7 @@ import { player } from "../player/player";
 import { MOVE } from "../player/tuning";
 import { muzzle } from "../weapons/arsenal";
 import { alloyLighting } from "./foundry";
+import { JaguarScars } from "./JaguarScars";
 import { VIEWMODELS } from "./registry";
 import { finisherDuration, switchDuration } from "./rig";
 import type { ViewmodelState } from "./types";
@@ -69,7 +70,12 @@ export function ViewmodelRig() {
       scene.onBeforeRender = previous;
     };
   }, [camera, scene]);
-  return createPortal(<Held />, scene);
+  return (
+    <>
+      <JaguarScars />
+      {createPortal(<Held />, scene)}
+    </>
+  );
 }
 
 function Held() {
@@ -94,6 +100,8 @@ function Held() {
     switched: -1,
     fired: -99,
     pendingShot: false,
+    /** When the jaguar last fired: put away half pumped, it comes back half pumped. */
+    jaguarFired: -99,
     hit: -1,
     duration: finisherDuration,
     strike: finisherDuration * 0.367,
@@ -114,7 +122,7 @@ function Held() {
     const switched = on("weapon:switched", ({ weapon }) => {
       m.previous = state.weapon;
       m.switched = clock.time - (m.previous ? 0 : switchDuration / 2);
-      m.fired = -99;
+      m.fired = weapon === "jaguar" ? m.jaguarFired : -99;
       m.pendingShot = false;
       state.shots = 0;
       const def = VIEWMODELS.find((v) => v.weapon === weapon);
@@ -127,11 +135,12 @@ function Held() {
       m.pendingShot = true;
       m.switched = Math.min(m.switched, clock.time - switchDuration);
       state.shots++;
+      if (weapon === "jaguar") m.jaguarFired = clock.time;
       flashLight({
         pos: origin,
         color: weapon === "eclipse" ? "#58ffda" : "#ff9e43",
-        intensity: weapon === "serpiente" ? 2.2 : 4.2,
-        radius: weapon === "serpiente" ? 9 : 13,
+        intensity: weapon === "serpiente" ? 2.2 : weapon === "jaguar" ? 7.5 : 4.2,
+        radius: weapon === "serpiente" ? 9 : weapon === "jaguar" ? 19 : 13,
         life: weapon === "serpiente" ? 0.06 : 0.115,
       });
     });
@@ -151,7 +160,7 @@ function Held() {
       m.hit = -1;
       m.previous = "";
       m.switched = clock.time - switchDuration / 2;
-      m.fired = -99;
+      m.fired = m.jaguarFired = -99;
       m.pendingShot = false;
       m.x = m.y = m.air = state.run = 0;
       m.yaw = player.yaw;
