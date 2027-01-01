@@ -1,7 +1,7 @@
 # Third-party notices
 
-The MIT license in [LICENSE](LICENSE) covers CopánQuest's own code and assets. These files are
-not CopánQuest's and are used under their own terms:
+The MIT license in [LICENSE](LICENSE) covers this project's own code and assets, including those
+imported from CopánQuest. These files are third-party and are used under their own terms:
 
 - src/components/PixelBlast/ — PixelBlast from React Bits, Copyright (c) 2026
   David Haz, MIT + Commons Clause License Condition v1.0
@@ -17,6 +17,6 @@ not CopánQuest's and are used under their own terms:
 - Map data © OpenStreetMap contributors (ODbL 1.0).
 - The Pixelify Sans font (SIL Open Font License 1.1) is an npm dependency.
 
-The game's music and sound effects (Ovani Sound) are NOT in this repository and
-are not covered by this license; they are licensed to the project for use in
-the game only. The full list of sources and credits is in README.md.
+CopánQuest's music and sound effects (Ovani Sound) are NOT in this repository and must not be
+added: their license does not allow redistribution. The full list of CopánQuest's sources and
+credits is in docs/copanquest-readme.md.
