@@ -8,11 +8,11 @@ import { Fires, type FireSite } from "./Fires";
 import { Color } from "three";
 
 const palette = {
-  sunColor: new Color("#ff8151"),
-  skyColor: new Color("#8698bb"),
-  groundColor: new Color("#45436a"),
-  fogColor: new Color("#874657"),
-  sunHaze: new Color("#ff7447"),
+  sunColor: new Color("#ed744a"),
+  skyColor: new Color("#7a8caf"),
+  groundColor: new Color("#403d62"),
+  fogColor: new Color("#814252"),
+  sunHaze: new Color("#f76b41"),
 };
 
 export function LightingRig({ locations }: { locations?: FireSite[] }) {
