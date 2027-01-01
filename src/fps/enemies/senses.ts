@@ -49,8 +49,8 @@ export function touching(e: Enemy, reach = 0.25) {
   const feet = player.pos.y - PLAYER_FEET;
   return (
     flat < e.def.radius + PLAYER_RADIUS + reach &&
-    feet < e.pos.y + e.def.height + reach &&
-    feet + 2 * (PLAYER_HALF + PLAYER_RADIUS) > e.pos.y - reach
+    feet < e.pos.y + e.def.height + 0.25 &&
+    feet + 2 * (PLAYER_HALF + PLAYER_RADIUS) > e.pos.y - 0.25
   );
 }
 

@@ -47,7 +47,7 @@ export const ascua: EnemyDef = {
       return;
     }
     if (e.action === "attack") {
-      if (!m.hit && touching(e)) {
+      if (!m.hit && touching(e, 0.85)) {
         m.hit = 1;
         hurtPlayer(DAMAGE, e.pos);
         // Bounces off, back to where it can be seen and shot.
