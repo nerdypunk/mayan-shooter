@@ -20,7 +20,7 @@ Node 24. `npm install` first.
 - `?demo` makes the game play itself. `?debug` (or dev) turns on `window.fps`; `?hud` the HUD lab.
 - `npm run playtest`: needs `npm run build` and Chrome; plays through `window.fps`.
 - No browser: `node scripts/survival-sim.mjs routes|runs|check`, `node scripts/check-arenas.mjs`,
-  `node scripts/check-objectives.mjs`, `node scripts/export-layout.mjs`.
+  `node scripts/check-objectives.mjs`, `node scripts/check-missions.mjs`, `node scripts/export-layout.mjs`.
 - `npm run heightmap` regenerates `public/terrain/`. `npm run icons` regenerates `public/icons/`.
 
 Run `npm run typecheck` and `npm run build` before handing back a change; after touching places,

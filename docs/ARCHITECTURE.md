@@ -115,6 +115,13 @@ and the boss is the Coloso (from wave 4, every five waves). The run's state is `
 `encounters/survival.ts`, which the HUD, music and sky read; the best run is kept in `localStorage`. XP and
 kill chains are in `encounters/score.ts`.
 
+**Missions** (`encounters/missions.ts`): from wave 2 on, most waves bring one short optional mission near the player:
+hunt a marked beast, hold a brazier, break three totems, break a ritual. `mission` is the live one (changed in place),
+`useMission` what the HUD line (`hud/MissionLine.tsx`) draws, `mission:*` the events; `encounters/MissionVisuals.tsx` and
+`missionModels.ts` draw it. With `?debug`, `window.missions.start("hunt" | "brazier" | "totems" | "ritual")` starts one.
+A mission gives a creature its own behaviour by swapping its `def`, keeping the kind, so looks and sounds stay. After
+changing any of it run `node scripts/check-missions.mjs` (no browser).
+
 ### Pickups: `pickups/pickups.ts`, `pickups/powers.ts`
 `dropPickup(kind, amount, pos, life?)`. Places list theirs in `PLACES`; enemies can drop them. An objective
 can pay with a power (`powers.ts`): it lasts until `ActivePower.until` and is listed in `useSurvival`.

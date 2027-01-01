@@ -20,6 +20,7 @@ import { giveArmor, giveHealth, player, PLAYER_FEET } from "../player/player";
 import { giveAmmo } from "../weapons/arsenal";
 import { rosalilaHoles } from "../../world/buildGreybox";
 import { BOUNDS } from "../../world/siteData";
+import { holding, stepMissions } from "./missions";
 import { nextObjective, resetObjectives } from "./objectives";
 import { BOSS_THEME, ROSTER, THEMES, type Act, type Recruit, type Side, type Theme } from "./roster";
 import { stepChain } from "./score";
@@ -428,7 +429,7 @@ function stepPressure(dt: number) {
   const eclipse = Math.round(run.eclipse * 50) / 50;
   if (eclipse !== before.eclipse) setSurvival({ eclipse });
 
-  if (Math.hypot(player.pos.x - camp.x, player.pos.z - camp.z) > CAMP_RADIUS) {
+  if (holding() || Math.hypot(player.pos.x - camp.x, player.pos.z - camp.z) > CAMP_RADIUS) {
     camp.copy(player.pos);
     run.campAt = clock.time;
   }
@@ -519,5 +520,6 @@ export const encounterSystem: System = {
     direct();
     stepArrivals();
     stepBoss();
+    stepMissions(dt);
   },
 };
