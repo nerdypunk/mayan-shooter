@@ -19,7 +19,11 @@ SFX["hit.world"] = SFX["hit.stone"];
 const materials = {
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
   acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
+  descarnado: "stone",
 };
 for (const [kind, material] of Object.entries(materials)) {
   SFX[`${kind}.impact`] = { files: SFX[`hit.${material}`].files, max: 2, gap: .075, priority: 0 };
 }
+// Until it has a voice of its own in the bank.
+for (const call of ["spawn", "alert", "idle", "windup", "attack", "hurt", "stagger", "death"])
+  SFX[`descarnado.${call}`] ??= SFX[`invocador.${call}`];
