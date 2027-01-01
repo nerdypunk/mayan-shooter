@@ -21,7 +21,7 @@ from acoustics import (
 )
 
 LEVELS = {
-    "jaguar.fire": -9,
+    "jaguar.fire": -2,
     "jaguar.switch": -21,
     "serpiente.fire": -13,
     "serpiente.start": -18,
@@ -52,22 +52,22 @@ def jaguar_slide(out, at, travel, closing):
 
 
 def jaguar():
-    muzzle = blank(0.44)
-    add(muzzle, 0, burst(0.06, 1550, 11900, 0.009, 0.00006), 3.2)
-    add(muzzle, u(0.002, 0.005), burst(0.16, 580, 4600, u(0.021, 0.032)), 1.51)
-    grit(muzzle, 0.003, 0.043, 28, 860, 8900, 1.31)
-    add(muzzle, 0, piston(u(73, 91), 0.043, 2.7), 2.9)
-    add(muzzle, 0.003, burst(0.34, 65, 186, u(0.061, 0.082), 0.007), 1.44)
-    add(muzzle, 0.001, burst(0.28, 187, 680, 0.056, 0.002), 1.05)
-    muzzle = 2.8 * np.tanh(muzzle / 2.8)
-    out = room(muzzle, "plaza", 0.39)
-    slap = band(muzzle, 115, 2250)
-    for delay, level in [(0.052, 0.32), (0.097, 0.21), (0.174, 0.12)]:
-        add(out, delay * u(0.87, 1.13), slap, level)
-    back = u(0.306, 0.363)
-    jaguar_slide(out, back, u(0.072, 0.099), False)
-    jaguar_slide(out, back + u(0.175, 0.222), u(0.068, 0.091), True)
-    return out[: round(0.81 * RATE)]
+    t = clock(0.24)
+    sweep = phase(55 + u(108, 122) * np.maximum(0, 1 - t / u(0.064, 0.076)) ** 2)
+    thump = np.tanh(1.6 * np.sin(sweep)) * np.exp(-t / 0.049)
+    body = air(t, 215, u(990, 1270)) + 0.55 * air(t, 530, 1460)
+    body = np.tanh(1.28 * body) * np.exp(-t / u(0.032, 0.04))
+    crack = air(t, 1700, 9500) * np.exp(-t / 0.01)
+    muzzle = np.tanh(2.45 * (thump + 1.35 * body + 1.15 * crack))
+    muzzle *= np.exp(-np.maximum(t - 0.052, 0) / 0.033)
+    out = blank(0.81)
+    add(out, 0, muzzle)
+    add(out, 0.093, burst(0.25, 48, 155, 0.062, 0.025), 0.16)
+    pump = blank(0.81)
+    back = u(0.39, 0.433)
+    jaguar_slide(pump, back, u(0.072, 0.099), False)
+    jaguar_slide(pump, back + u(0.168, 0.2), u(0.068, 0.091), True)
+    return out + 0.12 * pump
 
 
 def motor(sec, ramp, speed):
