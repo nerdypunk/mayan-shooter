@@ -11,14 +11,12 @@ for (const [path, url] of Object.entries(takes)) {
   if (name.startsWith("cria.")) Object.assign(sound, { reach: 10, max: 2, gap: .14 });
   if (name.startsWith("xp.")) Object.assign(sound, { bus: "player", max: 2, priority: 1, vary: .055 });
   if (name === "hit.kill") Object.assign(sound, { gap: .04, max: 3, priority: 2, vary: .065 });
-  if (name === "explosion") Object.assign(sound, { reach: 27, max: 3 });
 }
 
 export const originals = Object.keys(SFX);
 SFX["player.step"] = SFX["player.step.stone"];
 SFX["hit.world"] = SFX["hit.stone"];
 const materials = {
-  descarnado: "bone", guerrero: "bone", sacerdote: "bone",
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
   acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
 };
