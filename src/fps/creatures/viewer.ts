@@ -77,14 +77,15 @@ scene.add(plinth);
 const roster = Object.keys(profiles) as Kind[];
 const regulars = roster.filter(k => k !== "cria" && k !== "coloso");
 const horde = Array.from({ length: 40 }, (_, i) => i < 16 ? "cria" : i === 36 ? "coloso" : regulars[i % regulars.length]);
-const swarm = createCreature("cria", 16);
+const swarm = createCreature("cria");
 const contacts = contactShadows(40);
-scene.add(swarm.group, contacts.mesh);
+scene.add(swarm.pile.group, contacts.mesh);
 const transform = new Matrix4();
 const cage = new MeshBasicMaterial({ color: 0xcdeeed, transparent: true, opacity: .25, wireframe: true });
 const models = [...roster, ...horde].map(kind => {
   const model = createCreature(kind);
-  model.mesh.castShadow = model.mesh.receiveShadow = true;
+  const { group } = model.pile;
+  for (const mesh of model.pile.meshes) mesh.castShadow = mesh.receiveShadow = true;
   const { radius, height, weakRadius } = profiles[kind];
   const volume = new Mesh(new CapsuleGeometry(radius, height - 2 * radius, 3, 10), cage);
   volume.position.y = height / 2;
@@ -93,9 +94,9 @@ const models = [...roster, ...horde].map(kind => {
   }));
   const heart = weak.clone();
   heart.scale.setScalar(.88 / .82);
-  model.group.add(volume, weak, heart);
-  scene.add(model.group);
-  return { ...model, volume, weak, heart, kind };
+  group.add(volume, weak, heart);
+  scene.add(group);
+  return { ...model, group, volume, weak, heart, kind };
 });
 const pause = document.querySelector("#pause")!;
 const timeline = document.querySelector("input")!;
@@ -207,14 +208,15 @@ renderer.setAnimationLoop(now => {
     aim(47, w, h, 13, Math.max(14, 30 * h / w), .9);
     camera.lookAt(0, .8, -8);
   }
-  swarm.group.visible = false;
-  swarm.begin();
+  swarm.pile.group.visible = false;
+  swarm.pile.begin();
   contacts.mesh.visible = !gallery;
   contacts.begin();
   let triangles = 0, calls = 0;
   const showVolumes = volumes.getAttribute("aria-pressed") === "true" && state !== "death";
   for (let i = 0; i < count; i++) {
     const model = models[i + (mode === 2 ? roster.length : first)];
+    const { group } = model;
     const kind = roster.indexOf(model.kind);
     const { radius, yaw: turn } = specimens[kind];
     const time = mode === 2 && !paused ? (elapsed + i * .19) % duration : elapsed;
@@ -233,6 +235,7 @@ renderer.setAnimationLoop(now => {
       continue;
     }
     model.update(input);
+    group.visible = true;
     model.weak.position.copy(model.weakPoint);
     model.heart.position.copy(model.secondPoint);
     model.volume.visible = showVolumes;
@@ -244,23 +247,27 @@ renderer.setAnimationLoop(now => {
       const space = state === "death" ? 1.65 * Math.min(1, time * 2) : 0;
       const d = (radius + space) * Math.max(3.45 / (width / h), state === "windup" ? 3.9 : 3.19);
       const look = profiles[model.kind].height * .51 + hover;
-      model.group.position.set(0, hover, 0);
+      group.position.set(0, hover, 0);
       plinth.scale.set(radius * .96, radius * .46, radius * .96);
       renderer.setViewport(x, 0, width, h);
       renderer.setScissor(x, 0, width, h);
       aim(38, width, h, look + d * .135, d, look);
       renderer.render(scene, camera);
-      if (model.group.visible) {
-        calls++;
-        triangles += model.mesh.count * model.mesh.geometry.index!.count / 3;
+      if (group.visible) {
+        for (const mesh of model.pile.meshes) if (mesh.count) {
+          calls++;
+          triangles += mesh.count * mesh.geometry.index!.count / 3;
+        }
       }
-      model.group.visible = false;
+      group.visible = false;
     } else {
-      model.group.position.set(x, hover, z);
+      group.position.set(x, hover, z);
     }
   }
   if (!gallery) {
-    swarm.end();
+    swarm.pile.end();
+    swarm.pile.group.visible = true;
+    swarm.prune();
     contacts.end();
     renderer.setViewport(0, 0, w, h);
     renderer.render(scene, camera);

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, DataTexture, MeshStandardMaterial, LinearFilter,
+  BufferAttribute, BufferGeometry, DataTexture, MeshStandardMaterial, LinearFilter,
   LinearMipmapLinearFilter, RepeatWrapping,
 } from "three";
 
@@ -20,30 +20,33 @@ export function roughness(color: number) {
 export enum Form { flesh, shaft, spikeUp, spikeDown }
 
 /** A rounded length of meat or bone, one metre each way like a box. The shader turns its y along the longest side. */
-function buildLimb() {
-  const rings = [[-.5, .62], [-.37, .98], [0, 1.04], [.37, .98], [.5, .62]];
-  const around = [[1, .5], [.5, 1], [-.5, 1], [-1, .5], [-1, -.5], [-.5, -1], [.5, -1], [1, -.5]];
-  const at: number[] = [], faces: number[] = [];
+function buildLength(rings: number[][], around: number[][], round: number) {
+  const at: number[] = [], faces: number[] = [], n = around.length, top = rings.length - 1;
   for (const [y, r] of rings) for (const [x, z] of around) at.push(x * r * .5, y, z * r * .5);
   at.push(0, -.5, 0, 0, .5, 0);
-  for (let j = 0; j < 8; j++) {
-    const k = (j + 1) % 8;
-    for (let i = 0; i < 4; i++) {
-      const a = i * 8 + j, b = i * 8 + k;
-      faces.push(a, a + 8, b, b, a + 8, b + 8);
+  const low = n * rings.length;
+  for (let j = 0; j < n; j++) {
+    const k = (j + 1) % n;
+    for (let i = 0; i < top; i++) {
+      const a = i * n + j, b = i * n + k;
+      faces.push(a, a + n, b, b, a + n, b + n);
     }
-    faces.push(40, j, k, 41, 32 + k, 32 + j);
+    faces.push(low, j, k, low + 1, top * n + k, top * n + j);
   }
   const shape = new BufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
   shape.setIndex(faces);
   shape.computeVertexNormals();
-  shape.setAttribute("round", new BufferAttribute(new Float32Array(42).fill(1), 1));
+  shape.setAttribute("round", new BufferAttribute(new Float32Array(low + 2).fill(round), 1));
   return shape;
 }
-export const limb = buildLimb();
-/** The same piece far away: a box, shaded as if it were round. */
-export const slab = new BoxGeometry();
+export const limb = buildLength([[-.5, .62], [-.37, .98], [0, 1.04], [.37, .98], [.5, .62]],
+  [[1, .5], [.5, 1], [-.5, 1], [-1, .5], [-1, -.5], [-.5, -1], [.5, -1], [1, -.5]], 1);
+const ring = (n: number, r: number) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
+/** The same piece when it is not that large on screen: under half the triangles. */
+export const bough = buildLength([[-.45, .84], [0, 1.04], [.45, .84]], ring(6, 1.08), 1);
+/** And when it is only a few pixels thick: a quarter. */
+export const twig = buildLength([[-.41, 1.04], [.41, 1.04]], ring(5, 1.06), .75);
 
 const SIZE = 512;
 type Noise = (x: number, y: number) => number;
@@ -153,7 +156,7 @@ skin.onBeforeCompile = shader => {
       vec3 hash = fract(sin(vec3(dot(own, vec3(127.1, 311.7, 74.7)), dot(own, vec3(269.5, 183.3, 246.1)), dot(own, vec3(113.5, 271.9, 124.6))) + vSeed * 40.) * 43.758);
       float girth = 1.05 + (hash.x - .5) * .2;
       if (form < .5) girth *= mix(1.04, .84, a * a * smoothstep(1.2, 2.6, slender));
-      else if (form < 1.5) girth *= mix(.7, 1.1, smoothstep(.3, .8, abs(a)));
+      else if (form < 1.5) girth *= round > .9 ? mix(.7, 1.1, smoothstep(.3, .8, abs(a))) : .84;
       else {
         float tip = form < 2.5 ? a * .5 + .5 : .5 - a * .5;
         girth *= mix(1.12, .12, pow(tip, 1.35));

@@ -1,10 +1,12 @@
 // What is left of a body. The last pose it was drawn in is cut into parts (whatever lies together), each one
 // gets a real physics body, and the joints between them hold or tear depending on what killed it.
-import { InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry } from "three";
+import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3 } from "three";
 import type { ImpulseJoint, RigidBody, World } from "@dimforge/rapier3d-compat";
 import { interactionGroups } from "@react-three/rapier";
 import { clock, phys } from "../../core/system";
 import { groundY, raycast } from "../../core/physics";
+import type { Piece } from "../../creatures/remains";
+import { bough } from "../../creatures/skin";
 import { worldSkin } from "../../creatures/worldSkin";
 import { light, lightRow, lightRows } from "./light";
 import { Pool, type Holder } from "./pool";
@@ -44,7 +46,6 @@ interface Stump {
   local: Matrix4;
 }
 interface Part extends Holder {
-  pool: Pool;
   corpse: Corpse;
   body: RigidBody | null;
   from: number;
@@ -77,8 +78,6 @@ const skin = worldSkin.clone();
 skin.onBeforeCompile = (shader, renderer) => {
   worldSkin.onBeforeCompile(shader, renderer);
   shader.uniforms.probes = { value: lightRows };
-  // Rows of the living share their number with something else; these don't, and there are more of them.
-  shader.fragmentShader = shader.fragmentShader.replace("(vFinish.z + .5) % 256", "(vFinish.z + .5)");
 };
 
 const one = new Vector3(1, 1, 1);
@@ -86,33 +85,12 @@ const matrix = new Matrix4(), place = new Matrix4(), v = new Vector3(), w = new 
 const middle = (m: Matrix4, out: Vector3) => out.setFromMatrixPosition(m);
 
 export class Bodies {
-  /** One per shape of block the creatures are made of; in practice, one. */
-  readonly pools: Pool[] = [];
-  private byShape = new Map<number, Pool>();
+  readonly pool = new Pool(bough.clone(), skin, MAX_BLOCKS, { finish: 4 });
   private corpses: Corpse[] = [];
   private world: World | null = null;
-  onPool: (pool: Pool) => void = () => {};
 
-  constructor(private stains: Stains, private spray: Spray, private scraps: Scraps) {}
-
-  private poolFor(source: BufferGeometry) {
-    const key = source.getAttribute("position").count;
-    let pool = this.byShape.get(key);
-    if (pool) return pool;
-    const g = source.clone();
-    const extra: Record<string, number> = {};
-    for (const [name, a] of Object.entries(source.attributes)) if (a instanceof InstancedBufferAttribute) extra[name] = a.itemSize;
-    pool = new Pool(g, skin, MAX_BLOCKS, extra);
-    pool.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 3), 3);
-    this.byShape.set(key, pool);
-    this.pools.push(pool);
-    this.onPool(pool);
-    return pool;
-  }
-
-  /** Makes room ahead of time, so the first death doesn't stutter. */
-  warm(shape: BufferGeometry) {
-    this.poolFor(shape);
+  constructor(private stains: Stains, private spray: Spray, private scraps: Scraps) {
+    this.pool.mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 3), 3);
   }
 
   get live() {
@@ -121,9 +99,7 @@ export class Bodies {
     return n;
   }
 
-  /** `mesh` holds the body as it was last drawn, and `placement` puts it in the world. */
-  tear(mesh: InstancedMesh, placement: Matrix4, height: number, death: Death) {
-    const pool = this.poolFor(mesh.geometry);
+  tear(pieces: Piece[], height: number, death: Death) {
     this.world = phys.world;
     const scale = Math.min(2.4, Math.max(0.35, height / 2));
     const { cause, dir, hits, blast } = death;
@@ -132,15 +108,12 @@ export class Bodies {
     const burst = cause === "eclipse" || cause === "explosion";
 
     // The blocks, biggest first.
-    let blocks: { i: number; m: Matrix4; at: Vector3; size: number; volume: number }[] = [];
-    for (let i = 0; i < mesh.count; i++) {
-      const m = new Matrix4();
-      mesh.getMatrixAt(i, m);
-      m.premultiply(placement);
+    let blocks: Block[] = [];
+    for (const { place: m, color, finish } of pieces) {
       const e = m.elements;
       const s = [Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])].sort((a, b) => a - b);
       if (s[2] < 0.004) continue;
-      blocks.push({ i, m, at: middle(m, new Vector3()), size: (s[1] + s[2]) / 2, volume: s[0] * s[1] * s[2] });
+      blocks.push({ m, color, finish, at: middle(m, new Vector3()), size: (s[1] + s[2]) / 2, volume: s[0] * s[1] * s[2] });
     }
     if (!blocks.length) return;
     blocks.sort((a, b) => b.volume - a.volume).splice(PER_BODY);
@@ -178,10 +151,9 @@ export class Bodies {
 
     const corpse: Corpse = { parts: [], joints: [], born: clock.time, still: 0, settledAt: -1, sunk: 0, dry, burnt: burst, volume: total };
     const made = new Map<number, Part>();
-    const finish = mesh.geometry.getAttribute("finish") as InstancedBufferAttribute | undefined;
     groups.forEach((group, g) => {
       if (gone.has(g)) return;
-      made.set(g, this.part(corpse, pool, mesh, finish, group, burst));
+      made.set(g, this.part(corpse, group, burst));
     });
     groups = groups.filter((_, i) => !gone.has(i));
 
@@ -241,7 +213,8 @@ export class Bodies {
     this.bleed(death, heart, scale, { dry, close, burst, bitten });
   }
 
-  private part(corpse: Corpse, pool: Pool, mesh: InstancedMesh, finish: InstancedBufferAttribute | undefined, group: Block[], burnt: boolean) {
+  private part(corpse: Corpse, group: Block[], burnt: boolean) {
+    const { pool } = this;
     const pos = new Vector3(), low = new Vector3(Infinity, Infinity, Infinity), top = low.clone().negate();
     let sum = 0;
     for (const b of group) pos.addScaledVector(b.at, b.volume), (sum += b.volume);
@@ -254,34 +227,24 @@ export class Bodies {
     const row = lightRow();
     light(row, pos);
     const part: Part = {
-      pool, corpse, body: null, from: 0, count: group.length, locals: [], pos, q: new Quaternion(), row, size: Math.cbrt(sum), stumps: [],
+      corpse, body: null, from: 0, count: group.length, locals: [], pos, q: new Quaternion(), row, size: Math.cbrt(sum), stumps: [],
       bleeds: corpse.dry ? 0 : burnt ? 3 : 9, landed: false, dead: false,
       evict: () => this.drop(part),
     };
     part.from = pool.take(part, group.length);
     place.makeTranslation(-pos.x, -pos.y, -pos.z);
-    const color = pool.mesh.instanceColor!;
+    const color = pool.mesh.instanceColor!, finish = pool.mesh.geometry.getAttribute("finish") as InstancedBufferAttribute;
     group.forEach((b, j) => {
-      const at = part.from + j;
       part.locals.push(new Matrix4().multiplyMatrices(place, b.m));
-      for (const [name, a] of Object.entries(mesh.geometry.attributes)) {
-        if (!(a instanceof InstancedBufferAttribute)) continue;
-        const to = pool.mesh.geometry.getAttribute(name) as InstancedBufferAttribute;
-        for (let c = 0; c < a.itemSize; c++) to.array[at * a.itemSize + c] = a.array[b.i * a.itemSize + c];
-        pool.touch(to, at);
-      }
-      // The fire inside goes out with it.
-      let lit = false;
-      if (finish) {
-        const to = pool.mesh.geometry.getAttribute("finish") as InstancedBufferAttribute;
-        lit = finish.getY(b.i) > 0.9;
-        // Negative is blood soaked into it.
-        to.setXYZW(at, to.getX(at), lit ? 0.1 : corpse.dry ? Math.min(-0.15, to.getY(at)) : burnt ? -0.2 : -0.25 - Math.random() * 0.4, row, 0);
-      }
+      const [make, glow] = b.finish;
+      // The fire inside goes out with it. Negative is blood soaked into the surface.
+      const lit = glow > 0.9;
+      const soaked = lit ? 0.1 : corpse.dry ? Math.min(-0.15, glow) : burnt ? -0.2 : -0.25 - Math.random() * 0.4;
+      finish.setXYZW(part.from + j, make, soaked, row, 0);
       const tint = burnt ? 0.16 : lit ? 0.07 : 0.8;
-      const src = mesh.instanceColor!;
-      color.setXYZ(at, src.getX(b.i) * tint, src.getY(b.i) * tint, src.getZ(b.i) * tint);
+      color.setXYZ(part.from + j, b.color.r * tint, b.color.g * tint, b.color.b * tint);
     });
+    pool.touch(finish, part.from, group.length);
     pool.touch(color, part.from, group.length);
 
     const { rapier, world } = phys;
@@ -482,14 +445,14 @@ export class Bodies {
     if (p.dead) return;
     p.dead = true;
     for (const s of p.stumps) s.pool.free(s.slot);
-    p.pool.free(p.from, p.count);
+    this.pool.free(p.from, p.count);
     if (p.body && this.world === phys.world) this.world?.removeRigidBody(p.body);
     p.body = null;
     p.corpse.parts.splice(p.corpse.parts.indexOf(p), 1);
   }
 
   private write(p: Part, back = 0) {
-    const { pool } = p;
+    const { pool } = this;
     if (back && p.body) {
       const vel = p.body.linvel(), turn = p.body.angvel();
       v.set(p.pos.x - vel.x * back, p.pos.y - vel.y * back, p.pos.z - vel.z * back);
@@ -507,7 +470,7 @@ export class Bodies {
   }
 
   begin() {
-    for (const p of this.pools) p.begin();
+    this.pool.begin();
   }
   private turn = 0;
   frame(back: number) {
@@ -523,13 +486,14 @@ export class Bodies {
   clear() {
     for (const c of this.corpses) for (const p of [...c.parts]) this.drop(p);
     this.corpses.length = 0;
-    for (const p of this.pools) p.clear();
+    this.pool.clear();
   }
 }
 
 interface Block {
-  i: number;
   m: Matrix4;
+  color: Piece["color"];
+  finish: Piece["finish"];
   at: Vector3;
   size: number;
   volume: number;

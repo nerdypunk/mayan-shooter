@@ -88,6 +88,11 @@ enemy-owned projectile. `enemy.state === "staggered"` is the window for a finish
 reaches `enemy:died`, so drops can depend on how it died.
 
 ### Creatures: `creatures/types.ts`
+Kinds listed in `profiles` (`creatures/index.ts`) are drawn together by `Swarm` (`Creature.tsx`), in one draw call per
+shape of piece (`pile.ts`): adding one needs no component. One rig poses all of a kind, one after another, so a sculpt
+can't remember anything between frames; what each creature remembers is in `body.ts`. A sculpt that makes several
+bodies says how many in `bodies`. Only what is on screen is posed, and less often from 14 m on. Small pieces shrink
+away with distance and round ones get plainer, by their size on screen (`rig.ts`). Anything else needs its own look:
 `CreatureDef` with the same kind: a component inside a group that is already at the enemy's feet and facing
 its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `hurtAt`. Never write to it.
 `createMonumentMaterial(texture)` is lit like the world, including flashes, and has a `flash` uniform for hits.
@@ -219,6 +224,8 @@ group, so "only enemies" can't be a filter: look the collider up instead, as `hi
 - `node scripts/check-objectives.mjs`: every objective reachable from the start.
 - `node scripts/survival-sim.mjs routes|runs|check`: scripted bots play the run on the real colliders;
   everything random comes from the seed, so a run repeats.
+- `node scripts/profile-enemies.mjs` (after `npm run build`, with Chrome): draw calls, triangles and main-thread
+  milliseconds with 0 to 40 enemies. Same seed and clock every time, so two builds can be compared, pictures too (`--shots`).
 - `node scripts/export-layout.mjs`: writes Copán's layout and the game's places as data.
 
 ## Not built yet

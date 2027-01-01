@@ -1,8 +1,9 @@
 // Everything a death leaves behind. The last pose of whoever dies (creatures/remains.ts) is
 // taken apart: parts, loose meat and bones, blood in the air and on whatever it lands on.
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3 } from "three";
+import { DEV_TOOLS } from "../../../config";
 import { layOut, prepare } from "../../creatures/remains";
 import { on } from "../../core/events";
 import { raycast } from "../../core/physics";
@@ -40,8 +41,7 @@ function tear(enemy: Enemy) {
   death.hits = (wounds.get(enemy.id) ?? []).filter((h) => clock.time - h.time < 1.2).map((h) => h.at.clone().add(enemy.renderPos));
   wounds.delete(enemy.id);
   deaths.delete(enemy.id);
-  const body = layOut(enemy);
-  if (body) bodies.tear(body.mesh, body.placement, enemy.def.height, death);
+  bodies.tear(layOut(enemy), enemy.def.height, death);
   if (!DRY.has(death.kind)) {
     const at = new Vector3().copy(enemy.renderPos).setY(enemy.renderPos.y + enemy.def.height * 0.55);
     const size = Math.min(1.6, enemy.def.height / 2);
@@ -73,16 +73,14 @@ function simulate(delta: number) {
 }
 
 export function Gore() {
-  const [, redraw] = useState(0);
   useEffect(() => {
-    bodies.onPool = () => redraw((n) => n + 1);
-    Object.assign(window, { __gore: meter });
+    if (DEV_TOOLS) Object.assign(window, { __gore: meter });
     const off = [
       on("weapon:fired", ({ origin, dir }) => {
         shot.origin.copy(origin);
         shot.dir.copy(dir);
       }),
-      on("enemy:spawned", ({ kind }) => prepare(kind).forEach((shape) => bodies.warm(shape))),
+      on("enemy:spawned", ({ kind }) => void prepare(kind)),
       on("explosion", ({ point }) => {
         blast.at.copy(point);
         blast.time = clock.time;
@@ -157,7 +155,7 @@ export function Gore() {
       <primitive object={stains.mesh} />
       <primitive object={spray.mesh} />
       {Object.entries(scraps.pools).map(([name, pool]) => <primitive key={name} object={pool.mesh} />)}
-      {bodies.pools.map((pool, i) => <primitive key={i} object={pool.mesh} />)}
+      <primitive object={bodies.pool.mesh} />
     </>
   );
 }
