@@ -5,6 +5,7 @@ import type { PickupKind } from "../pickups/pickups";
 export type Box = [number, number, number, number, number, number];
 
 export interface SpawnPoint {
+  /** By compass: "n", "sw"…; "high-…" = on top of something; "air-…" = flyers. */
   id: string;
   /** y = where to look down for the ground from (flyers appear right there). */
   at: [number, number, number];
@@ -20,6 +21,10 @@ export interface ArenaDef {
   trigger: Box;
   /** Closed while the fight lasts. They stop bodies, not bullets. */
   barriers: Box[];
+  /** Closed from the start of the run until this arena is cleared: the way on. */
+  exits: Box[];
+  /** The way here from the previous arena (or the start), on the ground [x, y, z]: drawn as a trail. */
+  approach: [number, number, number][];
   spawns: SpawnPoint[];
   pickups: { kind: PickupKind; amount: number; at: [number, number, number] }[];
 }
