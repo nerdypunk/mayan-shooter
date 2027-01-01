@@ -31,3 +31,6 @@ for (const [kind, material] of Object.entries(materials)) {
 // Until the warrior has a voice of its own.
 for (const what of ["spawn", "alert", "idle", "windup", "attack", "hurt", "stagger", "death"])
   SFX[`guerrero.${what}`] ??= SFX[`acechador.${what}`];
+// Until it has a voice of its own in the bank.
+for (const call of ["spawn", "alert", "idle", "windup", "attack", "hurt", "stagger", "death"])
+  SFX[`descarnado.${call}`] ??= SFX[`invocador.${call}`];
