@@ -24,6 +24,7 @@ import "./mouse";
 import { bossNow, fighting, lab, LOW_HEALTH, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
 import { ARENA_NAMES, PICKUP_TEXT, REWARDS, TEXT } from "./text";
 import { hudWeapon } from "./weapons";
+import { Chain, XpBursts, XpTotal } from "./Xp";
 import "./fonts/fonts.css";
 import "./hud.css";
 import "./menus.css";
@@ -206,6 +207,8 @@ function Survival() {
         </span>
         <span className="side kills"><b ref={killNum}>{kills}</b><em>{l(TEXT.kills)}</em></span>
       </div>
+      <Chain />
+      <XpTotal />
       {/* The night closing in since the last sun. */}
       <div className="night" style={{ "--v": eclipse.toFixed(2) } as CSSProperties} aria-label={l(TEXT.eclipse)}>
         <i className="sun" />
@@ -593,6 +596,7 @@ function Fight({ live }: { live: boolean }) {
   return (
     <div className={`fps-fight ${live ? "" : "away"}`}>
       <Pickups />
+      <XpBursts />
       <Goal />
       <Powers />
       <div ref={sway.top} className="fps-top">

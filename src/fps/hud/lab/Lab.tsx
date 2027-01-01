@@ -12,6 +12,7 @@ import { setView, useView } from "../../core/session";
 import { setSurvival, useSurvival, type Objective, type Reward } from "../../encounters/survival";
 import type { PowerKind } from "../../pickups/powers";
 import { setSettings, useSettings } from "../../core/settings";
+import { clock } from "../../core/system";
 import { player } from "../../player/player";
 import { useGame } from "../../../state/useGame";
 import { lab, useHud, type Screen } from "../state";
@@ -93,6 +94,18 @@ const GROUPS: [string, Record<string, Action>][] = [
     hit: () => hit(false),
     weak: () => (hit(false), emit("enemy:weakspot", { enemy: 1, kind: "ascua", point: P })),
     kill: () => (hit(true), emit("enemy:died", { enemy: 1, kind: "ascua", pos: P, cause: "shot" }), setView({ kills: view().kills + 1 })),
+    "kill-chain": () => {
+      // Twenty kills in two seconds, spread in front of the player.
+      for (let i = 0; i < 20; i++)
+        setTimeout(() => {
+          const pos = around((i % 7) * 9 - 27, 7 + (i % 4) * 4);
+          if (i % 6 === 5) emit("enemy:weakspot", { enemy: i, kind: "astilla", point: pos });
+          emit("hit:enemy", { enemy: i, kind: "ascua", point: pos, normal: N, damage: 20, killed: true });
+          emit("enemy:died", { enemy: i, kind: ["ascua", "cria", "astilla", "caldera"][i % 4], pos, cause: i % 9 === 8 ? "finisher" : "shot" });
+          setView({ kills: view().kills + 1 });
+          clock.time += 0.1;
+        }, i * (lab.hold ? 5 : 100));
+    },
     "finish-prompt": () => void (lab.finish = !lab.finish),
     finisher: () => ((lab.finish = false), emit("enemy:died", { enemy: 1, kind: "ascua", pos: P, cause: "finisher" })),
     "tool-charging": () => emit("tool:charge", { charges: 0, max: 2, progress: 0.35 }),
