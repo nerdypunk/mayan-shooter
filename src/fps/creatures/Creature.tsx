@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { Matrix4 } from "three";
 import { clock, FRAME } from "../core/system";
 import type { Enemy } from "../enemies/types";
+import { enemies } from "../enemies/enemies";
+import { worldSkin } from "./worldSkin";
 import { createCreature, profiles, type Kind } from "./index";
 import type { Motion } from "./rig";
 import type { CreatureDef } from "./types";
@@ -14,7 +16,10 @@ function motion(enemy: Enemy & Appearance, distance: number): Motion {
   const health = enemy.health / def.maxHealth;
   const move = def.kind === "coloso" ? enemy.memory.move : 0;
   const phase = enemy.phase ?? (health > 2 / 3 ? 1 : health > 1 / 3 ? 2 : 3);
-  const base = { facing: Math.PI, velocity: enemy.vel.length(), distance, health, phase, move, exposed: enemy.exposed };
+  const probeRow = enemies.indexOf(enemy) * 2;
+  const center = def.height * .5 + (def.kind === "cria" ? enemy.renderPos.y : 0);
+  const base = { facing: Math.PI, velocity: enemy.vel.length(), distance, health, phase, move,
+    exposed: enemy.exposed, probeRow, center };
   if (state === "dying")
     return { ...base, state: "death", time: stateTime / Math.max(.01, def.dyingTime) };
   if (state === "staggered") return { ...base, state: "stagger", time: stateTime };
@@ -31,7 +36,11 @@ function motion(enemy: Enemy & Appearance, distance: number): Motion {
 
 export function Swarm({ pack }: { pack: Enemy[] }) {
   const capacity = Math.max(40, pack.length);
-  const rig = useMemo(() => createCreature("cria", capacity), [capacity]);
+  const rig = useMemo(() => {
+    const rig = createCreature("cria", capacity);
+    rig.mesh.material = worldSkin;
+    return rig;
+  }, [capacity]);
   const transform = useMemo(() => new Matrix4(), []);
   useEffect(() => rig.dispose, [rig]);
   useFrame(({ camera }) => {
@@ -52,7 +61,11 @@ export function Swarm({ pack }: { pack: Enemy[] }) {
 
 export function creatureLook(kind: Kind): CreatureDef {
   function Creature({ enemy }: { enemy: Enemy }) {
-    const rig = useMemo(() => createCreature(kind), []);
+    const rig = useMemo(() => {
+      const rig = createCreature(kind);
+      rig.mesh.material = worldSkin;
+      return rig;
+    }, []);
     useEffect(() => rig.dispose, [rig]);
     useFrame(({ camera }) => {
       rig.update(motion(enemy, camera.position.distanceTo(enemy.renderPos)));

@@ -18,6 +18,8 @@ export type Motion = {
   phase?: number;
   exposed?: readonly boolean[];
   move?: number;
+  probeRow?: number;
+  center?: number;
 };
 
 export const sides = [-1, 1];
@@ -145,7 +147,8 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
       if (flinch) tint.lerp(red, flinch * .68);
       if (flash) tint.lerp(white, flash);
       mesh.setColorAt(index, tint);
-      finish.setXYZW(index, b.finish, b.glow ? 1.65 : .19, i * .39, (input.fade ?? 0) * (b.glow ? .32 : 1));
+      const row = (input.probeRow ?? 0) + (world.elements[13] > (input.center ?? 0) ? 1 : 0);
+      finish.setXYZW(index, b.finish, b.glow ? 1.65 : .19, row, (input.fade ?? 0) * (b.glow ? .32 : 1));
     }
   }
   function begin() { mesh.count = 0; }
