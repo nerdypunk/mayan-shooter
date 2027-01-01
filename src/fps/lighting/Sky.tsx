@@ -28,30 +28,31 @@ const sky = /* glsl */ `
   }
   float clouds(vec2 p) {
     float billow = noise(p) * .5 + noise(p*2.14) * .28 + noise(p*4.8)*.15 + noise(p*10.)*.07;
-    return floor(billow*18.)/18.;
+    return billow;
   }
   void main(){
     vec3 d = normalize(ray);
     float h = max(d.y,0.);
-    vec3 v = normalize(floor(d*445.)/445.);
+    vec3 v = d;
     float r = length(d - sunDirection);
     float rim = abs(r - .091);
     float glow = exp(-3.2*r);
     vec3 horizon = mix(fogColor, sunHaze, pow(max(dot(d,sunDirection),0.),6.)*.65);
-    vec3 color = mix(vec3(.92,.147,.058),vec3(.14,.022,.069),smoothstep(.06,.38,h));
-    color = mix(color,vec3(.011,.008,.038),smoothstep(.31,.68,h));
+    vec3 color = mix(vec3(.89,.223,.097),vec3(.125,.058,.117),smoothstep(.09,.41,h));
+    color = mix(color,vec3(.013,.009,.038),smoothstep(.31,.68,h));
     color += vec3(1.,.38,.09)*glow;
     vec2 uv = v.xz / max(.1,v.y+.12);
-    vec2 wind = vec2(time*.032,0.);
-    float a = clouds(uv*3.+wind);
-    float b = lowCost ? .5 : clouds(uv*6.4+wind*1.75);
-    float storm = smoothstep(.31,.68,a + .24*(b-.5));
+    vec2 wind = vec2(time*.012,0.);
+    float a = clouds(uv*2.1+wind+vec2(56.7,21.));
+    float b = lowCost ? .5 : clouds(uv*7.4+wind*1.75);
+    float storm = smoothstep(.35,.65,a + .24*(b-.5));
     float lining = smoothstep(.3,.46,a)*(1.-smoothstep(.46,.54,a));
-    vec3 smoke = mix(vec3(.16,.027,.054),vec3(.019,.009,.036),smoothstep(.04,.39,h));
+    vec3 smoke = mix(vec3(.165,.049,.054),vec3(.044,.022,.048),smoothstep(.1,.39,h));
     color = mix(color,smoke,storm*.94);
     color += vec3(1.,.19,.05)*lining*(.05+.6*glow)*b;
-    float star = step(.995, noise(floor(uv*212.)+.5));
-    color += vec3(1.,.64,.32)*star*smoothstep(.36,.72,h)*(1.-storm);
+    vec2 stars=d.xy*380.+d.z*74.;
+    float star = step(.995, noise(floor(stars)+.5))*(1.-smoothstep(.07,.41,length(fract(stars)-.5)));
+    color += vec3(.57,.54,.56)*star*smoothstep(.18,.51,h)*(1.-storm*.8);
     color += vec3(1.,.21,.015)*exp(-rim*35.)*(1.2-.68*storm);
     color = mix(vec3(.008,.003,.012),color,smoothstep(.084,.092,r));
     float corona = exp(-rim*290.) * (2.2+2.*b);

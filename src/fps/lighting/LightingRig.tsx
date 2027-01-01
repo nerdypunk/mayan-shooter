@@ -4,7 +4,7 @@ import { dayClock, tickDay } from "../../game/time";
 import { shared } from "../../voxel/material";
 import { mood } from "./mood";
 import { useQualityLevel } from "../../state/useGame";
-import { Fires } from "./Fires";
+import { Fires, type FireSite } from "./Fires";
 import { Color } from "three";
 
 const palette = {
@@ -15,7 +15,7 @@ const palette = {
   sunHaze: new Color("#ff7447"),
 };
 
-export function LightingRig() {
+export function LightingRig({ locations }: { locations?: FireSite[] }) {
   const low = useQualityLevel() === "low";
   useFrame((_, dt) => {
     dayClock.t = mood.time;
@@ -35,7 +35,7 @@ export function LightingRig() {
   return (
     <>
       <fog attach="fog" args={["#874657", 36, 178]} />
-      <Fires low={low} />
+      <Fires low={low} locations={locations} />
     </>
   );
 }
