@@ -1,12 +1,12 @@
 import { Group, InstancedMesh, MathUtils, Mesh, Object3D, PlaneGeometry, ShaderMaterial } from "three";
-import { black, brass, Casting, glass, gold, iron, red, seam, steel } from "./foundry";
+import { black, Casting, glass, iron, red, seam, steel } from "./foundry";
 
 function rounds(count: number, metal: ShaderMaterial, shell: boolean, live: boolean) {
   const m = new Casting();
   const r = shell ? 1.17 : 0.79;
-  m.tube(0, 0, -2.8, 2, r, shell ? red : gold, 8);
-  m.tube(0, 0, 1.42, 2.18, r * 1.02, brass, 8);
-  m.tube(0, 0, 2.13, 2.61, r * 1.13, gold, 8);
+  m.tube(0, 0, -2.8, 2, r, shell ? "#3a1411" : "#4f3919", 8);
+  m.tube(0, 0, 1.42, 2.18, r * 1.02, "#604523", 8);
+  m.tube(0, 0, 2.13, 2.61, r * 1.13, "#57401f", 8);
   m.tube(0, 0, 2.61, 2.72, r * 0.5, black, 8);
   m.tube(0, 0, 2.72, 2.74, r * 0.29, steel, 8);
   if (live) {
@@ -62,6 +62,7 @@ export function feed(gun: Group, metal: ShaderMaterial, rapid: boolean) {
         1 + t * (rapid ? 12 + seed * 16 : 54 + seed * 28),
       );
       pose.rotation.set(0.31 + t * (18 + seed * 12), s * (0.63 + t * 13), seed + t * 20);
+      pose.scale.setScalar(0.68);
       pose.updateMatrix();
       shells.setMatrixAt(n++, pose.matrix);
     }
@@ -73,6 +74,7 @@ export function feed(gun: Group, metal: ShaderMaterial, rapid: boolean) {
     for (let i = 0; i < 16; i++) {
       const t = (i + travel) * 2.06;
       const curve = t / 12;
+      pose.scale.setScalar(1);
       pose.position.set(-9.61 - 13 * Math.sin(curve), 2.91 - 13 * (1 - Math.cos(curve)) + 0.48 * travel, 2 + t * 0.29);
       pose.rotation.set(-0.13 + curve * 0.14, -0.23 + curve * 0.31, curve);
       pose.updateMatrix();

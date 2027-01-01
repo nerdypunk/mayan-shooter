@@ -59,18 +59,18 @@ function muzzle(id: ModelId) {
       uniform float power,eclipse;
       uniform vec3 flame;
       void main(){
-        vec2 q = floor(p*65.)/65.;
+        vec2 q = p*1.12;
         float a = atan(q.y,q.x+.001);
         float r = length(q);
         float lobe = pow(max(cos(a*7.+power*1.7),0.),8.);
         float jet = pow(max(cos(a*11.-power),0.),18.);
-        float edge = .23+.63*lobe+.31*jet+.04*sin(31.*a);
-        float fire = 1.-smoothstep(edge*.71,edge,r);
+        float edge = .2+.34*lobe+.16*jet+.05*sin(17.*a+power*9.)+.03*sin(43.*a);
+        float fire = 1.-smoothstep(edge*.25,edge,r);
         float ring=1.-smoothstep(.012,.037,abs(r-.81+.57*power));
         float sparks=step(.78,sin(a*53.+1.5))*step(.85,cos(31.*r+sin(a*43.)*4.+power*22.))*smoothstep(.27,.43,r)*(1.-smoothstep(.61,.93,r));
         float halo = pow(max(1.-r,0.),3.);
-        float blast=fire+sparks+ring*(.21+.73*eclipse);
-        vec3 col = flame * (blast+halo) + vec3(1.,.87,.42)*pow(fire,2.)*(1.-smoothstep(.11,.42,r));
+        float blast=fire+sparks*.5+ring*.6*eclipse;
+        vec3 col = flame * (blast+halo) + vec3(1.,.72,.38)*pow(fire,3.)*(1.-smoothstep(.11,.42,r));
         col=mix(col,vec3(.009,.001,.018),eclipse*(1.-smoothstep(.11,.19,r)));
         gl_FragColor = vec4(col,power*min(1.,blast+halo*1.32)*smoothstep(.025,.064,length(screen)));
         #include <colorspace_fragment>

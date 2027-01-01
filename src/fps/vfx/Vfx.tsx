@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { Puffs } from "./puffs";
 import { on } from "../core/events";
 import { projectiles } from "../core/projectiles";
 import { getPhase } from "../core/session";
@@ -37,6 +38,8 @@ export function Vfx() {
     () => Array.from({ length: RINGS }, () => ({ pos: new THREE.Vector3(), age: 1, radius: 0 })),
     [],
   );
+  const puffs = useMemo(() => new Puffs(), []);
+  useEffect(() => puffs.dispose, [puffs]);
   const direction = useMemo(() => new THREE.Vector3(), []);
   const o = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
@@ -69,21 +72,24 @@ export function Vfx() {
       on("hit:world", ({ point, normal }) =>
         burst(point, normal, 9, 3.4, 0.045, ["#8a6a4c", "#5b4a42", "#2c2422"], 0.4, false),
       ),
-      on("hit:enemy", ({ point, normal }) =>
-        burst(point, normal, 14, 3.8, 0.05, ["#4d0508", "#2a0305", "#6d0a0d"], 0.5, false),
-      ),
+      on("hit:enemy", ({ point, normal }) => {
+        burst(point, normal, 10, 3.6, 0.035, ["#4d0508", "#2a0305", "#5a080b"], 0.5, false);
+        puffs.throw(point, 1, 0.5, 0.2, "#56060a", 0, 0.32, 0.75);
+      }),
       on("enemy:died", ({ pos }) => {
         // Blood and tar, low and heavy. Nothing that shines.
         burst(pos.clone().setY(pos.y + 1), null, 46, 4.6, 0.075, ["#4a0407", "#1d0203", "#330305", "#0c0506"], 0.95, false);
         burst(pos.clone().setY(pos.y + 0.6), null, 16, 2.2, 0.16, ["#22070a", "#120405"], 0.7, false);
+        puffs.throw(pos.clone().setY(pos.y + 1), 7, 2.4, 0.55, "#5a0609", 0, 0.8, 0.7);
       }),
       on("explosion", ({ point, radius }) => {
         const wave = waves.reduce((a, b) => (a.age > b.age ? a : b));
         wave.age = 0;
         wave.pos.copy(point);
         wave.radius = radius;
-        burst(point, null, 28, radius * 2.8, 0.18, ["#ffbe48", "#ff5621", "#481729"], 0.65);
-        burst(point, null, 14, radius * 1.5, 0.44, ["#ffdd78", "#ff732e", "#fb371a"], 0.28);
+        burst(point, null, 30, radius * 2.6, 0.06, ["#2b1a14", "#120c0b", "#4a2413"], 0.8, false);
+        puffs.throw(point, 8, radius * 1.1, radius * 0.5, "#2a1c16", 0, 1.1, 0.6);
+        puffs.throw(point, 12, radius * 1.9, radius * 0.42, "#c2440f", 1, 0.55, 0.9);
         flashLight({ pos: point, color: "#ff7d35", intensity: 6, radius: radius * 3, life: 0.35 });
       }),
       on("shot:trace", ({ from, to }) => {
@@ -91,6 +97,7 @@ export function Vfx() {
       }),
       on("session:reset", () => {
         bits.length = traces.length = 0;
+        puffs.clear();
         for (const w of waves) w.age = 1;
       }),
     ];
@@ -103,6 +110,7 @@ export function Vfx() {
     const t = lines.current;
     const r = rings.current;
     if (!c || !t || !r) return;
+    puffs.begin(dt, camera);
     let n = 0;
     const put = (size: number, col: THREE.Color) => {
       o.scale.setScalar(size);
@@ -121,30 +129,26 @@ export function Vfx() {
       b.vel.y -= 14 * dt;
       b.pos.addScaledVector(b.vel, dt);
       o.position.copy(b.pos);
-      if (n < MAX - projectiles.length) put(b.size * (1 - (b.age / b.life) ** 2), b.color);
+      if (n < MAX) put(b.size * (1 - (b.age / b.life) ** 2), b.color);
     }
-    let remaining = projectiles.length;
     for (const p of projectiles) {
-      if (n >= MAX) break;
-      remaining--;
       const look =
         PROJECTILE_LOOKS[p.kind] ?? (p.owner === "player" ? PROJECTILE_LOOKS.eclipse : PROJECTILE_LOOKS.default);
       const size = look.size;
       direction.copy(p.vel).normalize();
-      o.rotation.set(p.age * 7, p.age * 12, p.age * 5);
-      o.position.copy(p.renderPos);
-      put(size * 0.72, color.set(look.color).multiplyScalar(1.7));
-      if (n < MAX - remaining) {
-        o.rotation.set(0, 0, 0);
-        put(size * 0.34, color.set(look.color).multiplyScalar(5));
+      color.set(look.color);
+      const seed = (p.age * 0.13) % 1;
+      // Smoke and dying fire behind, oldest first, then the burning lump.
+      const tail = low ? 4 : 9;
+      for (let j = tail; j >= 1; j--) {
+        o.position.copy(p.renderPos).addScaledVector(direction, -Math.min(j * size * 0.62, p.age * p.vel.length()));
+        const k = j / (tail + 1);
+        puffs.put(o.position, size * (0.75 + k * 0.8), j * 1.7 + p.age * 3, color, (1 - k) ** 2 * 0.7, (j * 0.37) % 1, p.age, 0.55 * (1 - k));
       }
-      for (let j = 1; j <= (low ? 1 : 5) && n < MAX - remaining; j++) {
-        o.position.copy(p.renderPos).addScaledVector(direction, -j * size * 0.82);
-        o.rotation.y = p.age * 10 + j;
-        put(size * (1 - j * 0.16), color.set(look.color).multiplyScalar(2.4 - j * 0.4));
-      }
+      puffs.put(p.renderPos, size * 1.15, p.age * 5, color, 1, seed * 0.1, p.age, 0.95, 1);
       if (look.light) trackProjectile(camera, { pos: p.renderPos, color: look.color, ...look.light });
     }
+    puffs.end();
     c.count = n;
     c.instanceMatrix.needsUpdate = true;
     if (c.instanceColor) c.instanceColor.needsUpdate = true;
@@ -160,10 +164,12 @@ export function Vfx() {
       if (n >= 32) continue;
       const k = s.age / TRACE_LIFE;
       const len = s.from.distanceTo(s.to);
-      o.position.lerpVectors(s.from, s.to, 0.5 + k * 0.5);
+      // A short hot streak on its way, not a beam.
+      const streak = Math.min(7, len * 0.5);
+      o.position.lerpVectors(s.from, s.to, (streak / 2 + k * (len - streak)) / len);
       o.lookAt(s.to);
-      const width = 0.019 * (1 - k);
-      o.scale.set(width, width, len * (1 - k));
+      const width = 0.007 + 0.0006 * len * k;
+      o.scale.set(width, width, streak);
       o.updateMatrix();
       t.setMatrixAt(n++, o.matrix);
     }
@@ -179,7 +185,7 @@ export function Vfx() {
       o.scale.setScalar(wave.radius * (1 - 0.88 * (1 - k) ** 3));
       o.updateMatrix();
       r.setMatrixAt(n, o.matrix);
-      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(3 * (1 - k) ** 2));
+      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(0.45 * (1 - k) ** 2));
       wave.age += dt;
     }
     r.count = n;
@@ -193,12 +199,13 @@ export function Vfx() {
         <boxGeometry />
         <meshBasicMaterial />
       </instancedMesh>
+      <primitive object={puffs.mesh} />
       <instancedMesh ref={lines} args={[undefined, undefined, 32]} frustumCulled={false}>
         <boxGeometry />
         <meshBasicMaterial
-          color={[2.4, 1.5, 0.45]}
+          color={[1.9, 0.85, 0.32]}
           transparent
-          opacity={0.7}
+          opacity={0.6}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
