@@ -94,19 +94,19 @@ export const PLACES: Place[] = [
       { id: "n", at: [20, 3, 124], type: "ground" },
       { id: "nw", at: [-4, 3, 124], type: "ground" },
       { id: "ne", at: [73, 3, 121], type: "ground" },
-      { id: "w", at: [3, 3, 163], type: "ground" },
       { id: "e", at: [73, 3, 163], type: "ground" },
       { id: "sw", at: [4, 3, 185], type: "ground" },
       { id: "se", at: [62, 3, 186.5], type: "ground" },
       { id: "s", at: [36.8, 3, 185], type: "ground" },
       { id: "alley", at: [36.8, 2, 161], type: "ground" },
       { id: "high-w", at: [8, 6, 174], type: "ground" },
-      { id: "high-e", at: [45.8, 6, 164], type: "ground" },
       { id: "high-ne", at: [58, 6, 132], type: "ground" },
       { id: "air-n", at: [36.8, 11, 144], type: "air" },
       { id: "air-s", at: [36.8, 11, 184], type: "air" },
       { id: "air-w", at: [2, 11, 152], type: "air" },
       { id: "air-e", at: [66, 12, 178], type: "air" },
+      { id: "w", at: [0, 3, 165], type: "ground" },
+      { id: "high-e", at: [52, 6, 176.8], type: "ground" },
     ],
     pickups: [
       { kind: "ammo", amount: 0.25, at: [28, 3, 100] },
@@ -133,7 +133,7 @@ export const PLACES: Place[] = [
       { id: "mid", at: [-44, 3, 163], type: "ground" },
       { id: "e", at: [-10, 3, 158], type: "ground" },
       { id: "w", at: [-62, 3, 200], type: "ground" },
-      { id: "sw", at: [-50, 3, 300], type: "ground" },
+      { id: "sw", at: [-52, 3, 244], type: "ground" },
       { id: "s", at: [-39, 3, 262], type: "ground" },
       { id: "air-n", at: [-30, 11, 110], type: "air" },
       { id: "air-mid", at: [-30, 11, 160], type: "air" },
@@ -174,14 +174,14 @@ export const PLACES: Place[] = [
     name: { es: "Templo 26", en: "Temple 26" },
     top: true,
     box: [60, 12.5, 185, 115, 50, 220],
-    objectives: [[84, 26, 195], [96, 26, 212]],
+    objectives: [[83, 26, 204], [97, 26, 204]],
     spawns: [
-      { id: "n", at: [90, 26, 194.5], type: "ground" },
-      { id: "s", at: [90, 26, 213], type: "ground" },
+      { id: "n", at: [90, 26, 196.9], type: "ground" },
+      { id: "s", at: [90, 26, 211.1], type: "ground" },
       { id: "air", at: [72, 27, 204], type: "air" },
     ],
     pickups: [
-      { kind: "armor", amount: 50, at: [96, 26, 195] },
+      { kind: "armor", amount: 50, at: [97, 26, 204] },
       { kind: "ammo", amount: 0.25, at: [96, 26, 213] },
       { kind: "health", amount: 25, at: [82.3, 26, 213] },
     ],
@@ -359,7 +359,7 @@ export const LINKS: Link[] = [
   { from: "stairway", to: "temple26", points: [[24, 0, 205], [38, 0, 201], [52, 0, 202], [56, 0, 203], [61, 2, 204], [82, 21, 204]] },
   { from: "west-court", to: "temple16", points: [[6, 12, 304], [12, 12, 314], [30, 12, 324], [42, 12, 327.5], [48, 12, 328.5], [63, 32, 330], [64.5, 32, 330]] },
   { from: "west-court", to: "acropolis", points: [[6, 12, 304], [26, 12, 310], [38, 12, 312], [44, 12, 300], [60, 12, 299.5], [91, 12, 299.5], [98, 12, 296], [100, 12, 285]] },
-  { from: "west-court", to: "acropolis", points: [[6, 12, 304], [12, 12, 314], [30, 12, 324], [38, 12, 345], [50, 12, 362], [92, 12, 362], [98, 12, 346], [98, 12, 300], [100, 12, 285]] },
+  { from: "west-court", to: "acropolis", points: [[6, 12, 304], [12, 12, 314], [30, 12, 324], [38, 12, 345], [46, 12, 366], [94, 12, 366], [98, 12, 346], [98, 12, 300], [100, 12, 285]] },
   { from: "acropolis", to: "rosalila", points: [[100, 12, 285], [98, 12, 300], [97, 12, 316], [82, 12, 316], [66, 12, 316], [66.5, 12, 330]] },
   { from: "acropolis", to: "temple22", points: [[100, 12, 285], [104, 12, 270], [106, 12, 250], [106, 21, 240], [106, 21, 238.5]] },
   { from: "acropolis", to: "temple18", points: [[100, 12, 285], [98, 12, 300], [98, 12, 346], [108, 12, 348], [118, 12, 349], [118, 18, 355.5], [118, 18, 356.5]] },
@@ -372,53 +372,9 @@ export function placeAt(p: Vector3): Place | null {
   return inside.sort((a, b) => size(a) - size(b))[0] ?? null;
 }
 
-interface Node {
-  at: Point;
-  next: { node: Node; cost: number }[];
-}
-const nodes = new Map<string, Node>();
-const nodeAt = (at: Point) => {
-  const key = at.join();
-  if (!nodes.has(key)) nodes.set(key, { at, next: [] });
-  return nodes.get(key)!;
-};
-for (const { points } of LINKS)
-  for (let i = 1; i < points.length; i++) {
-    const [a, b] = [nodeAt(points[i - 1]), nodeAt(points[i])];
-    const cost = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]);
-    a.next.push({ node: b, cost });
-    b.next.push({ node: a, cost });
-  }
-
 /** Where the links of a place meet. */
 export function hubOf(id: string): Point {
   const link = LINKS.find((l) => l.from === id || l.to === id);
   if (!link) throw new Error(`No way to "${id}"`);
   return link.from === id ? link.points[0] : link.points[link.points.length - 1];
-}
-
-/** The shortest way on foot to a place, as points on the ground, from the one nearest to `from`. */
-export function routeTo(from: Vector3, id: string): Point[] {
-  const goal = nodeAt(hubOf(id));
-  // Height counts more: the nearest point must not be the one on the roof overhead.
-  const far = ({ at: [x, y, z] }: Node) => Math.hypot(x - from.x, (y - from.y) * 3, z - from.z);
-  const start = [...nodes.values()].reduce((a, b) => (far(b) < far(a) ? b : a));
-  const cost = new Map([[start, 0]]);
-  const before = new Map<Node, Node>();
-  const open = new Set([start]);
-  while (open.size) {
-    const n = [...open].reduce((a, b) => (cost.get(b)! < cost.get(a)! ? b : a));
-    if (n === goal) break;
-    open.delete(n);
-    for (const e of n.next) {
-      const c = cost.get(n)! + e.cost;
-      if (c >= (cost.get(e.node) ?? Infinity)) continue;
-      cost.set(e.node, c);
-      before.set(e.node, n);
-      open.add(e.node);
-    }
-  }
-  const out: Point[] = [];
-  for (let n: Node | undefined = goal; n; n = before.get(n)) out.unshift(n.at);
-  return out;
 }
