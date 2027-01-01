@@ -1,4 +1,5 @@
 // What the dead leave behind. How they died decides it: finishers feed health, the tool feeds ammo.
+import { isMarked } from "../weapons/tool";
 import { Vector3 } from "three";
 import { on } from "../core/events";
 import { groundY } from "../core/physics";
@@ -44,14 +45,16 @@ on("enemy:died", ({ enemy, pos, cause }) => {
   const e = enemies.find((x) => x.id === enemy);
   if (!e || e.passive) return;
   const { def } = e;
+  // The ammo tool pays for its own kills and for anything it marked.
+  const tooled = cause === TOOL_CAUSE || isMarked(enemy);
   // Crías come by the dozen: one in six leaves something, and the called ones never do.
   if (def.swarm) {
     if (e.memory.summoned || ++small % 6) return;
-    return scatter(cause === TOOL_CAUSE ? "ammo" : "health", cause === TOOL_CAUSE ? AMMO_ORB : HEALTH_ORB, 1, pos, 0);
+    return scatter(tooled ? "ammo" : "health", tooled ? AMMO_ORB : HEALTH_ORB, 1, pos, 0);
   }
   const pay = (n: number) => Math.ceil(n * (1 - scarcity / 2));
   if (cause === FINISHER_CAUSE) return scatter("health", HEALTH_ORB, pay(Math.min(10, Math.max(4, Math.round(def.maxHealth / 30)))), pos, 1.1);
-  if (cause === TOOL_CAUSE) return scatter("ammo", AMMO_ORB, pay(def.maxHealth > 300 ? 10 : 6), pos, 1.1);
+  if (tooled) return scatter("ammo", AMMO_ORB, pay(def.maxHealth > 300 ? 10 : 6), pos, 1.1);
   owed += 1 - scarcity * 0.85;
   if (owed < 1) return;
   owed--;
