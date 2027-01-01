@@ -26,15 +26,26 @@ function makeCourt(low: boolean) {
     zones.get(id)!.push(slab);
   }
   for (const batch of zones.values()) group.add(instances(batch, mats.stone));
-  group.add(
-    instances([[36.8, -0.1, 166.4, 540, 0.2, 540]], mats.soil),
-    new T.Mesh(trees.bark, mats.bark),
-    new T.Mesh(trees.blades, mats.grass),
-    new T.Mesh(trees.foliage, mats.crown),
-  );
+  group.add(instances([[25, -0.1, 160, 660, 0.2, 760]], mats.soil));
+  const vegetation: { mesh: T.Mesh; reach: number; center: T.Vector3 }[] = [];
+  function plant(tiles: T.BufferGeometry[], material: T.Material, range: number) {
+    for (const geometry of tiles) {
+      const mesh = new T.Mesh(geometry, material);
+      geometry.computeBoundingSphere();
+      const { center, radius } = geometry.boundingSphere!;
+      vegetation.push({ mesh, center, reach: (range + radius) ** 2 });
+      group.add(mesh);
+    }
+  }
+  plant(trees.bark, mats.bark, low ? 125 : 185);
+  plant(trees.blades, mats.grass, low ? 32 : 58);
+  plant(trees.foliage, mats.crown, low ? 310 : 485);
   return {
     group,
-    update: mats.update,
+    update(p: T.Vector3) {
+      mats.update(p);
+      for (const v of vegetation) v.mesh.visible = p.distanceToSquared(v.center) < v.reach;
+    },
     register: () => registerLighting(textures.field.image.data as Uint8Array, sources),
     dispose() {
       group.traverse((obj) => {

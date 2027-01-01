@@ -60,6 +60,19 @@ const sky = /* glsl */ `
     color += vec3(1.,.65,.19)*corona;
     color += vec3(1.,.16,.01)*(.55+.45*b)*exp(-abs(r-.131)*690.);
     color = mix(horizon,color,smoothstep(.0,.094,h));
+    if (h<.25) {
+      vec2 az=normalize(d.xz);
+      float sun=pow(max(dot(d,sunDirection),0.),4.);
+      for(int i=0;i<3;++i){
+        float t=float(i);
+        vec2 arc=az*(5.+1.6*t)+vec2(55.,37.)*t;
+        float crest=.075-.031*t+.163*clouds(arc)+noise(arc*31.)*.011;
+        vec3 ridge=mix(vec3(.27,.092,.087),vec3(.078,.04,.061),t*.48);
+        ridge+=vec3(.53,.21,.074)*sun;
+        ridge+=vec3(.097,.059,.046)*smoothstep(.0,.105,crest-h);
+        color=mix(color,ridge,1.-smoothstep(crest-.002,crest+.001,h));
+      }
+    }
     gl_FragColor = vec4(color,1.);
     #include <colorspace_fragment>
   }

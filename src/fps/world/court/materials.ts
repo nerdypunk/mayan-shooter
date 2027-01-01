@@ -53,17 +53,17 @@ const fragmentShader = /* glsl */ `
   vec3 haze(vec3 col,float distanceM) {
     float d=max(0.,distanceM-5.);
     float ground=exp(-max(P.y,0.)*.35);
-    float fog=1.-exp(-d*(.0012+.0025*ground)-d*d*.000027);
+    float fog=1.-exp(-d*(.0027+.0028*ground)-d*d*.000014);
     vec3 air=mix(vec3(.103,.067,.057),vec3(.174,.083,.079),smoothstep(34.,147.,d));
     air*=1.-.34*smoothstep(6.,31.,P.y);
     #if defined(CROWN) || defined(BARK)
-      fog+=.24*smoothstep(35.,130.,d);
+      fog+=.1*smoothstep(35.,130.,d);
+      fog=min(fog,.79+.17*smoothstep(160.,550.,d));
     #else
       fog*=.73;
     #endif
     float rim=pow(sat(dot(sunDirection,normalize(P-cameraPosition))),4.);
     air+=vec3(.42,.17,.053)*rim;
-    fog=max(fog,smoothstep(74.,146.,d));
     return mix(col,air,min(1.,fog));
   }
   void main(){
@@ -132,7 +132,7 @@ const fragmentShader = /* glsl */ `
           reflection+=(sources[j].w<0.?vec3(.06,1.,.86):vec3(1.,.4,.108))*streak*wet*(.41+soil.r*1.8)*detail.g*2./(1.+.003*dot(fire,fire));
         }
       #else
-        float density=P.z>218.|| (P.z>181.&&P.x>57.)?.0625:.125;
+        float density=n.y>.5?.125:P.z>218.|| (P.z>181.&&P.x>57.)?.0625:.125;
         vec4 rock=texture2D(stone,(st+.0001)*density,-.68);
         float wash=.6*broad.b+.4*detail.b;
         float moss=smoothstep(.62,.82,rock.a*.46+wash*.42+.12*detail.r);
@@ -153,7 +153,17 @@ const fragmentShader = /* glsl */ `
           if(P.y<21.1&&P.x>58.&&P.x<82.2&&abs(P.z-204.)<5.1) {
             albedo*=.74+.26*smoothstep(.0,.12,mod(P.y,.5));
           }
-        }else albedo*=tint.r;
+        }else if(tint.r>1.2 && n.y>.5){
+          vec4 dirt=texture2D(earth,st*.099,-.55);
+          float path=texture2D(field,uv).b;
+          float mixSoil=.53*detail.b+.3*broad.b+.17*dirt.a;
+          float grass=smoothstep(.4,.63,mixSoil-.35*path);
+          float earthMix=smoothstep(.26,.53,mixSoil+.36*path+.09*(dirt.r-.5));
+          float crack=1.-smoothstep(.007,.026,abs(detail.b+.17*detail.g-.48));
+          vec3 loam=mix(vec3(.176,.103,.065),vec3(.08,.132,.028),grass)*sq(dirt.r)*2.4;
+          albedo=mix(albedo,loam,earthMix)*(.68+.68*detail.g)*(1.-.46*crack*(1.-grass));
+          rock.gb=mix(rock.gb,dirt.gb,earthMix);
+        }else if(tint.r<=1.2)albedo*=tint.r;
         if(P.z>=182.&&P.z<226.&&P.x>65.&&abs(N.x)>.5) {
           float seam=mod(P.y,3.5);
           ao*=.45+.55*smoothstep(0.,.69,min(seam,3.5-seam));

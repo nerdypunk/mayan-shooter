@@ -45,7 +45,7 @@ export default function Game() {
         flat
         dpr={level === "low" ? 0.72 : [1, 1.25]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
-        camera={{ fov: tour ? 54 : 72, near: 0.07, far: 410 }}
+        camera={{ fov: tour ? 54 : 72, near: 0.07, far: 820 }}
       >
         <PerformanceMonitor
           // Ignore the first seconds (shader compile + level load hitch).
