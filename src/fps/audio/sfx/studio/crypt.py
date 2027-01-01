@@ -2,7 +2,22 @@
 
 One function per kind: action in, dry sound out. Lengths of `windup` follow the enemy's own wind-up (TELLS)."""
 
-from acoustics import add, air, band, blank, blast, burst, clock, grit, piston, room, shape, strike, u, wander
+from acoustics import (
+    add,
+    air,
+    band,
+    blank,
+    blast,
+    burst,
+    clock,
+    grit,
+    piston,
+    room,
+    shape,
+    strike,
+    u,
+    wander,
+)
 from larynx import clatter, cry, grave, jaw, knock, rasp, sweep, tread
 
 TELLS = {
@@ -386,18 +401,6 @@ def caldera(action, tell):
             rocks(d, 0.25, 7, 1.2)
         grit(out, 0.72, 0.9, 90, 180, 3600, 0.9)
     return out
-
-
-def impact():
-    """A round through dry bone: crack, splinters, dust."""
-    out = blank(0.5)
-    add(out, 0, knock(u(380, 520), 1.3), 2)
-    add(out, 0.001, burst(0.07, 1200, 7000, 0.006), 1.3)
-    add(out, 0.003, piston(92, 0.028, 2), 1.3)
-    add(out, 0.004, strike("wood", u(190, 270), 0.5), 1.1)
-    clatter(out, 0.012, 0.16, 7, 0.8, 600, 1900, 1.6)
-    add(out, 0.01, burst(0.2, 400, 2600, 0.045, 0.01), 0.4)
-    return room(out, "plaza", 0.15)
 
 
 KINDS = {f.__name__: f for f in (descarnado, guerrero, sacerdote, astilla, cria, escudo, caldera)}

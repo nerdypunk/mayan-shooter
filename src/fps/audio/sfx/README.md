@@ -1,6 +1,6 @@
 # Copán sound bank
 
-`index.ts` is the bank's connection to the game. There are 161 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
+`index.ts` is the bank's connection to the game. There are 161 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire, six for the shotgun). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
 
 ## Audition
 

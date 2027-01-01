@@ -1,4 +1,7 @@
+from crypt import DEAD, KINDS, speak
+
 import numpy as np
+
 from acoustics import (
     RATE,
     add,
@@ -6,7 +9,6 @@ from acoustics import (
     band,
     blank,
     blast,
-    bolt,
     burst,
     clock,
     grit,
@@ -20,7 +22,6 @@ from acoustics import (
     unit,
     wander,
 )
-from crypt import DEAD, KINDS, impact, speak
 
 SPECIES = {
     "ascua": (116, 0.92, 0.8, 31, 1, 0.45),
@@ -52,7 +53,6 @@ def cues():
     for kind in DEAD:
         yield f"{kind}.step", -27
     yield "sacerdote.attack.raise", -13
-    yield "hit.bone", -21
 
 
 def signature(out, kind, action, t, voice, path, jaw):
@@ -110,8 +110,6 @@ def signature(out, kind, action, t, voice, path, jaw):
 
 
 def creature(kind, action):
-    if kind == "hit":
-        return impact()
     if kind in KINDS:
         return speak(kind, action)
     pitch, tract, rasp, flutter, size, tell = SPECIES[kind]

@@ -1,7 +1,22 @@
 """A living throat and dry bone: the instruments of the dead and of the remade beasts (see crypt.py)."""
 
 import numpy as np
-from acoustics import RATE, add, air, burst, clock, piston, rng, shape, strike, tau, u, unit, wander
+
+from acoustics import (
+    RATE,
+    add,
+    air,
+    burst,
+    clock,
+    piston,
+    rng,
+    shape,
+    strike,
+    tau,
+    u,
+    unit,
+    wander,
+)
 
 VOWELS = {
     "a": (730, 1120, 2440, 3400, 4500),
