@@ -5,7 +5,7 @@ import { clock } from "../core/system";
 import { hurtPlayer, player } from "../player/player";
 import { claimAttack } from "./director";
 import { leap, setAction } from "./enemies";
-import { ahead, chase, face, look, touching, walk } from "./senses";
+import { ahead, breakAway, chase, face, look, touching, walk } from "./senses";
 import type { EnemyDef } from "./types";
 
 const SPEED = 12;
@@ -63,6 +63,7 @@ export const ascua: EnemyDef = {
       return;
     }
     if (clock.time < m.restUntil) return;
+    if (breakAway(e, SPEED, 10, dt)) return;
     const near = dist < LEAP_RANGE && clear && Math.abs(rise) < 2.5;
     if (!near || e.airborne) return chase(e, SPEED, 14, dt);
     if (e.grounded && !(clock.time < m.nextAt) && claimAttack(e, "close")) {
