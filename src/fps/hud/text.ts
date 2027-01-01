@@ -87,6 +87,8 @@ export const TEXT = {
   noBreath: t("Sin respiro hasta el próximo sol", "No breather until the next sun"),
   calm: t("Calma", "Calm"),
   power: t("Poder", "Power"),
+  chain: t("Cadena", "Chain"),
+  bestChain: t("Mejor cadena", "Best chain"),
   framed: t("¿El mouse no responde? Abrí el juego en su propia pestaña", "Mouse not responding? Open the game in its own tab"),
 };
 

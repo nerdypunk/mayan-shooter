@@ -15,6 +15,7 @@ import { Fret, Icon, Numeral, Struck, Wheel } from "./glyphs";
 import { framed } from "./mouse";
 import { runTime, survived, timeParts, useHud, useTick, type Screen } from "./state";
 import { CONTROLS, TEXT } from "./text";
+import { xp, xpText } from "./xp";
 
 type Page = "main" | "settings" | "controls";
 type MenuScreen = Exclude<Screen, "playing" | "hud">;
@@ -189,22 +190,24 @@ function Tally({ dead }: { dead: boolean }) {
   const finishers = useHud((s) => s.finishers);
   const cleared = useHud((s) => s.cleared.length);
   const hurt = useHud((s) => s.hurt);
+  const result = useSurvival((s) => s.result);
   const wave = useSurvival((s) => s.result?.wave ?? s.wave);
   const shards = useSurvival((s) => s.result?.shards ?? s.shards);
   const rows: [L10n, ReactNode][] = [
+    [{ es: "XP", en: "XP" }, xpText((result as { xp?: number } | null)?.xp ?? xp.total)],
     ...(dead ? [[TEXT.wave, wave] as [L10n, ReactNode], [TEXT.shards, shards] as [L10n, ReactNode]] : []),
     [TEXT.kills, kills],
+    [TEXT.bestChain, <>×{xp.bestChain}</>],
     [TEXT.finishers, finishers],
     ...(dead ? [] : [[TEXT.arenas, <>{cleared}<small>/{Math.max(ARENAS.length, cleared)}</small></>] as [L10n, ReactNode]]),
-    [TEXT.damageTaken, Math.round(hurt)],
-    ...(dead ? [] : [[TEXT.time, runTime()] as [L10n, ReactNode]]),
+    ...(dead ? [] : [[TEXT.damageTaken, Math.round(hurt)] as [L10n, ReactNode], [TEXT.time, runTime()] as [L10n, ReactNode]]),
   ];
   return (
     <div className="fps-tally">
       {!dead && <p><Fret />{l(TEXT.report)}<Fret className="flip" /></p>}
       <dl>
         {rows.map(([label, value], i) => (
-          <div key={label.en} style={{ "--i": i } as CSSProperties}>
+          <div key={label.en} className={label.en === "XP" ? "xp" : ""} style={{ "--i": i } as CSSProperties}>
             <dd>{value}</dd>
             <dt>{l(label)}</dt>
           </div>

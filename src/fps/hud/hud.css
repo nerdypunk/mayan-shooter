@@ -227,8 +227,8 @@
 
 /* ---------- Survival: the clock is the score ---------- */
 /* It hangs from the top edge as a temple turned upside down: three terraces narrowing to the night meter. */
-.fps-survival { position: absolute; top: 0; left: 50%; translate: -50% 0; width: calc(560 * var(--u)); padding: calc(8 * var(--u)) 0 0; display: grid; justify-items: center; white-space: nowrap; }
-.fps-survival::before, .fps-survival::after { content: ""; position: absolute; z-index: -1; inset: 0 0 auto 0; height: calc(112 * var(--u)); clip-path: polygon(0 0, 100% 0, 100% 40%, 84% 40%, 84% 74%, 68% 74%, 68% 100%, 32% 100%, 32% 74%, 16% 74%, 16% 40%, 0 40%); }
+.fps-survival { position: absolute; top: 0; left: 50%; translate: -50% 0; width: calc(660 * var(--u)); padding: calc(8 * var(--u)) 0 0; display: grid; justify-items: center; white-space: nowrap; }
+.fps-survival::before, .fps-survival::after { content: ""; position: absolute; z-index: -1; inset: 0 0 auto 0; height: calc(112 * var(--u)); clip-path: polygon(0 0, 100% 0, 100% 40%, 88% 40%, 88% 74%, 65% 74%, 65% 100%, 35% 100%, 35% 74%, 12% 74%, 12% 40%, 0 40%); }
 .fps-survival::before { background: linear-gradient(90deg, #ff6a1a00, var(--ember) 18%, var(--hot) 50%, var(--ember) 82%, #ff6a1a00); translate: 0 calc(1.5 * var(--u)); }
 .fps-survival::after { background: linear-gradient(180deg, #07060af2, #0f0b12e6); }
 .fps-survival .row { display: flex; align-items: flex-start; justify-content: center; gap: calc(22 * var(--u)); height: calc(74 * var(--u)); }
@@ -240,7 +240,7 @@
 .fps-survival.ahead .clock b { color: var(--hot); }
 .fps-survival.ahead .clock i { font-size: 0; }
 .fps-survival.ahead .clock u { display: inline; font-size: calc(12.5 * var(--u)); color: var(--hot); }
-.fps-survival .side { display: flex; align-items: center; gap: calc(9 * var(--u)); height: calc(38 * var(--u)); width: calc(150 * var(--u)); font: 700 calc(13.5 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.fps-survival .side { display: flex; align-items: center; gap: calc(9 * var(--u)); height: calc(38 * var(--u)); width: calc(190 * var(--u)); font: 700 calc(13.5 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
 .fps-survival .side.wave { justify-content: flex-end; }
 .fps-survival .side b { font: italic 800 calc(32 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0; color: var(--hot); }
 .fps-survival .side.kills b { color: var(--bone); min-width: 1.1em; }
@@ -288,5 +288,31 @@
 .fps-cracks { position: absolute; inset: 0; opacity: 0.55; background:
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 220' fill='none' stroke='%23ffd9cf' stroke-width='1.1'%3E%3Cpath d='M0 220 62 168 88 171 141 118M62 168 58 120 92 84M88 171 150 186 204 160M58 120 12 96M141 118 178 122 214 84M0 150 58 120' /%3E%3Cpath stroke-width='.6' d='M92 84 120 40M150 186 168 220M12 96 0 60M178 122 190 150' /%3E%3C/svg%3E") 0 100% / calc(330 * var(--u)) auto no-repeat,
   url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 220' fill='none' stroke='%23ffd9cf' stroke-width='1.1'%3E%3Cpath d='M300 0 236 50 208 46 160 96M236 50 244 104 206 132M208 46 150 30 102 52M244 104 290 122M300 66 244 104' /%3E%3Cpath stroke-width='.6' d='M206 132 180 170M150 30 130 0M290 122 300 160' /%3E%3C/svg%3E") 100% 0 / calc(330 * var(--u)) auto no-repeat; }
-.fps-streak { left: calc(46 * var(--u)) !important; top: calc(-44 * var(--u)) !important; translate: none !important; opacity: 0; white-space: nowrap; font: italic 800 calc(40 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: #fff; text-shadow: 0 calc(2 * var(--u)) 0 var(--blood), 0 calc(4 * var(--u)) 0 #000, 0 0 calc(10 * var(--u)) #000; transform-origin: 0 100%; }
-.fps-streak.high { color: var(--hot); font-size: calc(52 * var(--u)); }
+
+/* ---------- XP: a number out of every body ---------- */
+.fps-xps { position: absolute; inset: 0; pointer-events: none; }
+.fps-xp { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; white-space: nowrap; transform-origin: 0 0; }
+.fps-xp b { display: block; translate: -50% -100%; font: italic 800 calc(34 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: #fff4dc; text-shadow: 0 calc(2 * var(--u)) 0 var(--blood), 0 calc(4.5 * var(--u)) 0 #000, calc(-1.5 * var(--u)) 0 0 #000, calc(1.5 * var(--u)) 0 0 #000, 0 calc(-1.5 * var(--u)) 0 #000; }
+.fps-xp i { position: absolute; left: 0; top: 0; translate: -50% calc(-200% - 6 * var(--u)); font: italic 800 calc(19 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--hot); text-shadow: 0 calc(1.5 * var(--u)) 0 #000, 0 0 calc(4 * var(--u)) #000; }
+.fps-xp.hot b { color: var(--hot); }
+.fps-xp.rage b { color: #ff3a2e; text-shadow: 0 calc(2 * var(--u)) 0 #fff4dc, 0 calc(4.5 * var(--u)) 0 #000, calc(-1.5 * var(--u)) 0 0 #000, calc(1.5 * var(--u)) 0 0 #000, 0 calc(-1.5 * var(--u)) 0 #000; }
+.fps-xp.weak b { color: #ffd84a; }
+.fps-xp.weak i { color: #ffd84a; }
+.fps-xp.finisher b { color: var(--mint); text-shadow: 0 calc(2 * var(--u)) 0 #0e8c6c, 0 calc(4.5 * var(--u)) 0 #000, calc(-1.5 * var(--u)) 0 0 #000, calc(1.5 * var(--u)) 0 0 #000, 0 calc(-1.5 * var(--u)) 0 #000; }
+.fps-xp.finisher i { color: var(--mint); }
+.fps-xp.goal b { color: #fff2b8; text-shadow: 0 calc(2 * var(--u)) 0 var(--ember), 0 calc(4.5 * var(--u)) 0 #000, calc(-1.5 * var(--u)) 0 0 #000, calc(1.5 * var(--u)) 0 0 #000, 0 calc(-1.5 * var(--u)) 0 #000; }
+
+/* The chain and the total sit on the middle terrace of the tracker, either side of the clock. */
+.fps-survival .under { position: absolute; top: calc(47 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); height: calc(32 * var(--u)); font: 700 calc(12 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); }
+.fps-survival .under b { font: italic 800 calc(26 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0; color: var(--bone); transform-origin: 50% 80%; }
+.fps-survival .under.xp { left: calc(50% + 104 * var(--u)); }
+.fps-survival .under.xp em { color: var(--hot); font-size: calc(14 * var(--u)); }
+.fps-survival .under.xp b.up { color: var(--hot); }
+.fps-survival .under.chain { --v: 0; right: calc(50% + 104 * var(--u)); opacity: 0.32; }
+.fps-survival .under.chain i { position: absolute; left: 0; right: 0; bottom: calc(-1 * var(--u)); height: calc(3 * var(--u)); background: #ffffff24; }
+.fps-survival .under.chain i::after { content: ""; position: absolute; inset: 0; background: var(--hot); transform-origin: 100% 50%; transform: scaleX(var(--v)); }
+.fps-survival .under.chain.on { opacity: 1; }
+.fps-survival .under.chain.on b { color: var(--hot); }
+.fps-survival .under.chain.hot b { color: #ff7a3a; font-size: calc(30 * var(--u)); }
+.fps-survival .under.chain.rage b { color: var(--alarm); font-size: calc(34 * var(--u)); }
+.fps-survival .under.chain.rage i::after { background: var(--alarm); }

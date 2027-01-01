@@ -97,8 +97,7 @@ export function Crosshair() {
   const weak = useRef<SVGSVGElement>(null);
   const kill = useRef<SVGSVGElement>(null);
   const finish = useRef<HTMLDivElement>(null);
-  const streak = useRef<HTMLDivElement>(null);
-  const live = useRef({ streak: 0, streakAge: 9, kick: 0, heat: 0, charge: 1, open: -1, shownHeat: -1, shownCharge: -1, finish: false, parts: [] as { el: SVGGElement; x: number; y: number }[] });
+  const live = useRef({ kick: 0, heat: 0, charge: 1, open: -1, shownHeat: -1, shownCharge: -1, finish: false, parts: [] as { el: SVGGElement; x: number; y: number }[] });
 
   useEffect(() => {
     const s = live.current;
@@ -126,15 +125,6 @@ export function Crosshair() {
       on("hit:enemy", ({ killed }) => !killed && pop(hit.current, [{ opacity: 1, scale: 1.5 }, { opacity: 1, scale: 1, offset: 0.4 }, { opacity: 0, scale: 0.86 }], 190)),
       on("enemy:weakspot", () => pop(weak.current, [{ opacity: 1, scale: 1.7, rotate: "12deg" }, { opacity: 1, scale: 1, rotate: "0deg", offset: 0.35 }, { opacity: 0, scale: 0.9 }], 330)),
       on("enemy:died", ({ cause }) => {
-        // Kills in quick succession count up beside the sight.
-        const s = live.current;
-        s.streak = s.streakAge < 2.4 ? s.streak + 1 : 1;
-        s.streakAge = 0;
-        if (streak.current && s.streak > 1) {
-          streak.current.textContent = `×${s.streak}`;
-          streak.current.classList.toggle("high", s.streak >= 5);
-          pop(streak.current, [{ opacity: 1, scale: 1.9, rotate: "-8deg" }, { opacity: 1, scale: 1, rotate: "-8deg", offset: 0.12 }, { opacity: 1, scale: 1, rotate: "-8deg", offset: 0.8 }, { opacity: 0, scale: 0.9, rotate: "-8deg" }], 2400, "ease-out");
-        }
         kill.current?.classList.toggle("finisher", cause === "finisher");
         pop(kill.current, [{ opacity: 1, scale: 2 }, { opacity: 1, scale: 1, offset: 0.3 }, { opacity: 1, scale: 1, offset: 0.65 }, { opacity: 0, scale: 1.25 }], cause === "finisher" ? 700 : 460);
       }),
@@ -146,7 +136,6 @@ export function Crosshair() {
     const s = live.current;
     const still = useSettings.getState().reducedMotion;
     const run = fighting() ? dt : 0;
-    s.streakAge += run;
     s.kick = Math.max(0, s.kick - run * (def?.settle ?? 6) * (0.35 + s.kick));
     s.heat = Math.max(0, s.heat - run * 0.55);
     s.charge = Math.min(1, s.charge + run / Math.max(0.1, def?.interval ?? 1));
@@ -196,7 +185,6 @@ export function Crosshair() {
         <path className="o" d={MARK(9, 22)} /><path className="i" d={MARK(9, 22)} />
         <path className="i fine" d="M0 -36V-25M36 0H25M0 36V25M-36 0H-25M-13 -31-10 -24M13 -31 10 -24M31 -13 24 -10M31 13 24 10M13 31 10 24M-13 31-10 24M-31 13-24 10M-31 -13-24 -10" />
       </svg>
-      <div ref={streak} className="fps-streak" />
       <div ref={finish} className="fps-finish">
         <kbd>F</kbd>
         <b>{l(TEXT.finish)}</b>

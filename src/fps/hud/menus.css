@@ -167,3 +167,6 @@
 .fps-lasted.record .best { color: var(--hot); animation: fps-finish 0.4s ease-in-out infinite alternate; }
 @keyframes fps-slam { from { opacity: 0; scale: 2.4; } 70% { scale: 0.97; } }
 .fps-plates kbd { min-width: calc(24 * var(--u)); height: calc(24 * var(--u)); color: inherit; background: #07060a59; border-width: calc(1.5 * var(--u)); border-bottom-width: calc(3 * var(--u)); font-size: calc(14 * var(--u)); }
+.fps-tally dl > div.xp dd { color: var(--hot); }
+.fps-tally dl > div.xp dt { color: var(--hot); }
+.fps-menu.dead .fps-tally dl > div { min-width: calc(140 * var(--u)); padding: calc(4 * var(--u)) calc(18 * var(--u)); }
