@@ -140,12 +140,18 @@ Names the game asks for (`<weapon>` = jaguar, serpiente, eclipse; `<kind>` = ene
 | `player.step`, `.jump`, `.airjump`, `.land`, `.mantle`, `.hurt`, `.armor`, `.death`, `.heart` | `.armor` = a hit the armor took; `.heart` = one beat at low health |
 | `pickup.health`, `.armor`, `.ammo`, `.weapon` | |
 | `arena.lock`, `arena.wave`, `arena.clear`, `victory`, `ui.move`, `ui.press` | |
+| `player.step.<surface>`, `hit.<surface>` | stone, earth, grass, wood (`surface.ts`); without a file, `player.step` and `hit.world` |
 | `ambient.night` | `loop: true`, all the time while playing (optional) |
 
 Anything else from code: `playSound(name, { distance, pan, volume, duck })` in `live.ts` returns a voice that can
 `move` and `stop`. A place that sounds all the time: `addEmitter({ sound, pos })`; the nearest three are heard.
 
 Events other lanes emit for the HUD and the sound are declared in `hud/events.ts`.
+
+**Music** is written as text patterns in `score.ts` and rendered by a worker: one track per arena (`plaza`,
+`ballcourt`, `acropolis`; any other id gets `plaza`), each with five stems. `music.ts` fades them by fight level:
+0 calm, 1 locked, 2 fighting, 3 last wave, a crowd of 10, a caldera or a boss. Each track is made before its
+fight because it takes seconds; only one is kept in memory.
 
 ## Collision groups: `core/physics.ts`
 Use `SHOT_FILTER`, `WORLD_FILTER` and `MOVE_FILTER` for queries. CopánQuest's colliders belong to every

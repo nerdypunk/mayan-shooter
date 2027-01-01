@@ -15,6 +15,8 @@ const LEVELS: Record<Stem, number>[] = [
   { pulse: 0.6, drums: 1.1, bass: 1, guitars: 1.1, choir: 1 },
 ];
 const CALM = 1.3;
+/** Made while the page loads; the others when `prepare` asks. */
+export const FIRST_TRACK: TrackName = "plaza";
 export type Mood = "play" | "paused" | "dead";
 
 interface Playing {
@@ -27,7 +29,7 @@ interface Playing {
 export class Music {
   private stems = new Map<Stem, AudioBuffer>();
   /** Whose stems those are. */
-  private ready: TrackName | null = null;
+  private ready: TrackName = FIRST_TRACK;
   private drop: AudioBuffer | null = null;
   private calm: GainNode;
   private playing: Playing | null = null;
@@ -42,7 +44,6 @@ export class Music {
     this.fader = new GainNode(ctx, { gain: 1 });
     this.calm = new GainNode(ctx, { gain: 0 });
     this.calm.connect(this.tone).connect(this.fader).connect(mixer.music);
-    this.prepare("plaza");
   }
 
   /** Call it well before the fight: making a track takes a few seconds. */
@@ -69,7 +70,7 @@ export class Music {
   }
 
   private begin(now: number) {
-    if (!this.ready || this.stems.size < STEM_NAMES.length) return; // still being made: `add` tries again
+    if (this.stems.size < STEM_NAMES.length) return; // still being made: `add` tries again
     const { ctx } = this.mixer;
     const p: Playing = { track: this.ready, startedAt: now + 0.06, gains: new Map(), sources: [] };
     for (const [stem, buffer] of this.stems) {

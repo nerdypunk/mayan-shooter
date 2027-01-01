@@ -2,7 +2,7 @@
 import { useSettings } from "../core/settings";
 import type { Baked } from "./bake.worker";
 import { Mixer, type PlayOptions, type Voice } from "./mixer";
-import { Music } from "./music";
+import { FIRST_TRACK, Music } from "./music";
 import { SFX } from "./sfx";
 
 let mixer: Mixer | null = null;
@@ -45,6 +45,7 @@ export function bakeAudio() {
   download();
   worker = new Worker(new URL("./bake.worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (e: MessageEvent<Baked>) => store(e.data);
+  worker.postMessage(FIRST_TRACK);
   worker.onerror = (e) => console.warn("No sound: the audio worker failed.", e.message);
 }
 
@@ -58,7 +59,7 @@ export function unlockAudio() {
       const { volume, musicVolume } = useSettings.getState();
       // Squared: the slider feels even from end to end.
       m.volume.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.02);
-      m.music.gain.setTargetAtTime(musicVolume ** 2, ctx.currentTime, 0.02);
+      m.music.gain.setTargetAtTime(musicVolume ** 2 * 1.7, ctx.currentTime, 0.02);
     };
     apply();
     useSettings.subscribe(apply);
