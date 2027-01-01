@@ -1,6 +1,7 @@
 import * as T from "three";
-import { buildGreybox } from "../../../world/buildGreybox";
-import { BLOCKS, PATHS, MOUNDS } from "../../../world/siteData";
+import { buildGreybox, rosalilaHoles } from "../../../world/buildGreybox";
+import { BLOCKS, PATHS } from "../../../world/siteData";
+import { MASS, rosalilaToWorld } from "../../../world/rosalilaShape";
 import { boxBlocks, erodedTop, REGION } from "../../../voxel/voxelWorld";
 import { fieldBounds } from "../../lighting/probe";
 import { random } from "./textures";
@@ -28,12 +29,15 @@ export const fires: FireSite[] = [
   [-34, 0, 71],
   [13, 0, 89, "torch"],
   [23, 0, 89, "torch"],
-  [72, 12, 342, "jade"],
-  [79, 12, 342, "jade"],
-  [72, 12, 318],
-  [79, 12, 318],
-  [85, 12, 328, "torch"],
-  [85, 12, 332, "torch"],
+  [67, 12, 342, "jade"],
+  [78, 12, 342, "jade"],
+  [67, 12, 318],
+  [78, 12, 318],
+  [67.7, 12, 326.5],
+  [67.7, 12, 333.5],
+  [85, 12, 315.05, "torch"],
+  [92, 12, 314, "jade"],
+  [92, 12, 318, "jade"],
 ];
 for (const z of [197.85, 210.15])
   for (const tier of [1, 3, 5, 6]) {
@@ -53,9 +57,44 @@ export const sources = fires.map(
 );
 
 export type Slab = [number, number, number, number, number, number, number?];
+
+function carve(slab: Slab, hole: number[]): Slab[] {
+  const [x, y, z, w, h, d, tint] = slab;
+  const min = [x - w / 2, y - h / 2, z - d / 2],
+    max = [x + w / 2, y + h / 2, z + d / 2];
+  if (min.some((v, i) => v >= hole[i + 3] || max[i] <= hole[i])) return [slab];
+  const pieces: Slab[] = [];
+  function emit(lo: number[], hi: number[]) {
+    pieces.push([
+      (lo[0] + hi[0]) / 2,
+      (lo[1] + hi[1]) / 2,
+      (lo[2] + hi[2]) / 2,
+      hi[0] - lo[0],
+      hi[1] - lo[1],
+      hi[2] - lo[2],
+      tint,
+    ]);
+  }
+  for (let i = 0; i < 3; i++) {
+    if (min[i] < hole[i]) {
+      const end = max.slice();
+      end[i] = hole[i];
+      emit(min, end);
+      min[i] = end[i];
+    }
+    if (max[i] > hole[i + 3]) {
+      const start = min.slice();
+      start[i] = hole[i + 3];
+      emit(start, max);
+      max[i] = start[i];
+    }
+  }
+  return pieces;
+}
+
 export function masonry() {
   const { shapes, monuments } = buildGreybox();
-  const blocks: Slab[] = [];
+  let blocks: Slab[] = [];
   const coping: Slab[] = [];
   for (const s of shapes) {
     const [x, y, z] = s.position,
@@ -64,10 +103,10 @@ export function masonry() {
     if (s.rotation) {
       const angle = s.rotation[2],
         sign = Math.sign(angle),
-        width = (w * Math.cos(angle)) / 10;
+        width = (w * Math.cos(angle) + h * Math.abs(Math.sin(angle))) / 10;
       for (let i = 0; i < 10; i++) {
-        const cx = x + sign * (i - 4.5) * width - (h / 2) * Math.sin(angle);
-        const top = y + (i - 4.5) * width * Math.abs(Math.tan(angle)) + (h / 2) * Math.cos(angle);
+        const cx = x + sign * (i - 4.5) * width;
+        const top = y + (i / 9 - 0.5) * w * Math.abs(Math.sin(angle)) + (h / 2) * Math.cos(angle);
         blocks.push([cx, top / 2, z, width, top, d]);
       }
       continue;
@@ -95,22 +134,19 @@ export function masonry() {
     }
     const glyph = s.material === "glyph";
     blocks.push([x, y, z, w, h, d, glyph ? 1.48 : w > 4 && d > 4 ? 1.23 : 1]);
-    if (h >= 1.2 && w > 4 && d > 4) {
-      blocks.push([x, y + h / 2 - 0.29, z, w + 0.2, 0.16, d + 0.2, 0.73]);
-      blocks.push([x, y + h / 2 - 0.108, z, w + 0.28, 0.2, d + 0.28, 1.12]);
-      blocks.push([x, y - h / 2 + 0.16, z, w + 0.13, 0.32, d + 0.13, 0.75]);
-      if (h >= 3)
-        for (let j = -w / 2 + 1; j < w / 2; j += 5.25) {
-          blocks.push([x + j, y, z - d / 2, 0.52, h - 0.59, 0.31, 0.84]);
-        }
-    }
+  }
+  for (const hole of rosalilaHoles()) blocks = blocks.flatMap((slab) => carve(slab, hole));
+  for (const [id, { c, s }] of Object.entries(MASS)) {
+    const color = id === "frieze" ? 4.1 : id === "level1" ? 4.2 : id.startsWith("mold") ? 4.3 : 4.4;
+    blocks.push([...rosalilaToWorld(...c), s[2], s[1], s[0], color]);
   }
   for (const {
     position: [x, y, z],
     size: [w, h, d],
+    rotY,
   } of monuments) {
-    blocks.push([x, y + h / 2, z, w, h, d, 1.48]);
-    coping.push([x, y + h - 0.105, z, w + 0.11, 0.19, d + 0.1, 0.86], [x, y + 0.15, z, w + 0.12, 0.27, d + 0.11, 0.78]);
+    const quarter = Math.round(rotY / (Math.PI / 2)) % 2 !== 0;
+    blocks.push([x, y + h / 2, z, quarter ? d : w, h, quarter ? w : d, 1.48]);
   }
   for (const [x, y, z, type] of fires) {
     if (type === "torch") {
@@ -128,20 +164,6 @@ export function masonry() {
         [x, y + 0.895, z, 0.85, 0.15, 0.85, 0.44],
         [x, y + 1.012, z, 1.04, 0.12, 1.04, 0.53],
       );
-    }
-  }
-  for (const m of MOUNDS) {
-    if (m.id !== "temple26") continue;
-    for (let j = 0; j < m.tiers; j++) {
-      const x = m.center[0] - m.size[0] / 2 + j * m.setback;
-      const y = (j + 0.5) * m.tierHeight;
-      const half = m.size[1] / 2 - j * m.setback;
-      for (const side of [-1, 1]) {
-        for (let k = 5.45; k < half - 0.26; k += 4) {
-          const z = m.center[1] + side * k;
-          coping.push([x - 0.06, y, z, 0.17, 2.8, 0.44, 0.85], [x - 0.075, y + 1.12, z, 0.145, 0.24, 0.7, 1.19]);
-        }
-      }
     }
   }
   return { blocks, coping };

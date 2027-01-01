@@ -3,6 +3,7 @@ import type { Slab } from "./layout";
 import { random } from "./textures";
 import { ARRIVAL, BOUNDS, FIXED_TREES, OPEN_AREAS, PATHS } from "../../../world/siteData";
 import { buildGreybox } from "../../../world/buildGreybox";
+import { fieldBounds } from "../../lighting/probe";
 
 type V = T.Vector3;
 const pt = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -80,8 +81,8 @@ function onTrail(x: number, z: number) {
 export function forest(low: boolean) {
   const bark = new Grove(),
     foliage = new Grove(),
-    blades = new Grove(),
     crowns: Slab[] = [];
+  let blades: Grove | Batch = new Grove();
   const r = random(721);
   function limb(a: V, b: V, base: number, top: number, sides: number) {
     const axis = b.clone().sub(a).normalize();
@@ -146,6 +147,18 @@ export function forest(low: boolean) {
     const rad = height * 0.031;
     limb(a, b, rad * 1.58, rad, hero ? 10 : 5);
     limb(b, c, rad, rad * 0.85, hero ? 10 : 5);
+    for (let k = 0; k < (hero ? 8 : 4); k++) {
+      let base = a.clone();
+      base.y = y + rad * 0.41;
+      let angle = k * 2.4;
+      for (let i = 1; i <= 4; i++) {
+        angle += r() - 0.5;
+        const end = base.clone().add(pt(Math.cos(angle) * rad * 1.3, 0, Math.sin(angle) * rad * 1.3));
+        end.y = y + rad * (0.18 - i * 0.056);
+        limb(base, end, rad * (5 - i) * 0.1, rad * (4.2 - i) * 0.1, 4);
+        base = end;
+      }
+    }
     if (hero)
       for (let i = 0; i < 7; i++) {
         const dir = (i * tau) / 7;
@@ -333,8 +346,10 @@ export function forest(low: boolean) {
     [49, 117, 21, 10],
     [26, 117, 21, 11],
     [76, 173, 17, 7],
-  ])
-    ceiba(x, z, h, w, false);
+  ]) {
+    const y = surface(x, z);
+    if (y === 0 || y === 12) ceiba(x, z, h, w, false, y);
+  }
   function fronds(origin: V, span: number) {
     for (let j = 0; j < 10; j++) {
       const angle = j * 2.4;
@@ -401,18 +416,112 @@ export function forest(low: boolean) {
       }
     }
   }
-  for (let i = 0; i < (low ? 1550 : 3750); i++) {
-    const x = minX + ring() * (maxX - minX),
-      z = minZ + ring() * (maxZ - minZ);
-    const y = surface(x, z);
-    if (y < 0 || (y > 0 && y < 1) || (onTrail(x, z) && ring() < 0.86)) continue;
-    const size = 0.093 + ring() * 0.22;
-    const count = y > 0 ? 4 : 2;
-    for (let j = 0; j < count; j++) {
-      const u = x + ring() * 0.84,
-        v = z + ring() * 0.84;
-      if (surface(u, v) === y) tuft(u, y, v, size, ring() < 0.02);
+  ceiba(62, 232, 17, 10, true, surface(62, 232));
+  ceiba(51, 234.6, 24, 11, true, surface(51, 234.6));
+  const palm = pt(49.7, 10.5, 219);
+  limb(pt(51, 0, 218.6), palm, 0.22, 0.12, 7);
+  fronds(palm, 4.1);
+  for (const [x, y] of [
+    [55, 6],
+    [58, 12],
+  ]) {
+    for (let z = 218 + y / 2; z < 237; z += 0.82) {
+      tuft(x + 0.19, y, z, 0.29 + r() * 0.27, false);
+      if (r() < 0.58) continue;
+      const drop = 1.3 + r() * 4.4;
+      vine(pt(x - 0.02, y, z), pt(x - 0.15, y - drop, z + 0.36), 0.12);
+      for (let k = 0; k < drop; k += 0.46) spray(pt(x - 0.13, y - k, z + 0.18), 0.33 + r() * 0.54, 0.66, 1.57, 0.94);
     }
   }
-  return { bark: bark.meshes(), foliage: foliage.meshes(), blades: blades.meshes(), crowns };
+  const detail = blades.meshes();
+  blades = new Batch();
+  tuft(0, 0, 0, 1, false);
+  const grass = blades.geometry();
+  blades = new Batch();
+  fronds(pt(0, 0, 0), 1);
+  return { bark: bark.meshes(), foliage: foliage.meshes(), blades: detail, crowns, grass, fern: blades.geometry() };
+}
+
+export function groundCover(
+  field: T.DataTexture,
+  grass: T.BufferGeometry,
+  fern: T.BufferGeometry,
+  low: boolean,
+  blocks: Slab[],
+) {
+  const b = fieldBounds,
+    width = b.width * b.scale,
+    pixels = field.image.data as Uint8Array;
+  const rock = new T.BoxGeometry(1, 0.18, 0.69);
+  const tiles: T.InstancedBufferGeometry[][] = [[], [], []];
+  const summits = blocks.filter(([, y, , , h]) => y + h / 2 >= 255 / 8);
+  const r = random(737);
+  const stride = 24;
+  for (let z = b.z; z < b.z + b.depth; z += stride)
+    for (let x = b.x; x < b.x + b.width; x += stride) {
+      const scatter: number[][] = [[], [], []];
+      const count = low ? 365 : 760;
+      for (let i = 0; i < count; i++) {
+        const u = x + stride * r(),
+          v = z + stride * r();
+        if (v > BOUNDS.maxZ || u > BOUNDS.maxX || (u < BOUNDS.minX && (v < ARRIVAL.minZ || v > ARRIVAL.maxZ))) continue;
+        const k = 4 * (Math.floor((u - b.x) * b.scale) + width * Math.floor((v - b.z) * b.scale));
+        let y = pixels[k] / 8;
+        if (
+          pixels[k - 4] !== pixels[k] ||
+          pixels[k + 4] !== pixels[k] ||
+          pixels[k + width * 4] !== pixels[k] ||
+          pixels[k - width * 4] !== pixels[k]
+        )
+          continue;
+        if (pixels[k] === 255) {
+          y = 0;
+          for (const [cx, cy, cz, w, h, d] of summits) {
+            if (Math.abs(u - cx) <= w / 2 && Math.abs(v - cz) <= d / 2) y = Math.max(y, cy + h / 2);
+          }
+          if (!y) continue;
+        }
+        const path = pixels[k + 2] / 255;
+        const patch =
+          0.5 +
+          0.23 * Math.sin(u * 1.5 + v * 0.66) +
+          0.17 * Math.cos(v * 2.3 - u * 0.38) +
+          0.1 * Math.sin(u * 0.91 + v * 0.25);
+        const lush = patch - path * 0.45;
+        const stone = r() > lush + 0.06;
+        const kind = stone ? 0 : lush > 0.51 && r() < 0.065 ? 2 : 1;
+        const scale = stone
+          ? 0.049 + Math.pow(r(), 3) * 0.49
+          : kind === 1
+            ? 0.091 + Math.max(0, lush) * 0.42 * r()
+            : 0.39 + r() * 0.65;
+        scatter[kind].push(u, y, v, scale);
+        if (kind === 1 && scale > 0.14) {
+          scatter[1].push(u + 0.13, y, v - 0.11, scale * 0.76);
+          if (!low) scatter[1].push(u - 0.18, y, v + 0.05, scale * 0.9);
+        }
+        pixels[k + 3] = Math.max(pixels[k + 3], 255 * Math.min(1, scale * 3.5));
+      }
+      for (const [kind, model] of [rock, grass, fern].entries()) {
+        const data = scatter[kind];
+        if (!data.length) continue;
+        const geom = new T.InstancedBufferGeometry();
+        geom.index = model.index;
+        geom.attributes = { ...model.attributes };
+        geom.instanceCount = data.length / 4;
+        geom.setAttribute("placement", new T.InstancedBufferAttribute(new Float32Array(data), 4));
+        let minY = Infinity,
+          maxY = -Infinity;
+        for (let j = 1; j < data.length; j += 4) {
+          minY = Math.min(minY, data[j]);
+          maxY = Math.max(maxY, data[j]);
+        }
+        geom.boundingSphere = new T.Sphere(
+          new T.Vector3(x + stride / 2, (minY + maxY) / 2, z + stride / 2),
+          Math.hypot(stride * 0.71, (maxY - minY) / 2) + 1.5,
+        );
+        tiles[kind].push(geom);
+      }
+    }
+  return tiles;
 }
