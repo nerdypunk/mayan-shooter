@@ -60,9 +60,9 @@ export function pipeline() {
     void main(){
       vec3 c = max(texture2D(image,vUv).rgb,vec3(0.))+.44*texture2D(glow,vUv).rgb;
       vec2 p = vUv-.5;
-      c *= 1.12-.77*dot(p,p);
+      c *= 1.06-.81*dot(p,p);
       c = c*(1.+.17*c)/(1.+c);
-      c = pow(c,vec3(1.04,1.02,1.)) * vec3(1.12,1.02,1.);
+      c = pow(c,vec3(1.07,1.05,1.03)) * vec3(1.07,1.01,.98);
       gl_FragColor = vec4(c,1.);
       #include <colorspace_fragment>
       float grain = fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
