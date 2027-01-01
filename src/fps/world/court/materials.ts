@@ -1,6 +1,7 @@
 import * as T from "three";
 import { MAX_LIGHTS, shared } from "../../../voxel/material";
-import { fires } from "./layout";
+import { sources } from "./layout";
+import { fieldBounds } from "../../lighting/probe";
 
 const vertexShader = /* glsl */ `
   varying vec3 P, N, tint;
@@ -30,10 +31,11 @@ const fragmentShader = /* glsl */ `
   float sat(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
   vec2 local(vec2 uv){return texture2D(field,uv).rg*31.875;}
-  float block(vec2 uv,vec2 d){return sat((local(uv+d/102.4).r-P.y-.03)/(length(d)+.06));}
+  const vec2 area=vec2(${fieldBounds.width}.,${fieldBounds.depth}.);
+  float block(vec2 uv,vec2 d){return sat((local(uv+d/area).r-P.y-.03)/(length(d)+.06));}
   float contact(vec2 uv,vec3 n) {
     vec2 u=vec2(.19,.0), v=vec2(.0,.19);
-    uv+=n.xz*.0014;
+    uv+=n.xz*.19/area;
     float near=block(uv,u)+block(uv,-u)+block(uv,v)+block(uv,-v);
     float far=block(uv,6.*u)+block(uv,-6.*u)+block(uv,6.*v)+block(uv,-6.*v);
     return max(.18,1.-near*.28-far*.145);
@@ -59,6 +61,9 @@ const fragmentShader = /* glsl */ `
     #else
       fog*=.73;
     #endif
+    float rim=pow(sat(dot(sunDirection,normalize(P-cameraPosition))),4.);
+    air+=vec3(.42,.17,.053)*rim;
+    fog=max(fog,smoothstep(74.,146.,d));
     return mix(col,air,min(1.,fog));
   }
   void main(){
@@ -66,7 +71,7 @@ const fragmentShader = /* glsl */ `
     float range=length(toEye);
     vec3 V=toEye/range;
     vec3 n=normalize(N);
-    vec2 uv=(P.xz+vec2(14.,-115.))/102.4;
+    vec2 uv=(P.xz-vec2(${fieldBounds.x}.,${fieldBounds.z}.))/area;
     bool inCourt=all(lessThan(abs(uv-.5),vec2(.5)));
     vec3 albedo;
     float ao=1.,wet=0.,rough=.76;
@@ -101,16 +106,21 @@ const fragmentShader = /* glsl */ `
       #ifdef SOIL
         vec4 soil=texture2D(earth,st*.086,-.78);
         float grit=sq(max(.11,(soil.r-.55)*1.57+.55))*1.57;
-        float track=abs(P.x-36.8)+detail.b*1.87+broad.b*1.5-1.62;
-        float grass=smoothstep(1.15,2.6,track)*smoothstep(.14,.53,soil.a)*(1.-smoothstep(151.,154.,P.z));
+        float trail=texture2D(field,uv).b;
+        float track=1.-trail+detail.b*.59+broad.b*.35-.49;
+        float grass=smoothstep(.08,.64,track)*smoothstep(.12,.47,soil.a);
         float rain=.43*soil.a+.38*detail.b+.19*broad.g;
-        wet=smoothstep(.31,.56,rain)*(1.-grass*.63)*(.16+.84*smoothstep(149.,154.,P.z));
-        albedo=mix(vec3(.201,.134,.105),vec3(.129,.129,.048),grass)*grit*(.53+detail.g*.88)*(1.-.62*wet);
-        vec2 ripple=(soil.gb-.5)*(.87-.7*wet)+(detail.ga-.5)*.028;
+        float alley=step(151.,P.z)*step(P.z,184.)*step(abs(P.x-36.8),3.7);
+        wet=smoothstep(.38,.58,rain)*(1.-grass*.61);
+        wet=mix(wet,smoothstep(.31,.56,rain),alley);
+        albedo=mix(vec3(.185,.107,.074),vec3(.078,.119,.022),grass)*grit*(.47+detail.g*.91)*(1.-.54*wet);
+        vec2 ripple=(soil.gb-.5)*(1.18-.93*wet)+(detail.ga-.5)*.039;
         n=normalize(n+U*ripple.x+W*ripple.y);
         rough=mix(.53,.134,wet);
         float fresnel=.042+.958*pow(1.-sat(dot(n,V)),5.);
-        reflection=vec3(.183,.128,.147)*fresnel*wet*(.11+.45*wet);
+        reflection=vec3(.168,.111,.132)*fresnel*wet*(.09+.39*wet);
+        vec3 skyRay=reflect(-V,n);
+        reflection+=vec3(1.,.47,.17)*pow(sat(dot(skyRay,sunDirection)),10.)*wet*(.09+fresnel);
         for(int j=0;j<4;j++){
           vec2 diff=abs(P.xz-sources[j].xz);
           ao*=.22+.78*smoothstep(.39,.92,max(diff.x,diff.y));
@@ -119,10 +129,10 @@ const fragmentShader = /* glsl */ `
           vec3 delta=normalize(fire)-ray;
           float horizontal=dot(delta.xz,normalize(vec2(ray.z,-ray.x)));
           float streak=exp(-sq(horizontal)*2440.-sq(delta.y)*68.);
-          reflection+=vec3(1.,.4,.108)*streak*wet*(.41+soil.r*1.8)*detail.g*2./(1.+.003*dot(fire,fire));
+          reflection+=(sources[j].w<0.?vec3(.06,1.,.86):vec3(1.,.4,.108))*streak*wet*(.41+soil.r*1.8)*detail.g*2./(1.+.003*dot(fire,fire));
         }
       #else
-        float density=P.z>220.?.0625:.125;
+        float density=P.z>218.|| (P.z>181.&&P.x>57.)?.0625:.125;
         vec4 rock=texture2D(stone,(st+.0001)*density,-.68);
         float wash=.6*broad.b+.4*detail.b;
         float moss=smoothstep(.62,.82,rock.a*.46+wash*.42+.12*detail.r);
@@ -131,7 +141,23 @@ const fragmentShader = /* glsl */ `
         albedo=mix(albedo,vec3(.078,.099,.027)*rock.r,moss);
         albedo+=vec3(.079,.093,.049)*lichen;
         if(tint.r<.6)albedo=vec3(.062,.056,.079)*tint.r*(.15+detail.g+.53*rock.r);
-        else albedo*=tint.r;
+        else if(tint.r>2.){
+          albedo=vec3(.189,.164,.135)*(tint.r-1.81)*(.3+detail.r*.64+broad.b*.47);
+          albedo=mix(albedo,vec3(.048,.075,.017),smoothstep(.55,.77,detail.g*.55+rock.a*.45));
+          if(n.y<.5)albedo*=.55;
+        }else if(tint.r>1.4){
+          vec2 g=fract(floor(st*62.)/32.)-.5;
+          float frame=max(abs(g.x),abs(g.y));
+          float motif=min(abs(length(abs(g)-vec2(.18,.09))-.08),abs(length(g)-.31));
+          albedo*=mix(.61,1.08,step(.035,min(motif,abs(frame-.425))));
+          if(P.y<21.1&&P.x>58.&&P.x<82.2&&abs(P.z-204.)<5.1) {
+            albedo*=.74+.26*smoothstep(.0,.12,mod(P.y,.5));
+          }
+        }else albedo*=tint.r;
+        if(P.z>=182.&&P.z<226.&&P.x>65.&&abs(N.x)>.5) {
+          float seam=mod(P.y,3.5);
+          ao*=.45+.55*smoothstep(0.,.69,min(seam,3.5-seam));
+        }
         wet=sat((wash-.39)*2.5)*(.21+.55*abs(n.y));
         rough=.61-.34*wet;
         if(abs(n.y)<.5)ao*=.58+.42*smoothstep(0.,.48,P.y);
@@ -148,9 +174,9 @@ const fragmentShader = /* glsl */ `
       #endif
       if(inCourt)ao*=contact(uv,N);
     #endif
-    float sun=inCourt?smoothstep(-.28,.18,P.y-local(uv+n.xz*.001).g):.33;
+    float sun=inCourt?smoothstep(-.28,.18,P.y-local(uv+n.xz*.14/area).g):.33;
     vec3 light=mix(vec3(.136,.096,.107),vec3(.249,.207,.22),.5+.5*n.y);
-    light+=vec3(.45,.224,.099)*sun*sat(dot(n,sunDirection));
+    light+=vec3(.56,.315,.122)*sun*sat(dot(n,sunDirection));
     light+=action(n);
     for(int i=0;i<FIRE_COUNT;i++){
       vec3 L=sources[i].xyz-P;
@@ -184,14 +210,13 @@ const fragmentShader = /* glsl */ `
 `;
 
 export function materials(textures: Record<string, T.Texture>, low: boolean) {
-  const sources = fires.map(
-    ([x, y, z, type]) =>
-      new T.Vector4(x, y + (type === "torch" ? 1.97 : 1.52), z, type === "torch" ? 14 : type === "jade" ? -36 : 19),
-  );
+  const count = low ? 6 : 16;
+  const active = sources.slice(0, count);
+  const order = sources.map((p, i) => ({ p, i, d: 0 }));
   const uniforms = {
     ...shared,
     ...Object.fromEntries(Object.entries(textures).map(([k, value]) => [k, { value }])),
-    sources: { value: sources },
+    sources: { value: active },
   };
   function shader(name: string, instanced = false) {
     return new T.ShaderMaterial({
@@ -201,7 +226,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
       defines: {
         [name]: 1,
         MAX_DYNAMIC: MAX_LIGHTS,
-        FIRE_COUNT: low ? 8 : sources.length,
+        FIRE_COUNT: count,
         ...(low ? { CHEAP: 1 } : {}),
       },
       vertexColors: !instanced,
@@ -209,6 +234,14 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
     });
   }
   return {
+    update(p: T.Vector3) {
+      for (const source of order) {
+        const a = source.p;
+        source.d = (a.x - p.x) ** 2 + (a.y - p.y) ** 2 + (a.z - p.z) ** 2;
+      }
+      order.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < count; i++) active[i] = order[i].p;
+    },
     stone: shader("STONE", true),
     soil: shader("SOIL", true),
     bark: shader("BARK"),

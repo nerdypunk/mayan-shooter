@@ -24,7 +24,7 @@ export function LightingRig({ locations }: { locations?: FireSite[] }) {
     shared.eclipse.value = !!mood.eclipse;
     shared.lowCost.value = low;
     if (mood.eclipse) {
-      shared.sunDirection.value.set(0.84, 0.44, 0.37).normalize();
+      shared.sunDirection.value.set(1, 0.538, 0.19).normalize();
       shared.sunColor.value.copy(palette.sunColor);
       shared.skyColor.value.copy(palette.skyColor);
       shared.groundColor.value.copy(palette.groundColor);

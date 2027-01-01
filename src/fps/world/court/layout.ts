@@ -1,44 +1,79 @@
 import * as T from "three";
 import { buildGreybox } from "../../../world/buildGreybox";
-import { BLOCKS } from "../../../world/siteData";
+import { BLOCKS, FIRES, PATHS, MOUNDS } from "../../../world/siteData";
+import { boxBlocks, erodedTop, REGION } from "../../../voxel/voxelWorld";
+import { ARENAS } from "../../arenas/data";
+import { fieldBounds } from "../../lighting/probe";
+import { random } from "./textures";
 import type { FireSite } from "../../lighting/Fires";
 
 const alley = BLOCKS.find((b) => b.id === "ballcourt-alley")!;
 export const axis = alley.position[0];
-export const slopes = BLOCKS.filter((b) => b.id.startsWith("ballcourt-slope"));
-export const fires: FireSite[] = [
-  [axis - 3.5, 0, 151.85],
-  [axis + 3.5, 0, 151.85],
-  [axis - 3.15, 0, 181.1],
-  [axis + 3.15, 0, 181.1],
-  [46.88, 3, 159.25, "torch"],
-  [25.89, 3, 159.25, "torch"],
-  [46.45, 3, 171, "jade"],
-  [26.04, 3, 171, "jade"],
-  [66.3, 3.5, 187],
-  [69.9, 7, 188],
-  [73, 10.5, 197],
-  [73, 10.5, 211],
-  [0, 12, 242],
-  [18, 0, 230],
-  [46, 2.5, 135],
-  [27.5, 2.5, 135],
-];
+export const fires: FireSite[] = FIRES.map(({ at: [x, y, z], kind, color }) => [
+  x,
+  y - (kind === "torch" ? 1.84 : 1.26),
+  z,
+  kind === "torch" ? "torch" : color === "jade" ? "jade" : undefined,
+]);
+for (const z of [197.85, 210.15])
+  for (const tier of [1, 3, 5, 6]) {
+    fires.push([65.95 + (tier - 1) * 3.3, tier * 3.5, z]);
+  }
+fires.push(
+  [26, 0, 201.65],
+  [59.5, 0, 199.9, "jade"],
+  [59.5, 0, 208.1, "jade"],
+  [34.4, 0, 181.5],
+  [33.35, 0, 151.8],
+  [40.25, 0, 151.8],
+);
+export const sources = fires.map(
+  ([x, y, z, type]) =>
+    new T.Vector4(x, y + (type === "torch" ? 1.97 : 1.52), z, type === "torch" ? 14 : type === "jade" ? -36 : 21),
+);
 
 export type Slab = [number, number, number, number, number, number, number?];
 export function masonry() {
-  const { shapes, ruins, monuments } = buildGreybox();
+  const { shapes, monuments } = buildGreybox();
   const blocks: Slab[] = [];
   const coping: Slab[] = [];
   for (const s of shapes) {
     const [x, y, z] = s.position,
       [w, h, d] = s.size;
-    if (!h || z + d / 2 < 80 || x - w / 2 > 125 || x + w / 2 < -65 || z - d / 2 > 275 || s.erode || s.rotation)
+    if (!h || s.carve || s.rotation) continue;
+    if (s.erode) {
+      const { x0, x1, y0, y1, z0, z1 } = boxBlocks(s.position, s.size);
+      for (let j = z0; j <= z1; j++) {
+        for (let i = x0; i <= x1;) {
+          const top = erodedTop(i, j, y0, y1, s.erode);
+          let k = i + 1;
+          while (k <= x1 && erodedTop(k, j, y0, y1, s.erode) === top) k++;
+          const height = REGION.minY + (top + 1) * 0.5 - (y - h / 2);
+          blocks.push([
+            REGION.minX + (i + k) * 0.25,
+            y - h / 2 + height / 2,
+            REGION.minZ + j * 0.5 + 0.25,
+            (k - i) * 0.5,
+            height,
+            0.5,
+          ]);
+          i = k;
+        }
+      }
       continue;
-    blocks.push([x, y, z, w, h, d]);
+    }
+    if (
+      w === 1.5 &&
+      d === 1.5 &&
+      h === 1.5 &&
+      FIRES.some((f) => f.kind === "brazier" && f.at[0] === x && f.at[2] === z)
+    )
+      continue;
+    const glyph = s.material === "glyph";
+    blocks.push([x, y, z, w, h, d, glyph ? 1.48 : 1]);
     if (h >= 1.2 && w > 4 && d > 4) {
       blocks.push([x, y + h / 2 - 0.29, z, w + 0.2, 0.16, d + 0.2, 0.73]);
-      blocks.push([x, y + h / 2 - 0.1, z, w + 0.42, 0.2, d + 0.42, 1.12]);
+      blocks.push([x, y + h / 2 - 0.108, z, w + 0.28, 0.2, d + 0.28, 1.12]);
       blocks.push([x, y - h / 2 + 0.16, z, w + 0.13, 0.32, d + 0.13, 0.75]);
       if (h >= 3)
         for (let j = -w / 2 + 1; j < w / 2; j += 5.25) {
@@ -50,7 +85,8 @@ export function masonry() {
     position: [x, y, z],
     size: [w, h, d],
   } of monuments) {
-    if (z > 80 && z < 244 && x > -40 && x < 100) blocks.push([x, y + h / 2, z, w, h, d]);
+    blocks.push([x, y + h / 2, z, w, h, d, 1.48]);
+    coping.push([x, y + h - 0.105, z, w + 0.11, 0.19, d + 0.1, 0.86], [x, y + 0.15, z, w + 0.12, 0.27, d + 0.11, 0.78]);
   }
   for (const [x, y, z, type] of fires) {
     if (type === "torch") {
@@ -58,6 +94,13 @@ export function masonry() {
         [x, y + 0.81, z, 0.13, 1.62, 0.13, 0.24],
         [x, y + 1.55, z, 0.23, 0.24, 0.23, 0.55],
         [x, y + 1.68, z, 0.32, 0.095, 0.32, 0.37],
+      );
+    } else if (FIRES.some((f) => f.kind === "brazier" && f.at[0] === x && f.at[2] === z)) {
+      blocks.push([x, y - 0.24 + 0.75, z, 1.32, 1.5, 1.32, 0.38]);
+      coping.push(
+        [x, y - 0.04, z, 1.5, 0.4, 1.5, 0.58],
+        [x, y + 1.08, z, 1.5, 0.34, 1.5, 0.49],
+        [x, y + 0.94, z, 1.4, 0.19, 1.4, 0.75],
       );
     } else {
       coping.push(
@@ -70,34 +113,19 @@ export function masonry() {
       );
     }
   }
-  for (const b of slopes) {
-    const [x, , z] = b.position,
-      [len, , d] = b.size;
-    const side = Math.sign(x - axis),
-      width = (len * Math.cos(b.rotation![2])) / 8;
-    for (let j = 0; j < 8; j++) {
-      const extension = j === 7 ? 0.28 : 0;
-      const cx = x + side * ((j - 3.5) * width - 0.11 + extension / 2);
-      const h = 0.375 * (j + 1);
-      blocks.push([cx, h / 2, z, width + extension, h, d]);
-      blocks.push([cx, h - 0.071, z, width + extension + 0.028, 0.128, d + 0.045, 0.91]);
-      coping.push([cx - side * (width + extension) * 0.49, h - 0.032, z, 0.069, 0.064, d + 0.025, 1.1]);
-    }
-  }
-  for (const b of BLOCKS) {
-    if (!b.id.includes("-rooms")) continue;
-    const [x, y, z] = b.position,
-      [w, h, d] = b.size;
-    const ruin = ruins.find((o) => o.id === b.id)!;
-    for (let i = 0; i < w; i += 0.5)
-      for (let j = 0; j < d; j += 0.5) {
-        const cx = x - w / 2 + i + 0.25,
-          cz = z - d / 2 + j + 0.25;
-        const base = y - h / 2,
-          top = ruin.heightAt(cx, cz) ?? base + h;
-        blocks.push([cx, (base + top) / 2, cz, 0.5, top - base, 0.5]);
-        if ((i + j) % 2 === 0) coping.push([cx, top + 0.0625, cz, 0.49, 0.125, 0.49, 0.82]);
+  for (const m of MOUNDS) {
+    if (m.id !== "temple26") continue;
+    for (let j = 0; j < m.tiers; j++) {
+      const x = m.center[0] - m.size[0] / 2 + j * m.setback;
+      const y = (j + 0.5) * m.tierHeight;
+      const half = m.size[1] / 2 - j * m.setback;
+      for (const side of [-1, 1]) {
+        for (let k = 5.45; k < half - 0.26; k += 4) {
+          const z = m.center[1] + side * k;
+          coping.push([x - 0.06, y, z, 0.17, 2.8, 0.44, 0.85], [x - 0.075, y + 1.12, z, 0.145, 0.24, 0.7, 1.19]);
+        }
       }
+    }
   }
   return { blocks, coping };
 }
@@ -114,16 +142,18 @@ export function instances(slabs: Slab[], material: T.Material) {
 }
 
 export function visibility(blocks: Slab[], crowns: Slab[]) {
-  const n = 1024,
-    density = 10;
-  const data = new Uint8Array(n * n * 4);
+  const b = fieldBounds,
+    density = b.scale,
+    n = b.width * density,
+    m = b.depth * density;
+  const data = new Uint8Array(n * m * 4);
   function stamp([x, y, z, w, h, d]: Slab, tree: boolean) {
-    const cx = (x + 14) * density,
-      cz = (z - 115) * density;
+    const cx = (x - b.x) * density,
+      cz = (z - b.z) * density;
     const u = (w * density) / 2,
       v = (d * density) / 2;
     const height = Math.min(255, (y + h / 2) * 8);
-    for (let j = Math.max(0, Math.round(cz - v)); j < Math.min(n, cz + v); j++)
+    for (let j = Math.max(0, Math.round(cz - v)); j < Math.min(m, cz + v); j++)
       for (let i = Math.max(0, Math.round(cx - u)); i < Math.min(n, cx + u); i++) {
         const k = 4 * (j * n + i);
         if (tree && ((i - cx) / u) ** 2 + ((j - cz) / v) ** 2 > 1) continue;
@@ -133,16 +163,91 @@ export function visibility(blocks: Slab[], crowns: Slab[]) {
   }
   blocks.forEach((b) => stamp(b, false));
   crowns.forEach((b) => stamp(b, true));
-  const horizon = new Float32Array(n * n);
+  const horizon = new Float32Array(n * m);
   for (let i = n - 1; i >= 0; i--)
-    for (let j = n - 1; j >= 0; j--) {
+    for (let j = m - 1; j >= 0; j--) {
       const p = j * n + i;
-      const above = i === n - 1 || j === n - 1 ? 0 : horizon[p + 1] * 0.56 + horizon[p + n + 1] * 0.44 - 0.419;
+      const above = i === n - 1 || j === m - 1 ? 0 : horizon[p + 1] * 0.81 + horizon[p + n + 1] * 0.19 - 0.86;
       horizon[p] = Math.max(above, data[p * 4 + 1]);
       data[p * 4 + 1] = Math.max(0, above);
     }
-  const map = new T.DataTexture(data, n, n);
+  const trails = PATHS.map(({ points, width }) => ({ points, width }));
+  for (const a of ARENAS) trails.push({ points: a.approach.map(([x, , z]) => [x, z]), width: 4.1 });
+  trails.push(
+    {
+      points: [
+        [17, 204],
+        [29, 204],
+        [41, 202.5],
+        [59, 204],
+      ],
+      width: 4.9,
+    },
+    {
+      points: [
+        [36.8, 137],
+        [36.8, 185],
+      ],
+      width: 5,
+    },
+  );
+  for (const { points, width } of trails) {
+    for (let k = 1; k < points.length; k++) {
+      const [x, z] = points[k - 1],
+        [x1, z1] = points[k],
+        l = Math.ceil(Math.hypot(x - x1, z - z1) * 1.8);
+      for (let i = 0; i <= l; i++) {
+        const cx = (x + ((x1 - x) * i) / l - b.x) * density,
+          cz = (z + ((z1 - z) * i) / l - b.z) * density;
+        const r = width * density * 0.94;
+        for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(m, cz + r); j++)
+          for (let h = Math.max(0, Math.floor(cx - r)); h < Math.min(n, cx + r); h++) {
+            const v = 4 * (j * n + h) + 2;
+            data[v] = Math.max(data[v], 255 * Math.min(1, 1.39 - Math.hypot(h - cx, j - cz) / r));
+          }
+      }
+    }
+  }
+  const map = new T.DataTexture(data, n, m);
   map.minFilter = map.magFilter = T.LinearFilter;
   map.needsUpdate = true;
   return map;
+}
+
+export function rubble(low: boolean) {
+  const stones: Slab[] = [];
+  const r = random(8723);
+  for (const [cx, cz, reach] of [
+    [35, 204, 23],
+    [29, 208, 11],
+    [25, 200, 12],
+    [36, 148, 8],
+  ]) {
+    for (let i = 0; i < (low ? 145 : 345); i++) {
+      const x = cx + (r() * 2 - 1) * reach,
+        z = cz + (r() * 2 - 1) * 6;
+      if (x < 12 || x > 58) continue;
+      const size = 0.028 + Math.pow(r(), 5) * 0.49;
+      const h = 0.014 + size * 0.105;
+      stones.push([x, h * 0.2, z, size, h, size * (0.32 + r() * 0.69), 2.1 + r() * 0.85]);
+    }
+  }
+  for (const [x, z] of [
+    [25.4, 208.1],
+    [30, 210.2],
+    [35, 198],
+    [48, 200],
+    [44, 210],
+    [21, 201.1],
+    [55, 215],
+    [42, 216],
+  ]) {
+    for (let i = 0; i < 12; i++) {
+      const s = 0.12 + r() * 0.59,
+        h = 0.079 + r() * 0.18;
+      stones.push([x + r() * 1.8, h * 0.45, z + r() * 1.3, s, h, s * 0.92, 2.48 + r() * 0.49]);
+    }
+    stones.push([x + 0.68, 0.121, z, 1.08, 0.25, 0.66, 1.48]);
+  }
+  return stones;
 }

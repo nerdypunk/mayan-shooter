@@ -1,30 +1,29 @@
 import * as T from "three";
 import type { Slab } from "./layout";
 import { random } from "./textures";
+import { CLEAR_AREAS } from "../../../world/siteData";
 
 type V = T.Vector3;
 const pt = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const tau = 2 * Math.PI;
-export const trees = [
-  [49, 177, 21, 7.8],
-  [19, 175, 22, 8.6],
-  [14, 188, 24, 10],
-  [51, 190, 13, 6],
-  [55, 156, 17, 8],
-  [19, 154, 22, 9],
-  [10, 165, 24, 11],
-  [62, 179, 20, 10],
-  [47, 140, 19, 10],
-  [21, 142, 19, 9],
-  [60, 198, 25, 10],
-  [25, 187, 13, 6],
-  [13, 212, 21, 9],
-  [52, 218, 20, 7],
-  [5, 195, 15, 7],
-  [28, 218, 16, 7],
-  [45, 196, 15, 5],
-  [21, 201, 21, 7],
-  [59, 177, 18, 6],
+const trees = [
+  [48, 173.5, 22, 8.4],
+  [20, 175.5, 22, 8.6],
+  [7, 190.7, 24, 10],
+  [56, 190.7, 18, 9],
+  [55, 154, 17, 8],
+  [19, 158, 22, 9],
+  [10.5, 165, 24, 11],
+  [62, 174, 20, 10],
+  [32, 190.75, 23, 8],
+  [47, 190.75, 16, 7],
+  [20, 247, 26, 9],
+  [43, 251, 25, 11],
+  [33, 243, 30, 12],
+  [49, 240, 33, 14],
+  [50, 248, 30, 10],
+  [92, 174, 21, 9],
+  [78, 165, 31, 11],
 ];
 
 class Batch {
@@ -131,7 +130,7 @@ export function forest(low: boolean) {
       const reach = (i === 0 ? 0.1 : 0.45 + 0.46 * r()) * radius;
       const tip = pt(
         c.x + reach * Math.cos(angle),
-        height * (0.85 + 0.2 * r()) - reach * 0.28,
+        height * (0.9 + 0.11 * r()) - reach * 0.18,
         c.z + reach * Math.sin(angle),
       );
       const elbow = tip.clone().lerp(c, 0.57);
@@ -153,6 +152,22 @@ export function forest(low: boolean) {
       }
       tips.push(tip);
     }
+    if (hero) {
+      for (let k = 0; k < 3; k++) {
+        let last = a;
+        for (let i = 1; i <= 35; i++) {
+          const t = i / 35,
+            angle = 6.9 * t + k * 2.1;
+          const pos = a
+            .clone()
+            .lerp(b, t)
+            .add(pt(Math.cos(angle) * rad * (1.52 - 0.5 * t), 0, Math.sin(angle) * rad * (1.52 - 0.5 * t)));
+          vine(last, pos, 0);
+          if (i % 2 === 0) spray(pos, 0.19, 0.39, k, 0.8);
+          last = pos;
+        }
+      }
+    }
   }
   for (const [x, z, h, w] of trees) ceiba(x, z, h, w, true);
   const ring = random(453);
@@ -161,7 +176,7 @@ export function forest(low: boolean) {
       dist = 34 + ring() * 61;
     const x = 37 + Math.cos(angle) * dist,
       z = 167 + Math.sin(angle) * dist * 1.24;
-    if (x > 26 && x < 47 && z > 175) continue;
+    if (CLEAR_AREAS.some(([x0, z0, x1, z1]) => x > x0 - 2 && z > z0 - 2 && x < x1 + 2 && z < z1 + 2)) continue;
     ceiba(x, z, 10 + ring() * 19, 4 + ring() * 7, false);
   }
   function tuft(x: number, y: number, z: number, s: number, flower: boolean) {
@@ -222,15 +237,12 @@ export function forest(low: boolean) {
   ])
     tuft(x, 0, z, 0.31, true);
   for (const [x, z, h, w] of [
-    [29, 226, 21, 10],
-    [35, 240, 16, 9],
-    [41, 229, 18, 7],
-    [49, 221, 19, 8],
-    [59, 193, 21, 7],
-    [27, 107, 18, 12],
-    [43, 108, 15, 12],
-    [54, 110, 19, 10],
-    [4, 145, 17, 12],
+    [27, 245, 26, 10],
+    [39, 250, 34, 12],
+    [46, 245, 28, 12],
+    [49, 117, 21, 10],
+    [26, 117, 21, 11],
+    [76, 173, 17, 7],
   ])
     ceiba(x, z, h, w, false);
   function fronds(origin: V, span: number) {
@@ -263,14 +275,41 @@ export function forest(low: boolean) {
   }
   for (const x of [26, 47.3]) for (const z of [155, 161, 176, 179]) fronds(pt(x, 3, z), 0.75);
   for (const [x, z, h] of [
-    [24, 183, 6],
-    [50, 182, 7],
-    [26, 147, 7],
-    [52, 149, 6],
+    [24, 190.7, 8],
+    [62, 190.7, 9],
+    [26, 116.8, 9],
+    [52, 116.8, 8],
   ]) {
     const tip = pt(x + 0.76, h, z);
     limb(pt(x, 0, z), tip, 0.2, 0.116, 7);
     fronds(tip, 3.4);
+  }
+  for (let i = 0; i < (low ? 380 : 940); i++) {
+    const x = 13 + r() * 52,
+      z = 191.6 + r() * 28;
+    if (Math.abs(z - 203.6) < 1.56 && r() < 0.92) continue;
+    tuft(x, 0, z, 0.09 + r() * 0.29, r() < 0.024);
+  }
+  for (let i = 0; i < (low ? 10 : 30); i++) {
+    const x = 17 + r() * 33,
+      z = 204 + (i % 2 ? -1 : 1) * (3.4 + r() * 6);
+    fronds(pt(x, 0, z), 0.45 + r() * 0.68);
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = 65.33 + i * 3.3,
+      y = 3.5 * (i + 1);
+    for (const side of [-1, 1]) {
+      const edge = 22 - i * 3.3;
+      for (let k = 0; k < edge - 5; k += 1.05) {
+        const z = 204 + (5.2 + k) * side;
+        tuft(x + 0.47, y, z, 0.19 + r() * 0.33, false);
+        if (r() < 0.62) {
+          const len = r() * 3.4;
+          vine(pt(x, y, z), pt(x - 0.14, y - len, z + 0.26), 0.2);
+          for (let q = 0; q < len; q += 0.25) spray(pt(x - 0.09, y - q, z), 0.32 + r() * 0.5, 0.47, 1.57, 0.81);
+        }
+      }
+    }
   }
   return { bark: bark.geometry(), foliage: foliage.geometry(), blades: blades.geometry(), crowns };
 }

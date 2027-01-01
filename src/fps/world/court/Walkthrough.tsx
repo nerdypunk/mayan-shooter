@@ -20,8 +20,15 @@ import { EnemyVisuals } from "../../creatures/EnemyVisuals";
 import { WEAPONS, STARTING_WEAPONS } from "../../weapons/registry";
 import { Court, CourtColliders } from "./Court";
 import { axis, fires } from "./layout";
+import { SYSTEMS } from "../../core/systems";
+import { arenaSystem } from "../../arenas/arenaSystem";
+import { encounterSystem } from "../../encounters/encounters";
 
 const params = new URLSearchParams(location.search);
+for (const system of [arenaSystem, encounterSystem]) {
+  const i = SYSTEMS.indexOf(system);
+  if (i >= 0) SYSTEMS.splice(i, 1);
+}
 useGame.getState().setQuality(params.has("low") ? "low" : "high");
 useSettings.setState({ fov: 54 });
 if (STARTING_WEAPONS[0] === "carbine") {
@@ -36,8 +43,13 @@ function Controls() {
   useEffect(() => {
     camera.layers.enable(LAYER_CHARACTERS);
     const home = () => {
-      teleportPlayer(axis, 0.93, 145.4, Math.PI);
-      player.pitch = 0.044;
+      if (params.has("court")) {
+        teleportPlayer(axis, 0.93, 145.4, Math.PI);
+        player.pitch = 0.044;
+      } else {
+        teleportPlayer(19.8, 0.93, 204, -Math.PI / 2);
+        player.pitch = 0.173;
+      }
     };
     home();
     setPhase("playing");
