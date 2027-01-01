@@ -30,6 +30,7 @@ const vertexShader = /* glsl */ `
     #elif defined(USE_INSTANCING)
       P=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
       tint=instanceColor;
+      tex=vec2((.5-position.y)*instanceMatrix[1].y,(.5+position.y)*instanceMatrix[1].y);
     #else
       P=(modelMatrix*vec4(position,1.)).xyz;
       tint=color;
@@ -48,6 +49,31 @@ const fragmentShader = /* glsl */ `
   uniform float time;
   float sat(float x){return clamp(x,0.,1.);}
   float sq(float x){return x*x;}
+  vec3 stucco(float layer, vec3 normal) {
+    float side=abs(normal.x)>.5?P.z-330.:P.x-75.75;
+    vec2 p=floor(vec2(side,P.y-12.)*24.)/24.;
+    vec3 red=vec3(.58,.056,.022), cream=vec3(.76,.55,.32), jade=vec3(.014,.243,.193);
+    vec3 c=red;
+    float span=layer<4.15?3.16:4.64;
+    vec2 q=vec2(abs(mod(p.x+span*.5,span)-span*.5),p.y);
+    if(layer>4.25 && layer<4.35) return mix(cream,jade,step(.72,fract(p.x*2.)));
+    if(layer>4.15 && layer<4.25 && abs(normal.x)>.5 && q.x<1.04 && p.y<3.61){
+      return q.x<.76 && p.y<3.22?vec3(.029,.006,.003):cream;
+    }
+    q.y-=layer<4.15?5.88:layer<4.25?2.28:9.04;
+    float ring=length(q-vec2(.62,.26));
+    if(ring<.64)c=cream;
+    if(ring<.46)c=jade;
+    if(ring<.28)c=vec3(.048,.01,.006);
+    if(ring<.135)c=cream;
+    float teeth=step(.14,mod(q.x,.33));
+    if(q.x<.91 && q.y<-.41 && q.y>-.97)c=mix(cream,red,.82*teeth);
+    if(q.x<.23 && abs(q.y+.04)<.6)c=vec3(.895,.366,.048);
+    if(abs(q.y-.93)<.18 || abs(q.y+1.19)<.104)c=cream;
+    if(abs(q.y-.93)<.08 && teeth>.5)c=jade;
+    if(q.x>1.19 && abs(q.y)<1.03)c=mix(jade,cream,step(.64,fract((q.y+q.x)*2.)));
+    return c;
+  }
   vec2 local(vec2 uv){return texture2D(field,uv).rg*31.875;}
   const vec2 area=vec2(${fieldBounds.width}.,${fieldBounds.depth}.);
   float block(vec2 uv,vec2 d){return sat((local(uv+d/area).r-P.y-.03)/(length(d)+.06));}
@@ -91,6 +117,8 @@ const fragmentShader = /* glsl */ `
     vec3 n=normalize(N);
     vec2 uv=(P.xz-vec2(${fieldBounds.x}.,${fieldBounds.z}.))/area;
     bool inCourt=all(lessThan(abs(uv-.5),vec2(.5)));
+    bool chamber=P.y>=11.99 && ((P.y<=27.01 && abs(P.z-330.)<=18.01 && abs(P.x-72.)<=10.51) ||
+      (P.y<=15.51 && abs(P.z-316.)<=1.26 && P.x>=82.49 && P.x<91.01));
     vec3 albedo;
     float ao=1.,wet=0.,rough=.76;
     vec3 reflection=vec3(0.);
@@ -163,7 +191,9 @@ const fragmentShader = /* glsl */ `
         albedo=mix(albedo,vec3(.078,.099,.027)*rock.r,moss);
         albedo+=vec3(.079,.093,.049)*lichen;
         if(tint.r<.6)albedo=vec3(.062,.056,.079)*tint.r*(.15+detail.g+.53*rock.r);
-        else if(tint.r>2.){
+        else if(tint.r>4.){
+          albedo=stucco(tint.r,n)*(.45+.51*detail.g+.42*rock.r);
+        }else if(tint.r>2.){
           albedo=vec3(.189,.164,.135)*(tint.r-1.81)*(.3+detail.r*.64+broad.b*.47);
           albedo=mix(albedo,vec3(.048,.075,.017),smoothstep(.55,.77,detail.g*.55+rock.a*.45));
           if(n.y<.5)albedo*=.55;
@@ -175,7 +205,7 @@ const fragmentShader = /* glsl */ `
           if(P.y<21.1&&P.x>58.&&P.x<82.2&&abs(P.z-204.)<5.1) {
             albedo*=.74+.26*smoothstep(.0,.12,mod(P.y,.5));
           }
-        }else if(tint.r>1.2 && n.y>.5){
+        }else if(tint.r>1.2 && n.y>.5 && !chamber){
           vec4 dirt=texture2D(earth,st*.099,-.55);
           float path=texture2D(field,uv).b;
           float mixSoil=.53*detail.b+.3*broad.b+.17*dirt.a;
@@ -191,6 +221,11 @@ const fragmentShader = /* glsl */ `
           ao*=.45+.55*smoothstep(0.,.69,min(seam,3.5-seam));
         }
         wet=sat((wash-.39)*2.5)*(.21+.55*abs(n.y));
+        if(tint.r>1.2 && tint.r<1.4 && abs(n.y)<.5 && !chamber){
+          float cornice=min(tex.x,tex.y);
+          albedo*=1.-.52*step(.21,cornice)*(1.-smoothstep(.36,.49,cornice));
+          albedo*=1.+.32*(1.-step(.18,cornice));
+        }
         rough=.61-.34*wet;
         if(abs(n.y)<.5)ao*=.58+.42*smoothstep(0.,.48,P.y);
         if(P.z>152.39&&P.z<180.42&&P.y<3.01&&N.y>.5) {
@@ -204,13 +239,14 @@ const fragmentShader = /* glsl */ `
         }
         n=normalize(n+(U*(rock.g-.5)+W*(rock.b-.5))*.94);
       #endif
-      if(inCourt)ao*=contact(uv,N);
+      if(inCourt && !chamber)ao*=contact(uv,N);
       #ifndef SCATTER
         if (N.y>.5 && inCourt) ao*=1.-.78*texture2D(field,uv).a;
       #endif
     #endif
     float sun=inCourt?smoothstep(-.28,.18,P.y-local(uv+n.xz*.14/area).g):.33;
     vec3 light=mix(vec3(.136,.096,.107),vec3(.249,.207,.22),.5+.5*n.y);
+    if(chamber)light*=tint.r>4.?1.34:.34;
     light+=vec3(.56,.315,.122)*sun*sat(dot(n,sunDirection));
     light+=action(n);
     for(int i=0;i<FIRE_COUNT;i++){

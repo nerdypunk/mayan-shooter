@@ -480,7 +480,16 @@ export function groundCover(field: T.DataTexture, grass: T.BufferGeometry, fern:
         geom.attributes = { ...model.attributes };
         geom.instanceCount = data.length / 4;
         geom.setAttribute("placement", new T.InstancedBufferAttribute(new Float32Array(data), 4));
-        geom.boundingSphere = new T.Sphere(new T.Vector3(x + stride / 2, 14, z + stride / 2), 26);
+        let minY = Infinity,
+          maxY = -Infinity;
+        for (let j = 1; j < data.length; j += 4) {
+          minY = Math.min(minY, data[j]);
+          maxY = Math.max(maxY, data[j]);
+        }
+        geom.boundingSphere = new T.Sphere(
+          new T.Vector3(x + stride / 2, (minY + maxY) / 2, z + stride / 2),
+          Math.hypot(stride * 0.71, (maxY - minY) / 2) + 1.5,
+        );
         tiles[kind].push(geom);
       }
     }
