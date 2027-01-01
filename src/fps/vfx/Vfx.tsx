@@ -133,10 +133,10 @@ export function Vfx() {
       direction.copy(p.vel).normalize();
       o.rotation.set(p.age * 7, p.age * 12, p.age * 5);
       o.position.copy(p.renderPos);
-      put(size, color.set(look.color).multiplyScalar(3));
+      put(size * 0.72, color.set(look.color).multiplyScalar(1.7));
       if (n < MAX - remaining) {
         o.rotation.set(0, 0, 0);
-        put(size * 0.92, color.set("#fff4c9").multiplyScalar(3.5));
+        put(size * 0.34, color.set(look.color).multiplyScalar(5));
       }
       for (let j = 1; j <= (low ? 1 : 5) && n < MAX - remaining; j++) {
         o.position.copy(p.renderPos).addScaledVector(direction, -j * size * 0.82);
