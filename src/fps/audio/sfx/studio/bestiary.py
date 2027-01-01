@@ -1,4 +1,7 @@
+from crypt import DEAD, KINDS, speak
+
 import numpy as np
+
 from acoustics import (
     RATE,
     add,
@@ -6,7 +9,6 @@ from acoustics import (
     band,
     blank,
     blast,
-    bolt,
     burst,
     clock,
     grit,
@@ -23,12 +25,8 @@ from acoustics import (
 
 SPECIES = {
     "ascua": (116, 0.92, 0.8, 31, 1, 0.45),
-    "astilla": (191, 1.26, 0.55, 17, 1.14, 0.70),
     "puas": (372, 1.41, 0.33, 58, 0.92, 0.63),
-    "caldera": (52, 0.60, 1.27, 14, 1.52, 0.92),
-    "cria": (579, 1.77, 0.31, 0, 0.52, 0.28),
     "acechador": (97, 0.89, 1.34, 0, 1.09, 0.54),
-    "escudo": (85, 0.77, 0.65, 9, 1.13, 0.85),
     "bombardero": (74, 0.74, 0.49, 23, 1.48, 1.10),
     "invocador": (146, 1.01, 0.22, 0, 1.71, 1.25),
     "coloso": (39, 0.41, 1.11, 7, 2.26, 1.35),
@@ -45,6 +43,17 @@ CALLS = {
     "spawn": (-21, 0.48, [0.53, 0.76, 1.05], [0.08, 0.36, 0.65]),
 }
 
+BOOST = {"coloso": 3, "caldera": 1, "cria": -3, "guerrero": 1}
+
+
+def cues():
+    for kind in [*SPECIES, *KINDS]:
+        for action, (db, *_) in CALLS.items():
+            yield f"{kind}.{action}", db + BOOST.get(kind, 0)
+    for kind in DEAD:
+        yield f"{kind}.step", -27
+    yield "sacerdote.attack.raise", -13
+
 
 def signature(out, kind, action, t, voice, path, jaw):
     sec = len(t) / RATE
@@ -55,15 +64,6 @@ def signature(out, kind, action, t, voice, path, jaw):
         if attack:
             add(out, 0.013, burst(0.26, 360, 5500, 0.052, 0.028), 1.27)
             add(out, 0.071, strike("wood", 271), 0.67)
-    elif kind == "astilla":
-        for j, p in enumerate([0.01, 0.12, 0.21, 0.5, 0.58, 0.64, 0.7]):
-            f = u(760, 1080) * (0.85 + 0.09 * j)
-            add(out, p * sec, strike("wood", f), 0.89)
-            add(out, p * sec + 0.007, strike("stone", f * 2.36), 0.46)
-        if attack:
-            add(out, 0, strike("wood", 219, 0.69), 1.17)
-            add(out, 0.028, burst(0.27, 1800, 10700, 0.039), 1.4)
-            add(out, 0.041, piston(575, 0.042, 7), 0.74)
     elif kind == "puas":
         flutter = phase(shape(t, 44, 67, 54, 82, 61) * (1 + 0.085 * wander(t, 31)))
         wing = (0.34 * air(t, 760, 5400) + 0.8 * air(t, 210, 560)) * np.maximum(0, np.cos(flutter)) ** 3
@@ -71,24 +71,6 @@ def signature(out, kind, action, t, voice, path, jaw):
         if attack:
             add(out, 0, piston(430, 0.069, 4.3), 0.62)
             add(out, 0.013, burst(0.24, 1900, 7100, 0.054, 0.018), 0.88)
-    elif kind == "caldera":
-        add(out, 0.008, unit(band(voice, 43, 183)) * shape(t, 0.16, 0.88, 0.48, 0.12), 0.64)
-        grit(out, 0, sec, 40, 70, 690, 0.67)
-        for d in [0.04, 0.41, 0.76]:
-            add(out, d * sec, strike("stone", u(114, 182), 2), 0.68)
-        if action == "hurt":
-            add(out, 0.015, burst(0.18, 1940, 5100, 0.044, 0.015), 0.52)
-            add(out, 0.024, strike("iron", 397, 1.73), 0.61)
-        if attack:
-            blast(out, 0.002, 0.76, 1.6)
-            grit(out, 0.027, 0.54, 80, 230, 5100, 0.73)
-            add(out, 0.012, strike("stone", 89, 2), 2)
-    elif kind == "cria":
-        for d in [0, 0.36, 0.69]:
-            add(out, sec * d, strike("wood", u(1380, 1890), 0.35), 0.46)
-        if attack:
-            add(out, 0.028, strike("wood", 585), 1.27)
-            add(out, 0.036, burst(0.087, 2400, 9600, 0.009), 0.84)
     elif kind == "acechador":
         breath = air(t, 1040, 6720) * (0.38 + 0.4 * wander(t, 41))
         hiss = shape(t, 0.09, 0.52, 0.74, 0.28, 1, 0)
@@ -98,14 +80,6 @@ def signature(out, kind, action, t, voice, path, jaw):
             for d in [0, 0.032, 0.048]:
                 add(out, d, burst(0.19, 420, 9500, 0.022, 0.007), 0.89)
                 add(out, d, strike("iron", u(1100, 1500), 0.68), 0.38)
-    elif kind == "escudo":
-        add(out, 0.011, strike("iron", 119, 3), 0.66)
-        add(out, 0.027, strike("hide", 116, 1.36), 0.72)
-        bolt(out, sec * 0.32, 0.43, 0.83)
-        if attack:
-            bolt(out, 0.009, 0.84, 0.61)
-            add(out, 0.015, strike("iron", 225, 2.4), 1.7)
-            add(out, 0.029, piston(72, 0.076), 1.93)
     elif kind == "bombardero":
         tuba = phase(shape(t, 56, 89, 156, 113, 81) * (1 + 0.052 * wander(t, 15)))
         add(out, 0, np.tanh(2 * np.sin(tuba + 0.46 * np.sin(0.52 * tuba))) * shape(t, 0.18, 1, 0.46, 0.7, 0.07), 0.77)
@@ -136,6 +110,8 @@ def signature(out, kind, action, t, voice, path, jaw):
 
 
 def creature(kind, action):
+    if kind in KINDS:
+        return speak(kind, action)
     pitch, tract, rasp, flutter, size, tell = SPECIES[kind]
     pitch *= 0.86
     tract *= 0.88
@@ -145,8 +121,6 @@ def creature(kind, action):
     t = clock(sec)
     if kind == "invocador":
         path = np.array(path) ** 0.41
-    if kind == "cria":
-        path = np.array(path) * np.resize([0.72, 1.47], len(path))
     voice = throat(sec, pitch * u(0.89, 1.12), tract * u(0.94, 1.06), path, jaw, rasp, flutter)
     contour = {
         "windup": [0, 0.19, 0.42, 0.54, 1, 0.61],
@@ -157,14 +131,15 @@ def creature(kind, action):
     }.get(action, [0.69, 1, 0.68, 0.42, 0.08])
     out = blank(sec + 0.31)
     articulation = {
-        "cria": [1, 1, 0.02, 0.06, 1, 0.87, 0.11, 0.64, 0.05],
-        "astilla": [1, 0.8, 0.62, 0, 0.31, 1, 0.55, 0.3],
         "acechador": [0.17, 0.12, 0.35, 0.55, 0.19],
-        "escudo": [0.8, 0.84, 0.16, 0.8, 0.93, 0.49],
         "bombardero": [0.32, 0.52, 1, 0.26, 0.93, 0.17],
     }.get(kind, [1, 1])
     add(out, 0, voice * shape(t, *contour) * shape(t, *articulation) * np.minimum(1, (sec - t) * 66))
     signature(out, kind, action, t, voice, path, jaw)
+    if action == "windup":
+        torn = np.tanh(2.5 * unit(out)) * air(clock(len(out) / RATE), 900, 5200)
+        add(out, 0, band(out, 1100, 5200), 3)
+        add(out, 0, torn * np.sqrt(np.mean(out**2)), 0.18)
     if action == "attack":
         add(out, 0, burst(0.18, 220, 2850, 0.053, 0.009), 0.87)
         add(out, 0.027, strike("hide", pitch * 1.37), 0.75)
@@ -175,4 +150,4 @@ def creature(kind, action):
         add(out, 0, burst(sec, 190, 4310, sec * 0.24, 0.004)[::-1], 0.66)
     if kind in ("coloso", "invocador", "acechador"):
         return room(out, "chamber", 0.36)
-    return room(out, "court" if kind in ("escudo", "caldera") else "plaza", 0.29)
+    return room(out, "plaza", 0.29)

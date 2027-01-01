@@ -5,10 +5,12 @@ from pathlib import Path
 import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
-from bestiary import CALLS, SPECIES
+from bestiary import CALLS, KINDS, SPECIES
 from render import BANK, RATE, jobs, rms50
 from scipy.signal import resample_poly, stft
 from scipy.spatial.distance import cdist
+
+EVERY = [*SPECIES, *KINDS]
 
 
 def db(amplitude):
@@ -54,12 +56,12 @@ def voiceprint(path):
 
 
 def distinguish(action):
-    voices = np.array([[voiceprint(p) for p in sorted(BANK.glob(f"{kind}.{action}-*.ogg"))] for kind in SPECIES])
+    voices = np.array([[voiceprint(p) for p in sorted(BANK.glob(f"{kind}.{action}-*.ogg"))] for kind in EVERY])
     hits = 0
     for i in range(4):
         prototypes = np.delete(voices, i, axis=1).mean(1)
         nearest = cdist(voices[:, i], prototypes).argmin(1)
-        hits += (nearest == np.arange(len(SPECIES))).sum()
+        hits += (nearest == np.arange(len(EVERY))).sum()
     return hits
 
 
@@ -89,7 +91,7 @@ if __name__ == "__main__":
     assert expected == set(BANK.glob("*.ogg")) and total <= 12_000_000
     print("bank:", len(expected), "files,", total, "bytes,", round(np.sum(data, axis=0)[0], 2), "seconds")
     print("hottest true peak:", np.max(data, axis=0)[1], "dBTP")
-    print("held-out spectral matches out of 40 per action:", {k: int(distinguish(k)) for k in CALLS})
+    print("held-out spectral matches out of 52 per action:", {k: int(distinguish(k)) for k in CALLS})
     for path in args.mixes:
         metrics = measurements(path)
         print(path.stem, *metrics.round(2))

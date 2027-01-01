@@ -1,6 +1,6 @@
 # Copán sound bank
 
-`index.ts` is the bank's connection to the game. There are 132 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire). The twelve additional registry names reuse files: two defaults and ten species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
+`index.ts` is the bank's connection to the game. There are 161 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire, six for the shotgun). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
 
 ## Audition
 
@@ -44,14 +44,21 @@ The shotgun fires two pulses, opens its throat and works its mechanism at 105/13
 | Voice | Cue to track |
 | --- | --- |
 | Ascua | Chopped hot snarl and ember crackle |
-| Astilla | Uneven accelerating wood and stone ticks |
+| Astilla | Hiss over a wet, fluttering reptile snarl |
 | Púas | Thin pitched cry under beating wings |
-| Caldera | Low furnace rumble and tumbling rock |
-| Cría | Broken high double chirp and tooth snap |
+| Caldera | The lowest animal roar, with rock shifting under it |
+| Cría | Small torn squeal with a snarl under it, needle teeth |
 | Acechador | Inward, reversed breath and claw streaks |
-| Escudo | Two plate resonances and a heavy latch |
+| Escudo | Bull snort, then a bellow from the gut; stone on stone |
 | Bombardero | Inflating sac, wet gurgle and a hollow launch |
 | Invocador | Three differently sized vocal tracts in chorus |
 | Coloso | Two low throats, sub pressure and collapsing masonry |
+| Descarnado | Dry breath and failing vocal cords, loose bones, a jaw snap just before it lunges |
+| Guerrero | A man's war cry, hoarse to breaking; bone heels and an obsidian edge |
+| Sacerdote | Low voices a half step apart, whispering between the words |
+
+`crypt.py` holds the last three and the remade Astilla, Cría, Escudo and Caldera, one function per kind, played on the instruments in `larynx.py`: vocal folds built cycle by cycle, a five-resonance mouth that moves, dry breath and dry bone. The other kinds stay in `bestiary.py`. A kind's wind-up sound must be as long as its `WINDUP` in `src/fps/enemies/`: set it in `TELLS`. `<kind>.attack.<name>` overrides `<kind>.attack` for one attack (`sacerdote.attack.raise`).
+
+Every `.windup` plays 5 dB above its file and carries weight at 1-5 kHz, where the rotary gun leaves room: below 1 kHz a warning disappears under it.
 
 Acoustic references (text, not sampled): [Routh & Maher, short direct firearm impulses](https://eu.montana.edu/rmaher/publications/routh_maher_asa_0516.pdf), [broadband foot–ground responses](https://doi.org/10.1117/12.663978), [irregularities in mammalian voices](https://pmc.ncbi.nlm.nih.gov/articles/PMC11966168/). These inform the onset/reflection split, impact versus friction layers, and subharmonic vocal motion. The renders exaggerate all three for gameplay.
