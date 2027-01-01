@@ -1,71 +1,51 @@
-// Arena locks: builds the barrier colliders, opens the way on, and places the pickups.
+// Arena locks: builds the barrier colliders and places the pickups.
 import { create } from "zustand";
 import { Vector3 } from "three";
 import type { Collider } from "@dimforge/rapier3d-compat";
-import { emit, on } from "../core/events";
+import { emit } from "../core/events";
 import { BARRIER_GROUPS, groundY } from "../core/physics";
 import { phys, type System } from "../core/system";
 import { dropPickup } from "../pickups/pickups";
 import { ARENAS } from "./data";
-import type { Box } from "./types";
+import { PLACES } from "./places";
 
-interface ArenaState {
-  /** The locked arena, or null. */
-  locked: string | null;
-  cleared: string[];
-}
-export const useArenaLock = create<ArenaState>(() => ({ locked: null, cleared: [] }));
+/** The locked arena, or null. */
+export const useArenaLock = create<{ locked: string | null }>(() => ({ locked: null }));
 
-/** The arena to go to (or fight in) now; undefined once all are cleared. */
-export const nextArena = (s: ArenaState) => ARENAS.find((a) => !s.cleared.includes(a.id));
-
-/** Everything that is closed right now. */
-export const closedBoxes = (s: ArenaState): Box[] =>
-  ARENAS.flatMap((a) => [...(s.locked === a.id ? a.barriers : []), ...(s.cleared.includes(a.id) ? [] : a.exits)]);
-
-const colliders = new Map<Box, Collider>();
-function apply() {
-  const now = closedBoxes(useArenaLock.getState());
-  for (const [box, c] of colliders) c.setEnabled(now.includes(box));
-}
+const colliders = new Map<string, Collider[]>();
 
 export function lockArena(id: string) {
   useArenaLock.setState({ locked: id });
-  apply();
+  colliders.get(id)?.forEach((c) => c.setEnabled(true));
   emit("arena:locked", { arena: id });
 }
 export function unlockArena() {
   useArenaLock.setState({ locked: null });
-  apply();
+  for (const list of colliders.values()) list.forEach((c) => c.setEnabled(false));
 }
-on("arena:cleared", ({ arena }) => {
-  useArenaLock.setState((s) => ({ cleared: [...s.cleared, arena] }));
-  apply();
-});
 
 let placed = false;
 export const arenaSystem: System = {
   attach() {
     const { world, rapier } = phys;
-    for (const box of ARENAS.flatMap((a) => [...a.barriers, ...a.exits])) {
-      const [x0, y0, z0, x1, y1, z1] = box;
+    for (const a of ARENAS)
       colliders.set(
-        box,
-        world.createCollider(
-          rapier.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
-            .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-            .setCollisionGroups(BARRIER_GROUPS),
+        a.id,
+        a.barriers.map(([x0, y0, z0, x1, y1, z1]) =>
+          world.createCollider(
+            rapier.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
+              .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+              .setCollisionGroups(BARRIER_GROUPS)
+              .setEnabled(false),
+          ),
         ),
       );
-    }
-    apply();
   },
   detach() {
-    for (const c of colliders.values()) phys.world.removeCollider(c, false);
+    for (const list of colliders.values()) list.forEach((c) => phys.world.removeCollider(c, false));
     colliders.clear();
   },
   reset() {
-    useArenaLock.setState({ cleared: [] });
     unlockArena();
     placed = false;
   },
@@ -73,8 +53,8 @@ export const arenaSystem: System = {
     // Not in reset: finding the ground needs the physics to have stepped once (GameLoop's warm-up).
     if (placed) return;
     placed = true;
-    for (const a of ARENAS)
-      for (const p of a.pickups) {
+    for (const place of PLACES)
+      for (const p of place.pickups) {
         const [x, y, z] = p.at;
         dropPickup(p.kind, p.amount, new Vector3(x, groundY(x, z, y) ?? y, z));
       }

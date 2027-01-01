@@ -77,7 +77,7 @@ function choose(e: Enemy, dist: number) {
 
 export const coloso: EnemyDef = {
   kind: "coloso",
-  maxHealth: 6000,
+  maxHealth: 3600,
   radius: 2.16,
   height: 6.9,
   weak: [

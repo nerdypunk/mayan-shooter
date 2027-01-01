@@ -1,7 +1,8 @@
 import * as T from "three";
 import type { Slab } from "./layout";
 import { random } from "./textures";
-import { OPEN_AREAS, MOUNDS } from "../../../world/siteData";
+import { ARRIVAL, BOUNDS, FIXED_TREES, OPEN_AREAS, PATHS } from "../../../world/siteData";
+import { buildGreybox } from "../../../world/buildGreybox";
 
 type V = T.Vector3;
 const pt = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
@@ -48,10 +49,38 @@ class Batch {
   }
 }
 
+class Grove {
+  tiles = new Map<number, Batch>();
+  quad(...args: Parameters<Batch["quad"]>) {
+    const a = args[0];
+    const id = Math.floor(a.x / 64) + 32 * Math.floor(a.z / 64);
+    let batch = this.tiles.get(id);
+    if (!batch) this.tiles.set(id, (batch = new Batch()));
+    batch.quad(...args);
+  }
+  meshes() {
+    const geometries = Array.from(this.tiles.values(), (batch) => batch.geometry());
+    this.tiles.clear();
+    return geometries;
+  }
+}
+
+function onTrail(x: number, z: number) {
+  return PATHS.some(({ points }) =>
+    points.some(([u, v], i) => {
+      if (!i) return false;
+      const dx = points[i - 1][0] - u,
+        dz = points[i - 1][1] - v;
+      const t = T.MathUtils.clamp(((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz), 0, 1);
+      return (x - u - t * dx) ** 2 + (z - v - t * dz) ** 2 < 25;
+    }),
+  );
+}
+
 export function forest(low: boolean) {
-  const bark = new Batch(),
-    foliage = new Batch(),
-    blades = new Batch(),
+  const bark = new Grove(),
+    foliage = new Grove(),
+    blades = new Grove(),
     crowns: Slab[] = [];
   const r = random(721);
   function limb(a: V, b: V, base: number, top: number, sides: number) {
@@ -110,17 +139,17 @@ export function forest(low: boolean) {
       last = b;
     }
   }
-  function ceiba(x: number, z: number, height: number, radius: number, hero: boolean) {
-    const a = pt(x, -0.2, z),
-      b = pt(x + r() - 0.5, height * 0.34, z + r() - 0.5),
-      c = pt(b.x + r() - 0.5, height * 0.59, b.z + r() - 0.5);
+  function ceiba(x: number, z: number, height: number, radius: number, hero: boolean, y = 0) {
+    const a = pt(x, y - 0.2, z),
+      b = pt(x + r() - 0.5, y + height * 0.34, z + r() - 0.5),
+      c = pt(b.x + r() - 0.5, y + height * 0.59, b.z + r() - 0.5);
     const rad = height * 0.031;
     limb(a, b, rad * 1.58, rad, hero ? 10 : 5);
     limb(b, c, rad, rad * 0.85, hero ? 10 : 5);
     if (hero)
       for (let i = 0; i < 7; i++) {
         const dir = (i * tau) / 7;
-        limb(pt(x + rad * 3 * Math.cos(dir), 0, z + rad * 3 * Math.sin(dir)), b, rad * 0.72, rad * 0.4, 4);
+        limb(pt(x + rad * 3 * Math.cos(dir), y, z + rad * 3 * Math.sin(dir)), b, rad * 0.72, rad * 0.4, 4);
       }
     const shade = 0.48 + r() * 0.62;
     const count = hero ? 9 : low ? 4 : 6;
@@ -130,14 +159,14 @@ export function forest(low: boolean) {
       const reach = (i === 0 ? 0.1 : 0.45 + 0.46 * r()) * radius;
       const tip = pt(
         c.x + reach * Math.cos(angle),
-        height * (0.9 + 0.11 * r()) - reach * 0.18,
+        y + height * (0.9 + 0.11 * r()) - reach * 0.18,
         c.z + reach * Math.sin(angle),
       );
       const elbow = tip.clone().lerp(c, 0.57);
       elbow.y += height * 0.07 * r();
       limb(c, elbow, rad * 0.69, rad * 0.38, hero ? 6 : 4);
       limb(elbow, tip, rad * 0.39, rad * 0.09, 4);
-      const w = radius * (0.24 + r() * 0.15);
+      const w = radius * ((hero ? 0.24 : 0.43) + r() * 0.15);
       crowns.push([tip.x, tip.y, tip.z, w * 2, w, w * 2]);
       for (let j = 0; j < (hero ? (low ? 6 : 12) : low ? 2 : 4); j++) {
         const p = pt(tip.x + (r() - 0.5) * w * 1.4, tip.y + (r() - 0.5) * w * 0.7, tip.z + (r() - 0.5) * w * 1.4);
@@ -169,22 +198,77 @@ export function forest(low: boolean) {
       }
     }
   }
-  for (const [x, z, h, w] of trees) ceiba(x, z, h, w, true);
-  const ring = random(453);
-  for (let i = 0; i < (low ? 68 : 126); i++) {
-    const angle = ring() * tau,
-      dist = 34 + ring() * 61;
-    const x = 37 + Math.cos(angle) * dist,
-      z = 167 + Math.sin(angle) * dist * 1.24;
-    if (OPEN_AREAS.some(([x0, z0, x1, z1]) => x > x0 - 2 && z > z0 - 2 && x < x1 + 2 && z < z1 + 2)) continue;
-    if (
-      MOUNDS.some(
-        ({ center, size }) => Math.abs(center[0] - x) < size[0] / 2 + 3 && Math.abs(center[1] - z) < size[1] / 2 + 3,
-      )
-    )
-      continue;
-    ceiba(x, z, 10 + ring() * 19, 4 + ring() * 7, false);
+  const { shapes, monuments } = buildGreybox();
+  const solids = shapes.filter((s) => !s.carve && s.size[1] > 0);
+  function surface(x: number, z: number, pad = 0) {
+    let y = 0;
+    for (const s of solids) {
+      if (Math.abs(s.position[0] - x) > s.size[0] * 0.5 + pad || Math.abs(s.position[2] - z) > s.size[2] * 0.5 + pad)
+        continue;
+      if (s.erode || s.rotation || s.material === "stair" || s.material === "glyph") return -1;
+      y = Math.max(y, s.position[1] + s.size[1] * 0.5);
+    }
+    return y;
   }
+  for (const [x, z, h, w] of trees) {
+    const y = surface(x, z);
+    if (y === 0 || y === 12) ceiba(x, z, h, w, true, y);
+  }
+  for (const {
+    position: [x, z],
+    kind,
+  } of FIXED_TREES) {
+    const y = surface(x, z);
+    if (y >= 0) ceiba(x, z, kind === "ceiba" ? 31 : 23, 13, true, y);
+  }
+  const ring = random(453);
+  const { minX, minZ, maxX, maxZ } = BOUNDS;
+  const spacing = low ? 14 : 11;
+  for (let j = minZ - 17; j < maxZ + 16; j += spacing)
+    for (let i = minX - 42; i < maxX + 16; i += spacing) {
+      const x = i + ring() * spacing * 0.9,
+        z = j + ring() * spacing * 0.9;
+      const edge = Math.max(minX - x, x - maxX, minZ - z, z - maxZ);
+      const east = x > 146 && z > 219;
+      if (x < minX && z > ARRIVAL.minZ - 3 && z < ARRIVAL.maxZ + 3 && x > ARRIVAL.minX - 4) continue;
+      const height = 11 + ring() * 19 + 4 * Math.sin(x * 0.07 + z * 0.05);
+      const radius = height * (0.33 + ring() * 0.18);
+      if (edge < 0 && !east) {
+        if (
+          ring() > (edge > -34 ? 0.72 : 0.36) ||
+          OPEN_AREAS.some(([x0, z0, x1, z1]) => x > x0 - 2 && z > z0 - 2 && x < x1 + 2 && z < z1 + 2)
+        )
+          continue;
+        if (onTrail(x, z) || monuments.some((m) => Math.hypot(m.position[0] - x, m.position[2] - z) < 4)) continue;
+      }
+      if (surface(x, z, 2) !== 0) continue;
+      ceiba(x, z, height, radius, false);
+      const dense = east || edge > 0;
+      for (let k = 0; k < (dense ? 9 : 3); k++) {
+        const p = pt(x + (r() - 0.5) * 9, 0, z + (r() - 0.5) * 9);
+        const w = (dense ? 1.6 : 0.52) + r() * (dense ? 3.6 : 1.2);
+        p.y = w * 0.58;
+        spray(p, w, w * 0.85, r() * tau, 0.72);
+        spray(p, w, w * 0.82, r() * tau, 0.83);
+      }
+    }
+  for (let j = minZ - 120; j < maxZ + 120; j += 10)
+    for (let i = minX - 120; i < maxX + 120; i += 10) {
+      const x = i + ring() * 10,
+        z = j + ring() * 10;
+      const edge = Math.max(minX - x, x - maxX, minZ - z, z - maxZ);
+      if (edge < 16 || (x < minX && x > ARRIVAL.minX - 10 && z > ARRIVAL.minZ - 9 && z < ARRIVAL.maxZ + 9)) continue;
+      const hill = 1.1 + 0.32 * Math.sin(0.051 * x + 0.016 * z) + 0.27 * Math.sin(0.047 * z - 0.024 * x);
+      const h = 15 + ring() * 15 + hill * (edge - 16) * 0.27;
+      const w = 7 + ring() * 7;
+      const angle = ring() * tau;
+      const tone = 0.27 + ring() * 0.53;
+      for (let k = 0; k < 2; k++) {
+        const a = angle + k * Math.PI * 0.5;
+        spray(pt(x, h, z), w, 5 + ring() * 5, a, tone);
+        spray(pt(x, h * 0.43, z), w, h * 0.68, a, 0.3);
+      }
+    }
   function tuft(x: number, y: number, z: number, s: number, flower: boolean) {
     const tone = 0.45 + r() * 0.55;
     for (let j = 0; j < (low ? 6 : 11); j++) {
@@ -317,5 +401,18 @@ export function forest(low: boolean) {
       }
     }
   }
-  return { bark: bark.geometry(), foliage: foliage.geometry(), blades: blades.geometry(), crowns };
+  for (let i = 0; i < (low ? 1550 : 3750); i++) {
+    const x = minX + ring() * (maxX - minX),
+      z = minZ + ring() * (maxZ - minZ);
+    const y = surface(x, z);
+    if (y < 0 || (y > 0 && y < 1) || (onTrail(x, z) && ring() < 0.86)) continue;
+    const size = 0.093 + ring() * 0.22;
+    const count = y > 0 ? 4 : 2;
+    for (let j = 0; j < count; j++) {
+      const u = x + ring() * 0.84,
+        v = z + ring() * 0.84;
+      if (surface(u, v) === y) tuft(u, y, v, size, ring() < 0.02);
+    }
+  }
+  return { bark: bark.meshes(), foliage: foliage.meshes(), blades: blades.meshes(), crowns };
 }

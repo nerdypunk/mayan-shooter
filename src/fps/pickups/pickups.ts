@@ -4,15 +4,24 @@ import { emit } from "../core/events";
 import { useView } from "../core/session";
 import { clock, type System } from "../core/system";
 import { giveArmor, giveHealth, player, PLAYER_FEET } from "../player/player";
+import { isPower, startPower, type PowerKind } from "./powers";
 import { giveAmmo } from "../weapons/arsenal";
 import { weaponById } from "../weapons/registry";
 
 /** What it does when touched; returns what was used (0 = leave it there). */
+const power = (kind: PowerKind) => () => {
+  startPower(kind);
+  return 1;
+};
 export const PICKUP_EFFECTS = {
   health: (amount: number) => giveHealth(amount),
   armor: (amount: number) => giveArmor(amount),
   /** Fraction of the maximum (0..1), for every owned weapon. */
   ammo: (amount: number) => giveAmmo(amount),
+  jaguar: power("jaguar"),
+  jade: power("jade"),
+  eclipse: power("eclipse"),
+  blacksun: power("blacksun"),
 };
 export type PickupKind = keyof typeof PICKUP_EFFECTS;
 
@@ -36,6 +45,8 @@ const PULL_SPEED = 16;
 const PULL_DELAY = 0.35;
 
 function useful(kind: PickupKind) {
+  // Powers are never pulled in: taking one is a decision.
+  if (isPower(kind)) return false;
   const v = useView.getState();
   if (kind === "health") return v.health < v.maxHealth;
   if (kind === "armor") return v.armor < v.maxArmor;

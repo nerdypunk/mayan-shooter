@@ -2,7 +2,6 @@ import * as T from "three";
 import { buildGreybox } from "../../../world/buildGreybox";
 import { BLOCKS, PATHS, MOUNDS } from "../../../world/siteData";
 import { boxBlocks, erodedTop, REGION } from "../../../voxel/voxelWorld";
-import { ARENAS } from "../../arenas/data";
 import { fieldBounds } from "../../lighting/probe";
 import { random } from "./textures";
 import type { FireSite } from "../../lighting/Fires";
@@ -95,7 +94,7 @@ export function masonry() {
       continue;
     }
     const glyph = s.material === "glyph";
-    blocks.push([x, y, z, w, h, d, glyph ? 1.48 : 1]);
+    blocks.push([x, y, z, w, h, d, glyph ? 1.48 : w > 4 && d > 4 ? 1.23 : 1]);
     if (h >= 1.2 && w > 4 && d > 4) {
       blocks.push([x, y + h / 2 - 0.29, z, w + 0.2, 0.16, d + 0.2, 0.73]);
       blocks.push([x, y + h / 2 - 0.108, z, w + 0.28, 0.2, d + 0.28, 1.12]);
@@ -190,7 +189,6 @@ export function visibility(blocks: Slab[], crowns: Slab[]) {
       data[p * 4 + 1] = Math.max(0, above);
     }
   const trails = PATHS.map(({ points, width }) => ({ points, width }));
-  for (const a of ARENAS) trails.push({ points: a.approach.map(([x, , z]) => [x, z]), width: 4.1 });
   trails.push(
     {
       points: [

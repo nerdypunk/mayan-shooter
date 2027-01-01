@@ -9,6 +9,8 @@ import "./fps/core/devtools";
 import { useSession } from "./fps/core/session";
 import { STEP } from "./fps/core/system";
 import { EnemyVisuals } from "./fps/creatures/EnemyVisuals";
+import { SurvivalHud } from "./fps/encounters/SurvivalHud";
+import { SurvivalVisuals } from "./fps/encounters/SurvivalVisuals";
 import { Hud } from "./fps/hud/Hud";
 import { TitleCamera } from "./fps/hud/TitleCamera";
 import { LightingRig } from "./fps/lighting/LightingRig";
@@ -46,7 +48,7 @@ export default function Game() {
         flat
         dpr={level === "low" ? 0.72 : [1, 1.25]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
-        camera={{ fov: tour ? 54 : 72, near: 0.07, far: 410 }}
+        camera={{ fov: tour ? 54 : 72, near: 0.07, far: 820 }}
       >
         <PerformanceMonitor
           // Ignore the first seconds (shader compile + level load hitch).
@@ -73,6 +75,7 @@ export default function Game() {
           {!tour && <ArenaVisuals />}
           <EnemyVisuals />
           <PickupVisuals />
+          <SurvivalVisuals />
           <Vfx />
           <ViewmodelRig />
           <WorldReady onVisible={() => setVisible(true)} />
@@ -82,6 +85,7 @@ export default function Game() {
       </Canvas>
       {!tour && <Hud ready={visible} progress={visible ? 1 : 0} />}
       <FrameTime />
+      {!tour && <SurvivalHud />}
       <GameAudio />
     </>
   );

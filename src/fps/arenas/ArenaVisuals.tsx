@@ -1,13 +1,20 @@
-// What the arenas draw on top of the stone: the fields that close the portals (red while fighting,
-// ember when the way on hasn't been earned yet) and the jade trail to the next arena.
+// What the arenas draw on top of the stone: the field of a closed barrier, and the
+// jade trail that shows the way (`showTrail`).
 import { useMemo, useRef } from "react";
+import { create } from "zustand";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { shared } from "../../voxel/material";
 import { groundY } from "../core/physics";
 import { clock } from "../core/system";
-import { closedBoxes, nextArena, useArenaLock } from "./arenaSystem";
-import type { ArenaDef, Box } from "./types";
+import { useArenaLock } from "./arenaSystem";
+import { ARENAS } from "./data";
+import type { Point } from "./places";
+import type { Box } from "./types";
+
+const useTrail = create<{ points: Point[] | null }>(() => ({ points: null }));
+/** Draws the way along these points (`routeTo` in places.ts makes them), or nothing. Call it when the way changes, not every frame. */
+export const showTrail = (points: Point[] | null) => useTrail.setState({ points });
 
 /** Height of the field that is drawn; the collider goes on above it. */
 const FIELD_HEIGHT = 5.5;
@@ -56,7 +63,7 @@ function Field({ box: [x0, y0, z0, x1, , z1] }: { box: Box }) {
 }
 
 const SPACING = 3;
-const MAX_MARKS = 64;
+const MAX_MARKS = 200;
 
 /** A stepped arrowhead lying on the ground, pointing to -z, in 0.2 m squares. */
 function arrowGeometry() {
@@ -75,10 +82,10 @@ function arrowGeometry() {
 }
 
 /** Marks every few metres along the way, each lying on whatever is under it. */
-function marks(arena: ArenaDef) {
+function marks(points: Point[]) {
   const up = new THREE.Vector3(0, 1, 0);
   const out: THREE.Matrix4[] = [];
-  const pts = arena.approach.map((p) => new THREE.Vector3(...p));
+  const pts = points.map((p) => new THREE.Vector3(...p));
   let left = 0;
   for (let i = 0; i < pts.length - 1; i++) {
     const dir = pts[i + 1].clone().sub(pts[i]);
@@ -100,7 +107,7 @@ function marks(arena: ArenaDef) {
   return out;
 }
 
-function Trail({ arena }: { arena: ArenaDef }) {
+function Trail({ points }: { points: Point[] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const placed = useRef(false);
   const geometry = useMemo(arrowGeometry, []);
@@ -128,7 +135,7 @@ function Trail({ arena }: { arena: ArenaDef }) {
     // The ground can only be found once the physics has stepped, and the clock waits for that.
     if (placed.current || !ref.current || clock.time === 0) return;
     placed.current = true;
-    const list = marks(arena);
+    const list = marks(points);
     list.forEach((m, i) => ref.current!.setMatrixAt(i, m));
     ref.current.count = list.length;
     ref.current.instanceMatrix.needsUpdate = true;
@@ -137,14 +144,14 @@ function Trail({ arena }: { arena: ArenaDef }) {
 }
 
 export function ArenaVisuals() {
-  const state = useArenaLock();
-  const next = nextArena(state);
+  const locked = useArenaLock((s) => s.locked);
+  const points = useTrail((s) => s.points);
   return (
     <>
-      {closedBoxes(state).map((box) => (
+      {ARENAS.find((a) => a.id === locked)?.barriers.map((box) => (
         <Field key={box.join()} box={box} />
       ))}
-      {next && !state.locked && <Trail key={next.id} arena={next} />}
+      {points && points.length > 1 && <Trail key={points.join()} points={points} />}
     </>
   );
 }

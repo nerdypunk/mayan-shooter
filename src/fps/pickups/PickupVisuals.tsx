@@ -9,6 +9,10 @@ const COLORS: Record<PickupKind, THREE.Color> = {
   health: new THREE.Color("#3ddc84"),
   armor: new THREE.Color("#4aa8ff"),
   ammo: new THREE.Color("#ffb02e"),
+  jaguar: new THREE.Color("#ff8a1f"),
+  jade: new THREE.Color("#2ff0a0"),
+  eclipse: new THREE.Color("#8a6bff"),
+  blacksun: new THREE.Color("#ff3b2e"),
 };
 const MAX = 160;
 
