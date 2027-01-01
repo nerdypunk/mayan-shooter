@@ -147,3 +147,6 @@ export class Puffs {
     this.mesh.dispose();
   };
 }
+
+/** One pool for everybody: shots, explosions, mist, embers of the landing marks. */
+export const puffs = new Puffs();

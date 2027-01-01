@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Puffs } from "./puffs";
+import { Gore } from "./gore/Gore";
+import { puffs } from "./puffs";
 import { on } from "../core/events";
 import { projectiles } from "../core/projectiles";
 import { getPhase } from "../core/session";
@@ -25,22 +26,27 @@ interface Trace {
   age: number;
 }
 const TRACE_LIFE = 0.085;
-const RINGS = 12;
 
 /** Shared with the landing marks so their embers and smoke live in the same pool. */
-export const puffs = new Puffs();
+export { puffs };
+
+/** A splinter of stone: no two corners alike, never a cube. */
+const splinter = new THREE.IcosahedronGeometry(0.62, 0);
+{
+  const p = splinter.getAttribute("position");
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const k = 0.72 + 0.28 * Math.sin(x * 9 + y * 5 + z * 7);
+    p.setXYZ(i, x * k, y * k * 0.6, z * k * 1.5);
+  }
+}
 
 export function Vfx() {
-  const cubes = useRef<THREE.InstancedMesh>(null);
+  const chips = useRef<THREE.InstancedMesh>(null);
   const lines = useRef<THREE.InstancedMesh>(null);
-  const rings = useRef<THREE.InstancedMesh>(null);
   const low = useQualityLevel() === "low";
   const bits = useMemo<Bit[]>(() => [], []);
   const traces = useMemo<Trace[]>(() => [], []);
-  const waves = useMemo(
-    () => Array.from({ length: RINGS }, () => ({ pos: new THREE.Vector3(), age: 1, radius: 0 })),
-    [],
-  );
   const direction = useMemo(() => new THREE.Vector3(), []);
   const o = useMemo(() => new THREE.Object3D(), []);
   const color = useMemo(() => new THREE.Color(), []);
@@ -73,21 +79,7 @@ export function Vfx() {
       on("hit:world", ({ point, normal }) =>
         burst(point, normal, 9, 3.4, 0.045, ["#8a6a4c", "#5b4a42", "#2c2422"], 0.4, false),
       ),
-      on("hit:enemy", ({ point, normal }) => {
-        burst(point, normal, 10, 3.6, 0.035, ["#4d0508", "#2a0305", "#5a080b"], 0.5, false);
-        puffs.throw(point, 1, 0.5, 0.2, "#56060a", 0, 0.32, 0.75);
-      }),
-      on("enemy:died", ({ pos }) => {
-        // Blood and tar, low and heavy. Nothing that shines.
-        burst(pos.clone().setY(pos.y + 1), null, 46, 4.6, 0.075, ["#4a0407", "#1d0203", "#330305", "#0c0506"], 0.95, false);
-        burst(pos.clone().setY(pos.y + 0.6), null, 16, 2.2, 0.16, ["#22070a", "#120405"], 0.7, false);
-        puffs.throw(pos.clone().setY(pos.y + 1), 7, 2.4, 0.55, "#5a0609", 0, 0.8, 0.7);
-      }),
       on("explosion", ({ point, radius }) => {
-        const wave = waves.reduce((a, b) => (a.age > b.age ? a : b));
-        wave.age = 0;
-        wave.pos.copy(point);
-        wave.radius = radius;
         burst(point, null, 30, radius * 2.6, 0.06, ["#2b1a14", "#120c0b", "#4a2413"], 0.8, false);
         puffs.throw(point, 8, radius * 1.1, radius * 0.5, "#2a1c16", 0, 1.1, 0.6);
         puffs.throw(point, 12, radius * 1.9, radius * 0.42, "#c2440f", 1, 0.55, 0.9);
@@ -99,18 +91,16 @@ export function Vfx() {
       on("session:reset", () => {
         bits.length = traces.length = 0;
         puffs.clear();
-        for (const w of waves) w.age = 1;
       }),
     ];
     return () => off.forEach((f) => f());
-  }, [bits, traces, waves, low]);
+  }, [bits, traces, low]);
 
   useFrame(({ camera }, delta) => {
     const dt = getPhase() === "playing" ? Math.min(delta, 0.05) : 0;
-    const c = cubes.current;
+    const c = chips.current;
     const t = lines.current;
-    const r = rings.current;
-    if (!c || !t || !r) return;
+    if (!c || !t) return;
     puffs.begin(dt, camera);
     let n = 0;
     const put = (size: number, col: THREE.Color) => {
@@ -119,7 +109,6 @@ export function Vfx() {
       c.setMatrixAt(n, o.matrix);
       c.setColorAt(n++, col);
     };
-    o.rotation.set(0, 0, 0);
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i];
       b.age += dt;
@@ -130,6 +119,7 @@ export function Vfx() {
       b.vel.y -= 14 * dt;
       b.pos.addScaledVector(b.vel, dt);
       o.position.copy(b.pos);
+      o.rotation.set(b.size * 90 + b.age * 11, i + b.age * 7, 0);
       if (n < MAX) put(b.size * (1 - (b.age / b.life) ** 2), b.color);
     }
     for (const p of projectiles) {
@@ -176,30 +166,14 @@ export function Vfx() {
     }
     t.count = n;
     t.instanceMatrix.needsUpdate = true;
-
-    n = 0;
-    for (const wave of waves) {
-      if (wave.age >= 0.24) continue;
-      const k = wave.age / 0.24;
-      o.position.copy(wave.pos);
-      o.quaternion.copy(camera.quaternion);
-      o.scale.setScalar(wave.radius * (1 - 0.88 * (1 - k) ** 3));
-      o.updateMatrix();
-      r.setMatrixAt(n, o.matrix);
-      r.setColorAt(n++, color.set("#ff8c3d").multiplyScalar(0.26 * (1 - k) ** 2));
-      wave.age += dt;
-    }
-    r.count = n;
-    r.instanceMatrix.needsUpdate = true;
-    if (r.instanceColor) r.instanceColor.needsUpdate = true;
   }, FRAME.visuals);
 
   return (
     <>
-      <instancedMesh ref={cubes} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <boxGeometry />
+      <instancedMesh ref={chips} args={[splinter, undefined, MAX]} frustumCulled={false}>
         <meshBasicMaterial />
       </instancedMesh>
+      <Gore />
       <primitive object={puffs.mesh} />
       <instancedMesh ref={lines} args={[undefined, undefined, 32]} frustumCulled={false}>
         <boxGeometry />
@@ -210,10 +184,6 @@ export function Vfx() {
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
-      </instancedMesh>
-      <instancedMesh ref={rings} args={[undefined, undefined, RINGS]} frustumCulled={false}>
-        <ringGeometry args={[0.86, 1, 48]} />
-        <meshBasicMaterial transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
       </instancedMesh>
     </>
   );
