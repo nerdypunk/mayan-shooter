@@ -42,8 +42,8 @@ function makeCourt(low: boolean) {
   plant(trees.blades, mats.grass, low ? 32 : 58);
   plant(trees.foliage, mats.crown, low ? 310 : 485);
   const [chips, grass, ferns, heaps] = groundCover(textures.field, trees.grass, trees.fern, low, blocks);
-  for (const stones of [chips, heaps]) plant(stones, mats.chips, low ? 18 : 40);
-  for (const plants of [grass, ferns]) plant(plants, mats.cover, low ? 18 : 40);
+  for (const stones of [chips, heaps]) plant(stones, mats.chips, low ? 15 : 31);
+  for (const plants of [grass, ferns]) plant(plants, mats.cover, low ? 15 : 31);
   return {
     group,
     update(p: T.Vector3) {
@@ -53,7 +53,7 @@ function makeCourt(low: boolean) {
         v.mesh.visible = d < v.reach;
         // Far tiles draw a part of their plants: they were scattered at random, so any part covers the tile.
         const g = v.mesh.geometry as T.InstancedBufferGeometry;
-        if (v.full) g.instanceCount = Math.ceil(v.full * (d < 21 ** 2 ? 1 : d < 34 ** 2 ? 0.55 : 0.3));
+        if (v.full) g.instanceCount = Math.ceil(v.full * (d < 16 ** 2 ? 1 : d < 25 ** 2 ? 0.42 : 0.19));
       }
     },
     register: () => registerLighting(textures.field.image.data as Uint8Array, sources),
