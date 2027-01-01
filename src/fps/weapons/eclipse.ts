@@ -13,7 +13,7 @@ export const eclipse: WeaponDef = {
   automatic: true,
   interval: 1.1,
   ammo: { start: 8, max: 20, perShot: 1 },
-  kick: { back: 0.13, roll: 0.03 },
+  kick: { back: 0.14, roll: 0.035 },
   fire({ origin, dir, muzzle }) {
     const aim = raycast(origin, dir, RANGE, SHOT_FILTER);
     // Leaves from the barrel toward the crosshair, unless the barrel pokes through a wall or the target is at arm's length.

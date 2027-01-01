@@ -18,6 +18,11 @@ const COOL = 2;
 
 const TIGHT = 0.006;
 const LOOSE = 0.034;
+/** Extra looseness per round while the trigger stays down; it fades in RECOVER seconds after release. */
+const BLOOM = 0.12;
+const RECOVER = 0.2;
+
+let bloom = 0;
 
 export const serpiente: WeaponDef = {
   id: "serpiente",
@@ -30,7 +35,10 @@ export const serpiente: WeaponDef = {
   step({ trigger, dt }) {
     const s = weaponLive;
     s.spin = Math.min(1, Math.max(0, s.spin + (trigger ? dt / SPIN_UP : -dt / SPIN_DOWN)));
-    if (!trigger) s.heat = Math.max(0, s.heat - dt / COOL);
+    if (!trigger) {
+      s.heat = Math.max(0, s.heat - dt / COOL);
+      bloom = Math.max(0, bloom - dt / RECOVER);
+    }
   },
   currentInterval() {
     const k = (weaponLive.spin - FIRST_ROUND) / (1 - FIRST_ROUND);
@@ -40,13 +48,14 @@ export const serpiente: WeaponDef = {
     const s = weaponLive;
     hitscan({
       origin,
-      dir: spread(dir, TIGHT + (LOOSE - TIGHT) * s.heat),
+      dir: spread(dir, TIGHT + (LOOSE - TIGHT) * Math.min(1, s.heat + bloom)),
       range: 200,
       damage: s.heat >= HOT ? 13 : 9,
       cause: "serpiente",
-      knockback: 0.7,
+      knockback: 1.2,
       traceFrom: muzzle,
     });
     s.heat = Math.min(1, s.heat + 1 / ROUNDS_TO_HOT);
+    bloom = Math.min(1, bloom + BLOOM);
   },
 };
