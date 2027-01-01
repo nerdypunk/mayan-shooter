@@ -130,9 +130,13 @@ function buildStair(g: Greybox, m: Mound, s: Stair) {
   const w = s.width / 2;
   const lift = BLOCK * 0.6;
   const runOut = run * (1 + lift / H);
+  // Cut off flush with the terrace: a lip up there stops a runner at the top of the steep stairs.
+  const flush = (run * lift) / H;
   const pts = [
-    P(-0.6, -w, H + lift),
-    P(-0.6, w, H + lift),
+    P(flush, -w, H),
+    P(flush, w, H),
+    P(-0.6, -w, H),
+    P(-0.6, w, H),
     P(-0.6, -w, 0),
     P(-0.6, w, 0),
     P(runOut, -w, 0),

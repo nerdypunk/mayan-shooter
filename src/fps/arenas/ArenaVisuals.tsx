@@ -13,7 +13,7 @@ import type { Point } from "./places";
 import type { Box } from "./types";
 
 const useTrail = create<{ points: Point[] | null }>(() => ({ points: null }));
-/** Draws the way along these points (`routeTo` in places.ts makes them), or nothing. Call it when the way changes, not every frame. */
+/** Draws the way along these points, or nothing. Call it when the way changes, not every frame. */
 export const showTrail = (points: Point[] | null) => useTrail.setState({ points });
 
 /** Height of the field that is drawn; the collider goes on above it. */
