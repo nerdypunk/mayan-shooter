@@ -14,7 +14,7 @@ let worker: Worker | null = null;
 function store(b: Baked) {
   if (!mixer || !music) waiting.push(b);
   else if ("sound" in b) mixer.addSound(b.sound, b.takes);
-  else music.addStem(b.stem, b.channels);
+  else music.add(b);
 }
 
 /** Downloads every recorded file at once; each name switches over from the synthesized sound as it arrives. */
@@ -53,7 +53,7 @@ export function unlockAudio() {
   if (!mixer) {
     const ctx = new AudioContext({ latencyHint: "interactive" });
     const m = (mixer = new Mixer(ctx));
-    music = new Music(m);
+    music = new Music(m, (track) => worker?.postMessage(track));
     const apply = () => {
       const { volume, musicVolume } = useSettings.getState();
       // Squared: the slider feels even from end to end.
