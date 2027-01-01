@@ -61,7 +61,7 @@ def signature(out, kind, action, t, voice, path, jaw):
             add(out, p * sec, strike("wood", f), 0.89)
             add(out, p * sec + 0.007, strike("stone", f * 2.36), 0.46)
         if attack:
-            add(out, 0, strike("brass", 1410, 0.8), 0.87)
+            add(out, 0, strike("wood", 219, 0.69), 1.17)
             add(out, 0.028, burst(0.27, 1800, 10700, 0.039), 1.4)
             add(out, 0.041, piston(575, 0.042, 7), 0.74)
     elif kind == "puas":
@@ -100,7 +100,7 @@ def signature(out, kind, action, t, voice, path, jaw):
                 add(out, d, strike("iron", u(1100, 1500), 0.68), 0.38)
     elif kind == "escudo":
         add(out, 0.011, strike("iron", 119, 3), 0.66)
-        add(out, 0.027, strike("brass", 263, 1.57), 0.43)
+        add(out, 0.027, strike("hide", 116, 1.36), 0.72)
         bolt(out, sec * 0.32, 0.43, 0.83)
         if attack:
             bolt(out, 0.009, 0.84, 0.61)
@@ -120,10 +120,10 @@ def signature(out, kind, action, t, voice, path, jaw):
             choir = throat(sec, f * u(0.98, 1.02), scale, path, jaw, 0.16)
             add(out, d, choir * shape(t, 0.13, 0.86, 0.62, 1, 0.03), 0.58)
         if attack:
-            add(out, 0, strike("brass", 409, 2.3), 0.69)
+            add(out, 0, strike("hide", 79, 2.3), 1.09)
             add(out, 0.05, burst(0.42, 1460, 12000, 0.092, 0.003), 0.65)
             for d in [0.09, 0.134, 0.17]:
-                add(out, d, strike("brass", u(1300, 1600), 0.42), 0.29)
+                add(out, d, burst(0.12, 175, 1570, 0.022), 0.42)
     elif kind == "coloso":
         add(out, 0.042, throat(sec, 62, 0.64, path, jaw, 1.31, 19) * shape(t, 0.3, 1, 0.48, 0.92, 0), 0.54)
         add(out, 0, air(t, 32, 83) * shape(t, 0.12, 1, 0.68, 0.28, 0.02), 0.84)
@@ -137,6 +137,9 @@ def signature(out, kind, action, t, voice, path, jaw):
 
 def creature(kind, action):
     pitch, tract, rasp, flutter, size, tell = SPECIES[kind]
+    pitch *= 0.86
+    tract *= 0.88
+    rasp += 0.14
     _, duration, path, jaw = CALLS[action]
     sec = tell if action == "windup" else duration * size * u(0.9, 1.1)
     t = clock(sec)
@@ -172,4 +175,4 @@ def creature(kind, action):
         add(out, 0, burst(sec, 190, 4310, sec * 0.24, 0.004)[::-1], 0.66)
     if kind in ("coloso", "invocador", "acechador"):
         return room(out, "chamber", 0.36)
-    return room(out, "court" if kind in ("escudo", "caldera") else "plaza", 0.22)
+    return room(out, "court" if kind in ("escudo", "caldera") else "plaza", 0.29)

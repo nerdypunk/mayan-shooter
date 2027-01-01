@@ -50,14 +50,13 @@ const ring = (out: Samples, gain: number, seconds: number, spread = 1) => mix(ou
 
 /** Stone, obsidian and jade knocking together. */
 function clack(out: Samples, rand: () => number, at: number, freq: number, gain: number) {
-  tone(out, { at, len: 0.05, freq: [freq, freq * 0.8], gain, decay: 0.012, fm: { ratio: 2.76, depth: [1.6, 0.2] } });
-  noise(out, { at, len: 0.03, rand, type: "band", freq: freq * 1.7, q: 1.5, gain: gain * 0.9, decay: 0.008 });
+  noise(out, { at, len: 0.052, rand, freq: [Math.min(940, freq), 95], gain, decay: 0.013 });
+  noise(out, { at, len: 0.03, rand, type: "band", freq: 241, q: .7, gain: gain * 1.4, decay: 0.009 });
 }
-/** A struck bar or bell of jade. */
-function chime(out: Samples, at: number, freq: number, gain: number, decay: number) {
-  tone(out, { at, len: decay * 4, freq, gain, decay });
-  tone(out, { at, len: decay * 2, freq: freq * 2.76, gain: gain * 0.35, decay: decay * 0.4 });
-  tone(out, { at, len: decay, freq: freq * 5.4, gain: gain * 0.15, decay: decay * 0.15 });
+function rubble(out: Samples, at: number, seed: number, gain: number, decay: number) {
+  const rand = random(Math.round(seed * 101));
+  noise(out, { at, len: .14, rand, freq: [860, 75], gain, decay: Math.min(.029, decay) });
+  noise(out, { at: at + .007, len: .16, rand, freq: 140, gain: gain * 2, decay: .039 });
 }
 /** Conch trumpet: a breathy note that bends up into pitch. */
 function conch(out: Samples, rand: () => number, at: number, len: number, freq: number, gain: number) {
@@ -102,7 +101,7 @@ const kinds: Record<string, Recipe> = {
   // ASTILLA, the shooter: a jade serpent. Hiss, rattle and glass.
   "astilla.spawn": { db: ENEMY_DB, len: 1, make: (o, r) => {
     noise(o, { len: 0.8, rand: r, type: "band", freq: [900, 5200], q: 1, gain: 0.5, attack: 0.2, decay: 0.3 });
-    [0.1, 0.2, 0.3].forEach((at, i) => chime(o, at, [523, 740, 988][i], 0.3, 0.16));
+    [0.1, 0.2, 0.3].forEach((at, i) => rubble(o, at, [523, 740, 988][i], 0.3, 0.16));
     ring(o, 0.6, 0.9);
   } },
   "astilla.idle": { db: -26, len: 0.6, takes: 3, make: (o, r) => {
@@ -115,20 +114,20 @@ const kinds: Record<string, Recipe> = {
   "astilla.attack": { db: -14, len: 0.45, takes: 2, make: (o, r) => {
     noise(o, { len: 0.3, rand: r, type: "band", freq: [6000, 900], q: 1, gain: 0.9, decay: 0.07 });
     tone(o, { len: 0.25, freq: [1500, 260], wave: "saw", gain: 0.4, decay: 0.07 });
-    chime(o, 0.01, 1180 + r() * 90, 0.3, 0.08);
+    rubble(o, 0.01, 1180 + r() * 90, 0.3, 0.08);
   } },
   "astilla.hurt": { db: -19, len: 0.25, takes: 3, make: (o, r) => {
-    chime(o, 0, 820 + r() * 500, 0.5, 0.04);
+    rubble(o, 0, 820 + r() * 500, 0.5, 0.04);
     noise(o, { len: 0.18, rand: r, type: "band", freq: [5200, 2200], q: 1.2, gain: 0.6, decay: 0.05 });
   } },
   "astilla.stagger": { db: -15, len: 0.95, make: (o, r) => {
     throat(o, r, { len: 0.8, pitch: [520, 190], f1: [1500, 800], f2: [4200, 2400], rough: 0.6, breath: 1.2, decay: 0.4 });
-    for (let i = 0; i < 6; i++) chime(o, i * 0.07, 1500 - i * 130, 0.2, 0.05);
+    for (let i = 0; i < 6; i++) rubble(o, i * 0.07, 1500 - i * 130, 0.2, 0.05);
   } },
   "astilla.death": { db: -14, len: 1.3, takes: 2, make: (o, r) => {
     noise(o, { len: 0.5, rand: r, type: "band", freq: [6000, 1200], q: 0.9, gain: 0.8, decay: 0.16 });
     tone(o, { len: 0.4, freq: [700, 90], wave: "saw", gain: 0.3, decay: 0.14 });
-    for (let i = 0; i < 16; i++) chime(o, 0.02 + r() ** 2 * 0.6, 700 + r() * 2600, 0.24, 0.03 + r() * 0.06);
+    for (let i = 0; i < 16; i++) rubble(o, 0.02 + r() ** 2 * 0.6, 700 + r() * 2600, 0.24, 0.03 + r() * 0.06);
     ring(o, 0.4, 0.8);
   } },
 
@@ -215,8 +214,8 @@ export const SOUNDS = {
     noise(o, { len: 0.9, rand: r, freq: [11000, 160], gain: 1, decay: 0.12 });
     tone(o, { len: 0.7, freq: [880, 55], wave: "saw", gain: 0.5, decay: 0.16, fm: { ratio: 1.41, depth: [1.5, 0.1] } });
     drive(o, 2.6);
-    chime(o, 0.02, 392, 0.25, 0.3);
-    chime(o, 0.02, 554, 0.2, 0.35);
+    rubble(o, 0.02, 392, 0.25, 0.3);
+    rubble(o, 0.02, 554, 0.2, 0.35);
     ring(o, 0.4, 1.4, 1.35);
     clack(o, r, 0.62, 380, 0.4);
     clack(o, r, 0.74, 560, 0.35);
@@ -236,17 +235,18 @@ export const SOUNDS = {
 
   // Feedback: short and high, so they read through gunfire.
   "hit.enemy": { db: -18, len: 0.09, takes: 3, make: (o, r) => {
-    tone(o, { len: 0.06, freq: [1750, 1250], wave: "tri", gain: 0.7, decay: 0.015 });
+    noise(o, { len: .08, rand: r, freq: [339, 97], gain: 1.2, decay: .02 });
     noise(o, { len: 0.07, rand: r, freq: [3200, 700], gain: 0.7, decay: 0.015 });
   } },
   "hit.kill": { db: -14, len: 0.4, make: (o, r) => {
     noise(o, { len: 0.1, rand: r, freq: [4200, 500], gain: 0.8, decay: 0.02 });
-    tone(o, { len: 0.2, freq: [420, 105], wave: "square", gain: 0.3, decay: 0.05 });
-    chime(o, 0.035, 1318, 0.4, 0.07);
+    tone(o, { len: .18, freq: [145, 43], gain: .94, decay: .043 });
+    rubble(o, .009, 73, .89, .036);
   } },
   "hit.weak": { db: -15, len: 0.35, takes: 2, make: (o, r) => {
     noise(o, { len: 0.08, rand: r, freq: [6000, 900], gain: 0.8, decay: 0.018 });
-    chime(o, 0, 1760, 0.5, 0.06);
+    rubble(o, 0, 97, .86, .06);
+    rubble(o, .033, 81, .65, .031);
   } },
   "hit.world": { db: -26, len: 0.12, takes: 4, make: (o, r) => {
     clack(o, r, 0, 900 + r() * 1100, 0.6);
@@ -269,7 +269,7 @@ export const SOUNDS = {
     slam(o, r, 0, 1, 210);
     for (let i = 0; i < 7; i++) noise(o, { at: i * 0.016 + r() * 0.01, len: 0.03, rand: r, type: "band", freq: 700 + r() * 1800, q: 1.3, gain: 0.9, decay: 0.01 });
     drive(o, 1.8);
-    [146.8, 220, 293.7].forEach((f) => chime(o, 0.05, f * 2, 0.22, 0.2));
+    [146.8, 220, 293.7].forEach((f) => rubble(o, 0.05, f * 2, 0.22, 0.2));
     ring(o, 0.3, 0.8);
   } },
   "melee.swing": { db: -20, len: 0.25, takes: 2, make: (o, r) => noise(o, { len: 0.22, rand: r, type: "band", freq: (k) => 500 + 1700 * Math.sin(k * Math.PI), q: 1.3, gain: 1, attack: 0.06 }) },
@@ -278,10 +278,10 @@ export const SOUNDS = {
   "tool.use": { db: -13, len: 1, make: (o, r) => {
     noise(o, { len: 0.4, rand: r, type: "band", freq: [700, 4800], q: 1, gain: 0.8, decay: 0.14 });
     tone(o, { len: 0.35, freq: [180, 720], wave: "saw", gain: 0.3, decay: 0.16 });
-    [587, 784, 988, 1175].forEach((f, i) => chime(o, 0.06 + i * 0.045, f, 0.35, 0.14));
+    [587, 784, 988, 1175].forEach((f, i) => rubble(o, 0.06 + i * 0.045, f, 0.35, 0.14));
     ring(o, 0.35, 0.7);
   } },
-  "tool.ready": { db: -20, len: 0.6, make: (o) => [587, 880].forEach((f, i) => chime(o, i * 0.09, f, 0.5, 0.13)) },
+  "tool.ready": { db: -20, len: 0.6, make: (o) => [587, 880].forEach((f, i) => rubble(o, i * 0.09, f, 0.5, 0.13)) },
 
   // Player.
   "player.step": { db: -31, len: 0.12, takes: 6, make: (o, r) => {
@@ -307,7 +307,7 @@ export const SOUNDS = {
     throat(o, r, { len: 0.26, pitch: [175, 120], f1: [750, 560], f2: [1250, 1050], rough: 0.3, breath: 0.35, attack: 0.008, decay: 0.1 });
   } },
   "player.armor": { db: -15, len: 0.35, takes: 3, make: (o, r) => {
-    chime(o, 0, 620 + r() * 240, 0.6, 0.06);
+    rubble(o, 0, 620 + r() * 240, 0.6, 0.06);
     clack(o, r, 0, 980, 0.8);
     tone(o, { len: 0.16, freq: [170, 70], gain: 0.8, decay: 0.05 });
   } },
@@ -324,15 +324,15 @@ export const SOUNDS = {
   }) },
 
   // Pickups: one shape, three materials.
-  "pickup.health": { db: -18, len: 0.6, make: (o) => [392, 587, 784].forEach((f, i) => chime(o, i * 0.055, f, 0.5, 0.11)) },
+  "pickup.health": { db: -18, len: 0.6, make: (o) => [392, 587, 784].forEach((f, i) => rubble(o, i * 0.055, f, 0.5, 0.11)) },
   "pickup.armor": { db: -18, len: 0.5, make: (o, r) => {
     clack(o, r, 0, 700, 0.6);
-    [440, 659].forEach((f, i) => chime(o, 0.02 + i * 0.08, f, 0.5, 0.1));
+    [440, 659].forEach((f, i) => rubble(o, 0.02 + i * 0.08, f, 0.5, 0.1));
   } },
   "pickup.ammo": { db: -19, len: 0.35, make: (o, r) => [0, 0.05, 0.1].forEach((at, i) => clack(o, r, at, 900 + i * 330, 0.8)) },
   "pickup.weapon": { db: -14, len: 1.2, make: (o, r) => {
     slam(o, r, 0, 0.5, 120);
-    [293.7, 440, 587, 880].forEach((f, i) => chime(o, 0.04 + i * 0.07, f, 0.4, 0.22));
+    [293.7, 440, 587, 880].forEach((f, i) => rubble(o, 0.04 + i * 0.07, f, 0.4, 0.22));
     ring(o, 0.3, 0.8);
   } },
 
@@ -353,19 +353,19 @@ export const SOUNDS = {
   } },
   "arena.clear": { db: -12, len: 2.8, make: (o, r) => {
     noise(o, { len: 1.2, rand: r, type: "band", freq: [110, 320], q: 1, gain: 0.8, attack: 0.3, decay: 0.4 });
-    [0, 0.14, 0.28, 0.5].forEach((at, i) => chime(o, at, [293.7, 440, 587, 740][i], 0.5, 0.35));
+    [0, 0.14, 0.28, 0.5].forEach((at, i) => rubble(o, at, [293.7, 440, 587, 740][i], 0.5, 0.35));
     conch(o, r, 0.5, 1.2, 293.7, 0.4);
     ring(o, 0.5, 1.5, 1.3);
   } },
   victory: { db: -11, len: 4.6, make: (o, r) => {
     slam(o, r, 0, 0.8);
     [[0, 146.8], [0.45, 220], [0.9, 293.7], [1.35, 370]].forEach(([at, f], i) => conch(o, r, at, i === 3 ? 2.4 : 0.5, f, 0.55));
-    [587, 740, 880, 1175].forEach((f, i) => chime(o, 1.4 + i * 0.09, f, 0.3, 0.5));
+    [587, 740, 880, 1175].forEach((f, i) => rubble(o, 1.4 + i * 0.09, f, 0.3, 0.5));
     ring(o, 0.5, 1.8, 1.4);
   } },
 
   "ui.move": { db: -30, len: 0.06, make: (o, r) => clack(o, r, 0, 1500, 0.6) },
-  "ui.press": { db: -22, len: 0.25, make: (o, r) => { clack(o, r, 0, 520, 0.9); chime(o, 0.01, 587, 0.25, 0.05); } },
+  "ui.press": { db: -22, len: 0.25, make: (o, r) => { clack(o, r, 0, 520, 0.9); rubble(o, 0.01, 587, 0.25, 0.05); } },
 
   ...kinds,
 } satisfies Record<string, Recipe>;
@@ -381,6 +381,7 @@ export function bakeSound(name: string): Samples[] {
     const out = silence(s.len);
     s.make(out, random(hash(name) + take * 7919), take);
     filter(out, "high", 28);
+    filter(out, "low", 1200);
     crush(out, 12, 1);
     const fade = Math.min(out.length, 320);
     for (let i = 0; i < fade; i++) out[out.length - 1 - i] *= i / fade;

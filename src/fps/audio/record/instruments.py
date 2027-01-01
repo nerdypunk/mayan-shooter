@@ -192,7 +192,7 @@ def drum(kind, take):
     x = wash * env(t, 0.00063, length * 0.22) + 0.075 * metal
     x *= 0.9 + 0.083 * wander(t, 45)
     if kind == "ride":
-        y = strike("brass", u(827, 929), 0.61)
+        y = strike("hide", u(170, 265), .59)
         x[: len(y)] += 0.73 * y
     return fade(eq(sat(x, 0.93), 4500, 1.81, -2.4), 0.0002)
 
