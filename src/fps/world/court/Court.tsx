@@ -27,13 +27,14 @@ function makeCourt(low: boolean) {
   }
   for (const batch of zones.values()) group.add(instances(batch, mats.stone));
   group.add(instances([[25, -0.1, 160, 660, 0.2, 760]], mats.soil));
-  const vegetation: { mesh: T.Mesh; reach: number; center: T.Vector3 }[] = [];
+  const vegetation: { mesh: T.Mesh; reach: number; center: T.Vector3; full: number }[] = [];
   function plant(tiles: T.BufferGeometry[], material: T.Material, range: number) {
     for (const geometry of tiles) {
       const mesh = new T.Mesh(geometry, material);
       if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const { center, radius } = geometry.boundingSphere!;
-      vegetation.push({ mesh, center, reach: (range + radius) ** 2 });
+      const full = geometry instanceof T.InstancedBufferGeometry ? geometry.instanceCount : 0;
+      vegetation.push({ mesh, center, reach: (range + radius) ** 2, full });
       group.add(mesh);
     }
   }
@@ -47,7 +48,13 @@ function makeCourt(low: boolean) {
     group,
     update(p: T.Vector3) {
       mats.update(p);
-      for (const v of vegetation) v.mesh.visible = p.distanceToSquared(v.center) < v.reach;
+      for (const v of vegetation) {
+        const d = p.distanceToSquared(v.center);
+        v.mesh.visible = d < v.reach;
+        // Far tiles draw a part of their plants: they were scattered at random, so any part covers the tile.
+        const g = v.mesh.geometry as T.InstancedBufferGeometry;
+        if (v.full) g.instanceCount = Math.ceil(v.full * (d < 21 ** 2 ? 1 : d < 34 ** 2 ? 0.55 : 0.3));
+      }
     },
     register: () => registerLighting(textures.field.image.data as Uint8Array, sources),
     dispose() {

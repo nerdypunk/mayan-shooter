@@ -28,7 +28,7 @@ export const escudo: EnemyDef = {
   staggerBelow: 60,
   staggerTime: 3.5,
   spawnTime: 0.8,
-  dyingTime: 1,
+  dyingTime: 1.7,
   guard(e, facing, splash) {
     if (splash) return 1.75;
     if (facing > 0.3) return 1.6;

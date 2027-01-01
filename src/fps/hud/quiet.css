@@ -1,0 +1,115 @@
+/* The final pass over the fight HUD. One typeface, upright, two sizes; white for facts and red only for danger.
+   No panels, frets, slants or glows: the numbers sit straight on the picture, held by a soft shade at the edges. */
+.fps-hud { --bone: #f2efe9; --dim: #f2efe999; --hot: #f2efe9; --ember: #e8622c; --jade: #6fd3b4; --soft: 0 0 calc(1 * var(--u)) #000a, 0 calc(1 * var(--u)) calc(5 * var(--u)) #000b; }
+.fps-fight .fps-fret, .fps-fight .fps-numeral, .fps-fight .count { display: none; }
+.fps-fight::before { content: ""; position: absolute; inset: auto 0 0 0; height: 24%; background: linear-gradient(0deg, #0000008c, #0000); }
+.fps-fight::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 13%; background: linear-gradient(180deg, #00000070, #0000); }
+.fps-fight > * { z-index: 1; }
+
+.fps-corner { bottom: calc(36 * var(--u)); }
+.fps-corner.left { left: calc(48 * var(--u)); }
+.fps-corner.right { right: calc(48 * var(--u)); }
+.fps-corner::before, .fps-corner::after, .fps-vitals::before, .fps-vitals::after, .fps-ammo::before, .fps-ammo::after { display: none; }
+.fps-corner .tilt, .fps-corner.right .tilt { transform: none; align-items: flex-end; gap: calc(30 * var(--u)); }
+.fps-big { font: 600 calc(58 * var(--u)) / 0.78 "Barlow Condensed", sans-serif; letter-spacing: -0.01em; text-shadow: var(--soft); }
+.fps-cells { height: calc(3 * var(--u)); clip-path: none; background: #ffffff2e; }
+.fps-cells::after { display: none; }
+.fps-cells .ghost { background: #ffffff8c; }
+.fps-cells.health { --c: var(--bone); }
+.fps-vitals { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: end; gap: calc(12 * var(--u)) calc(14 * var(--u)); padding: 0; }
+.fps-vitals .fps-big { min-width: 0; text-align: left; }
+.fps-vitals .col { display: contents; }
+.fps-vitals .armor { width: auto; gap: calc(6 * var(--u)); padding-bottom: calc(1 * var(--u)); color: var(--jade); }
+.fps-vitals .armor .fps-cells { display: none; }
+.fps-vitals .armor .fps-icon { width: calc(13 * var(--u)); height: calc(13 * var(--u)); stroke: none; }
+.fps-vitals .armor b { font: 600 calc(25 * var(--u)) / 0.8 "Barlow Condensed", sans-serif; text-shadow: var(--soft); }
+.fps-vitals .armor.none { visibility: hidden; }
+.fps-vitals > .col > .health { grid-column: 1 / 3; width: calc(190 * var(--u)); }
+.fps-vitals.low .health { --c: var(--alarm); }
+.fps-vitals.low :is(.fps-big, .count) { animation: none; }
+.fps-vitals.low .fps-warn { display: none; }
+
+.fps-tool { padding: 0; gap: calc(8 * var(--u)); }
+.fps-tool .gem, .fps-tool.ready .gem { rotate: none; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border: 0; border-radius: 50%; animation: none; box-shadow: none; background: conic-gradient(#ffffffd9 var(--fill), #ffffff2e 0); -webkit-mask: none; mask: none; }
+.fps-tool .gem::before { content: ""; grid-area: 1 / 1; width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-radius: 50%; background: #17130fd9; }
+.fps-tool .gem .fps-icon, .fps-tool.ready .gem .fps-icon { grid-area: 1 / 1; z-index: 1; rotate: none; width: calc(13 * var(--u)); height: calc(13 * var(--u)); fill: var(--bone); stroke: none; }
+.fps-tool em, .fps-tool .pips { display: none; }
+.fps-tool:not(.ready) { opacity: 0.55; }
+.fps-tool kbd, .fps-tool.ready kbd { min-width: 0; height: auto; padding: 0; border: 0; background: none; clip-path: none; color: var(--dim); font: 600 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; text-shadow: var(--soft); }
+
+.fps-ammo { display: grid; justify-items: end; gap: calc(11 * var(--u)); padding: 0; }
+.fps-ammo .fps-big { order: -1; min-width: 0; text-align: right; }
+.fps-ammo .col { width: calc(130 * var(--u)); padding: 0; gap: calc(9 * var(--u)); }
+.fps-ammo .fps-cells { order: -1; height: calc(3 * var(--u)); --c: var(--bone); }
+.fps-ammo .fps-mark { display: none; }
+.fps-ammo .name { font: 600 calc(13 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.08em; color: var(--dim); text-shadow: var(--soft); }
+.fps-ammo.low .fps-big, .fps-ammo.out .fps-big, .fps-ammo.out .name { color: var(--alarm); }
+
+.fps-switch { right: 0; bottom: calc(104 * var(--u)); gap: calc(9 * var(--u)); translate: 0; }
+.fps-switch li, .fps-switch li.on { width: auto; height: auto; padding: 0; gap: calc(12 * var(--u)); background: none; clip-path: none; color: var(--bone); opacity: 0.5; text-shadow: var(--soft); }
+.fps-switch li.on { opacity: 1; }
+.fps-switch li.missing { display: none; }
+.fps-switch .fps-mark { display: none; }
+.fps-switch .nm, .fps-switch li.on .nm { font: 600 calc(16 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.04em; }
+.fps-switch .slot { order: 3; width: auto; font: 600 calc(13 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--dim); }
+.fps-switch b { font: 600 calc(18 * var(--u)) / 1 "Barlow Condensed", sans-serif; min-width: 2em; text-align: right; }
+
+.fps-survival { padding-top: calc(20 * var(--u)); width: calc(520 * var(--u)); }
+.fps-survival::before, .fps-survival::after { display: none; }
+.fps-survival .row { height: auto; align-items: baseline; gap: calc(26 * var(--u)); }
+.fps-survival .clock { min-width: calc(96 * var(--u)); gap: 0; }
+.fps-survival .clock b, .fps-survival.ahead .clock b { font: 600 calc(36 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--bone); text-shadow: var(--soft); }
+.fps-survival .clock small, .fps-survival .clock i { display: none; }
+.fps-survival .side { width: calc(130 * var(--u)); height: auto; align-items: baseline; gap: calc(6 * var(--u)); font: 600 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.04em; text-transform: none; text-shadow: var(--soft); }
+.fps-survival .side b, .fps-survival .side.kills b { font: 600 calc(20 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--bone); min-width: 0; }
+.fps-survival .night { width: calc(96 * var(--u)); height: calc(10 * var(--u)); gap: 0; }
+.fps-survival .night em, .fps-survival .night .sun { display: none; }
+.fps-survival .night .bar { height: calc(2 * var(--u)); background: #ffffff33; }
+.fps-survival .night .bar::after { background: var(--alarm); }
+.fps-survival .under { position: static; }
+.fps-survival .under.xp { position: absolute; top: calc(42 * var(--u)); left: calc(50% + 74 * var(--u)); height: auto; gap: calc(5 * var(--u)); align-items: baseline; letter-spacing: 0; text-shadow: var(--soft); }
+.fps-survival .under.xp b, .fps-survival .under.xp em { font: 600 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--dim); }
+.fps-survival .under.chain { position: absolute; top: calc(42 * var(--u)); right: calc(50% + 74 * var(--u)); height: auto; opacity: 0; text-shadow: var(--soft); }
+.fps-survival .under.chain.on { opacity: 1; }
+.fps-survival .under.chain em, .fps-survival .under.chain i { display: none; }
+.fps-survival .under.chain b, .fps-survival .under.chain.hot b, .fps-survival .under.chain.rage b { font: 600 calc(20 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--bone); }
+.fps-survival .under.chain.rage b { color: var(--alarm); }
+.fps-survival .move { background: none; clip-path: none; animation: none; color: var(--alarm); font: 600 calc(18 * var(--u)) / 1 "Barlow Condensed", sans-serif !important; letter-spacing: 0.04em; text-transform: none; text-shadow: var(--soft); }
+
+.fps-goal .pin { width: calc(9 * var(--u)); height: calc(9 * var(--u)); left: calc(-4.5 * var(--u)); top: calc(-4.5 * var(--u)); border: 0; background: var(--bone); animation: none; box-shadow: 0 0 calc(4 * var(--u)) #000c; }
+.fps-goal .way { background: var(--bone); width: calc(14 * var(--u)); height: calc(9 * var(--u)); left: calc(-7 * var(--u)); top: calc(-22 * var(--u)); transform-origin: 50% calc(22 * var(--u)); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.fps-goal p { top: calc(11 * var(--u)); padding: 0 !important; background: none; clip-path: none; gap: calc(3 * var(--u)); text-shadow: var(--soft); letter-spacing: 0.02em; text-transform: none; }
+.fps-goal p span, .fps-goal p em { display: none; }
+.fps-goal p b { font: 600 calc(17 * var(--u)) / 1 "Barlow Condensed", sans-serif; }
+.fps-goal p u { color: var(--dim); font: 600 calc(13 * var(--u)) / 1 "Barlow Condensed", sans-serif; }
+
+.fps-powers { left: calc(48 * var(--u)); top: auto; bottom: calc(132 * var(--u)); }
+.fps-powers li { width: calc(190 * var(--u)); height: auto; padding: 0 0 calc(7 * var(--u)); background: none; clip-path: none; letter-spacing: 0.02em; text-transform: none; text-shadow: var(--soft); color: var(--bone); animation: none !important; }
+.fps-powers .fps-icon { display: none; }
+.fps-powers b { font: 600 calc(18 * var(--u)) / 1 "Barlow Condensed", sans-serif; }
+.fps-powers li::after { height: calc(2 * var(--u)); background: var(--bone); }
+
+.fps-boss { top: calc(92 * var(--u)); width: calc(440 * var(--u)); }
+.fps-boss .bar { transform: none; height: calc(5 * var(--u)); background: #00000080; box-shadow: none; }
+.fps-boss .bar .marks { display: none; }
+.fps-boss .fill { background: #c3182a; }
+.fps-boss p { order: -1; font: 600 calc(17 * var(--u)) / 1 "Barlow Condensed", sans-serif !important; letter-spacing: 0.06em; text-transform: none; text-shadow: var(--soft); }
+
+.fps-banner { top: calc(150 * var(--u)); gap: calc(6 * var(--u)); }
+.fps-banner::before, .fps-banner .rule { display: none; }
+.fps-banner .fps-struck { --face: var(--bone); font: 400 calc(40 * var(--u)) / 1.1 "Anton", sans-serif; letter-spacing: 0.03em; }
+.fps-banner .fps-struck::before, .fps-banner .fps-struck::after { display: none; }
+.fps-banner .fps-struck, .fps-banner .fps-struck > span { background: none; color: var(--bone); -webkit-text-fill-color: var(--bone); filter: none; text-shadow: var(--soft); }
+.fps-banner.last .fps-struck > span { color: var(--alarm); -webkit-text-fill-color: var(--alarm); }
+.fps-banner .sub { order: -1; font: 600 calc(15 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.06em; text-indent: 0; text-transform: none; color: var(--dim); text-shadow: var(--soft); }
+
+.fps-xp b, .fps-xp:is(.hot, .rage, .weak, .finisher, .goal) b { font: 600 calc(21 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--bone); text-shadow: var(--soft); }
+.fps-xp.rage b { color: #ff6a58; }
+.fps-xp i, .fps-xp:is(.weak, .finisher) i { font: 600 calc(13 * var(--u)) / 1 "Barlow Condensed", sans-serif; color: var(--dim); text-shadow: var(--soft); }
+.fps-hitmark.kill .o { stroke-width: 4; }
+.fps-hitmark.kill .i { stroke-width: 2.4; stroke: #e3283a; }
+.fps-hitmark .i { stroke-width: 2; }
+.fps-hitmark .o { stroke-width: 3.6; stroke: #07060a8c; }
+.fps-hitmark .fine { display: none; }
+.fps-torn { opacity: 0; filter: saturate(0.8); scale: 0.7; }
+.fps-cracks { display: none; }

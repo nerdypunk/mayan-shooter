@@ -30,7 +30,6 @@ const world = new Matrix4();
 const tint = new Color();
 const amber = new Color(0xff9b15), white = new Color(0xfff9ca), red = new Color(0xff3821);
 const viscera = [new Color(clot), new Color(raw), new Color(muscle), new Color(0x390511)];
-const spark = new Color(0xff3e08);
 
 export function twitch(t: number) {
   return Math.sin(t * 43) * Math.pow(Math.max(0, Math.sin(t * 3.6 + .92 * Math.sin(t * 1.7))), 14);
@@ -162,17 +161,31 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
         temp.scale.setScalar(stretch);
         world.scale(temp.scale);
       }
-      if (burst || (hitAge < .38 && broken)) {
+      // Death: the body drops where it stood, limb by limb, and only a third of it tears loose.
+      const torn = burst > 0 && !b.glow && i % 3 === 1 && b.size < 9;
+      if (burst && !torn) {
+        const v = world.elements;
+        const drop = Math.max(0, burst - (i % 6) * .025);
+        const fallen = Math.max(.05 + width * .18 + (i % 5) * .035, v[13] - 11 * drop * drop);
+        const spread = 1 + .32 * smooth(.05, .5, burst);
+        const slump = v[13] > 0 ? fallen / v[13] : 1;
+        v[12] *= spread;
+        v[14] *= spread;
+        // Flattens as it lands.
+        const flat = 1 - .55 * smooth(.15, .6, burst) * (1 - Math.min(1, slump));
+        v[1] *= flat; v[5] *= flat; v[9] *= flat;
+        v[13] = fallen;
+      } else if (torn || (hitAge < .38 && broken)) {
         const age = burst || hitAge * 2.6;
         const angle = i * 2.39996;
-        const radius = (1 - (1 - age) ** 5) * (.23 + i % 11 * .18) * (burst ? 1 : .48);
-        const size = 1 - smooth(.32 + (i % 5) * .08, 1, age);
+        const radius = (1 - (1 - age) ** 3) * (.3 + i % 7 * .17) * (burst ? 1 : .48);
         const v = world.elements;
-        const y = Math.max(.033 * size, v[13] + age * (1 + i % 9 - age * 15));
+        const y = Math.max(.04, v[13] + age * (1.6 + i % 4 * .8 - age * 13));
         temp.position.set(v[12] + radius * Math.sin(angle), y, v[14] + radius * Math.cos(angle));
-        temp.rotation.set(y * angle, age * 8, angle);
-        const fragment = size * scale * (.35 + i % 7 * .31) * (burst ? 1 : .46);
-        temp.scale.set(fragment, fragment * (i % 3 ? 1.38 : 3.1), fragment * .72);
+        const spin = Math.min(age, .45) * 7;
+        temp.rotation.set(spin * (i % 2 ? 1 : -1) + angle, spin, angle);
+        const chunk = scale * (.7 + i % 5 * .3) * (burst ? 1 : .46);
+        temp.scale.set(chunk, chunk * (i % 3 ? 1.2 : 2), chunk * .8);
         temp.updateMatrix();
         world.copy(temp.matrix);
       }
@@ -181,14 +194,19 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
       mesh.setMatrixAt(index, world);
       tint.copy(b.color);
       if (b.glow) tint.lerp(white, load * .025).multiplyScalar(.89 + load * 1.36 + strike);
-      if (burst && !b.glow && i % 5) tint.copy(i % 13 ? viscera[i % 4] : spark);
+      if (burst) {
+        // The fire inside goes out first; what is left is meat and ash.
+        if (b.glow) tint.multiplyScalar(Math.max(.02, 1 - burst * 4.5));
+        else if (torn) tint.copy(viscera[i % 4]).multiplyScalar(.55);
+        else tint.lerp(viscera[3], .5 * smooth(0, .3, burst)).multiplyScalar(1 - .6 * smooth(.1, .7, burst));
+      }
       if (stun) tint.lerp(b.glow ? white : amber, pulse * (b.glow ? 1 : .68)).multiplyScalar(1 + pulse);
       if (flinch) tint.lerp(red, flinch * .68);
-      if (flash) tint.lerp(white, flash * (state === "death" ? .24 : .74));
+      if (flash && state !== "death") tint.lerp(white, flash * .4);
       mesh.setColorAt(index, tint);
       const row = (input.probeRow ?? 0) + (world.elements[13] > (input.center ?? 0) ? 1 : 0);
-      const fade = Math.max(b.part.userData.dissolve ?? 0, (input.fade ?? 0) * (b.glow ? .32 : 1));
-      finish.setXYZW(index, b.finish, b.glow || (burst && i % 13 === 0) ? 1.42 : .12, row, fade);
+      const fade = Math.max(smooth(.72, 1, burst), b.part.userData.dissolve ?? 0, (input.fade ?? 0) * (b.glow ? .32 : 1));
+      finish.setXYZW(index, b.finish, b.glow && burst < .2 ? 1.42 : .12, row, fade);
     }
   }
   function begin() { mesh.count = 0; }

@@ -25,7 +25,7 @@ export const caldera: EnemyDef = {
   staggerBelow: 170,
   staggerTime: 4,
   spawnTime: 1,
-  dyingTime: 1,
+  dyingTime: 1.7,
   think(e, dt) {
     const m = e.memory;
     const { dist, rise, clear, dir } = look(e);

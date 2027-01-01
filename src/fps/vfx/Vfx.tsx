@@ -50,6 +50,7 @@ export function Vfx() {
       size: number,
       colors: string[],
       life: number,
+      glow = true,
     ) => {
       for (let i = 0; i < (low ? count / 2 : count) && bits.length < MAX - 120; i++) {
         const vel = new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.4 + Math.random() * 0.6));
@@ -58,7 +59,7 @@ export function Vfx() {
           pos: at.clone(),
           vel,
           size: size * (0.6 + Math.random() * 0.8),
-          color: new THREE.Color(colors[i % colors.length]).multiplyScalar(i % 3 === 0 ? 3 : 1),
+          color: new THREE.Color(colors[i % colors.length]).multiplyScalar(glow && i % 3 === 0 ? 3 : 1),
           life: life * (0.6 + Math.random() * 0.4),
           age: 0,
         });
@@ -66,14 +67,16 @@ export function Vfx() {
     };
     const off = [
       on("hit:world", ({ point, normal }) =>
-        burst(point, normal, 8, 4, 0.055, ["#ffca64", "#af8075", "#433246"], 0.42),
+        burst(point, normal, 9, 3.4, 0.045, ["#8a6a4c", "#5b4a42", "#2c2422"], 0.4, false),
       ),
       on("hit:enemy", ({ point, normal }) =>
-        burst(point, normal, 11, 4.5, 0.08, ["#ff832d", "#811926", "#440f30"], 0.38),
+        burst(point, normal, 14, 3.8, 0.05, ["#4d0508", "#2a0305", "#6d0a0d"], 0.5, false),
       ),
-      on("enemy:died", ({ pos }) =>
-        burst(pos.clone().setY(pos.y + 1.1), null, 30, 6, 0.13, ["#61ffdc", "#382039", "#98413c"], 0.7),
-      ),
+      on("enemy:died", ({ pos }) => {
+        // Blood and tar, low and heavy. Nothing that shines.
+        burst(pos.clone().setY(pos.y + 1), null, 46, 4.6, 0.075, ["#4a0407", "#1d0203", "#330305", "#0c0506"], 0.95, false);
+        burst(pos.clone().setY(pos.y + 0.6), null, 16, 2.2, 0.16, ["#22070a", "#120405"], 0.7, false);
+      }),
       on("explosion", ({ point, radius }) => {
         const wave = waves.reduce((a, b) => (a.age > b.age ? a : b));
         wave.age = 0;

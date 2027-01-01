@@ -37,7 +37,7 @@ export default function Game() {
   const mountedAt = useMemo(() => performance.now(), []);
   const level = useQualityLevel();
   const physicsDebug = useGame((s) => s.physicsDebug);
-  const setAutoLevel = useGame((s) => s.setAutoLevel);
+  const [sharpness, setSharpness] = useState(1.25);
   const playing = useSession((s) => s.phase === "playing");
 
   return (
@@ -45,7 +45,7 @@ export default function Game() {
       <Canvas
         className="game-canvas"
         flat
-        dpr={level === "low" ? 0.72 : [1, 1.25]}
+        dpr={level === "low" ? 0.72 : Math.min(sharpness, Math.max(1, devicePixelRatio))}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         camera={{ fov: tour ? 54 : 72, near: 0.07, far: 820 }}
       >
@@ -55,9 +55,8 @@ export default function Game() {
           iterations={6}
           flipflops={4}
           bounds={(refresh) => [Math.min(40, refresh * 0.7), Math.min(57, refresh * 0.95)]}
-          onDecline={() => performance.now() - mountedAt > 4000 && setAutoLevel("low")}
-          onIncline={() => setAutoLevel("high")}
-          onFallback={() => setAutoLevel("low")}
+          // Slow: draw fewer pixels, never fewer things. Rebuilding the world in the middle of a fight looks like a reload.
+          onDecline={() => performance.now() - mountedAt > 6000 && setSharpness((s) => Math.max(0.7, s - 0.18))}
         />
         <LightingRig locations={fires} />
         <hemisphereLight args={["#e7c9bc", "#75637a", 1.25]} />
@@ -83,7 +82,7 @@ export default function Game() {
         <PerfProbe />
       </Canvas>
       {!tour && <Hud ready={visible} progress={visible ? 1 : 0} />}
-      <FrameTime />
+      {(tour || new URLSearchParams(location.search).has("debug")) && <FrameTime />}
       <GameAudio />
     </>
   );

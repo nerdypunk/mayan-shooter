@@ -43,7 +43,7 @@ export const astilla: EnemyDef = {
   staggerBelow: 40,
   staggerTime: 3,
   spawnTime: 0.7,
-  dyingTime: 1,
+  dyingTime: 1.7,
   think(e, dt) {
     const m = e.memory;
     const { dist, clear, dir } = look(e);

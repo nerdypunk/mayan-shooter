@@ -38,7 +38,7 @@ export const puas: EnemyDef = {
   staggerBelow: 26,
   staggerTime: 3.2,
   spawnTime: 0.6,
-  dyingTime: 1,
+  dyingTime: 1.7,
   think(e, dt) {
     const m = e.memory;
     const { dist, rise, clear, dir } = look(e);

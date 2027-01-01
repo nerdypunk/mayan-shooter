@@ -27,7 +27,7 @@ export const ascua: EnemyDef = {
   staggerBelow: 30,
   staggerTime: 3,
   spawnTime: 0.6,
-  dyingTime: 1,
+  dyingTime: 1.7,
   think(e, dt) {
     const m = e.memory;
     const { dist, rise, clear, dir } = look(e);

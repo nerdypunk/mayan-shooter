@@ -28,6 +28,7 @@ import { Chain, XpBursts, XpTotal } from "./Xp";
 import "./fonts/fonts.css";
 import "./hud.css";
 import "./menus.css";
+import "./quiet.css";
 
 const LAB = new URLSearchParams(location.search).has("hud");
 const Lab = LAB ? lazy(() => import("./lab/Lab")) : null;

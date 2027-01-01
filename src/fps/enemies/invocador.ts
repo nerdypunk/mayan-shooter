@@ -42,7 +42,7 @@ export const invocador: EnemyDef = {
   staggerBelow: 0,
   staggerTime: 0,
   spawnTime: 0.8,
-  dyingTime: 1,
+  dyingTime: 1.7,
   think(e, dt) {
     const m = e.memory;
     const { dist, clear, dir } = look(e);
