@@ -1,4 +1,5 @@
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { BARRIER_GROUPS } from "../fps/core/physics";
 import { ARRIVAL, BOUNDS, EXTRA_WALLS } from "./siteData";
 
 const WALL_H = 60;
@@ -11,7 +12,7 @@ export function Boundary() {
   const hx = (maxX - minX) / 2;
   const hz = (maxZ - minZ) / 2;
   return (
-    <RigidBody type="fixed" colliders={false}>
+    <RigidBody type="fixed" colliders={false} collisionGroups={BARRIER_GROUPS}>
       <CuboidCollider args={[hx + 1, WALL_H, 0.5]} position={[cx, 0, minZ - 0.5]} />
       <CuboidCollider args={[hx + 1, WALL_H, 0.5]} position={[cx, 0, maxZ + 0.5]} />
       {/* West wall, open at the entrance gate. */}

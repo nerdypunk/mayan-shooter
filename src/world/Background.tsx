@@ -2,12 +2,11 @@
 // Minecraft-style block clouds. They live in their own scene with a long-range camera that is
 // drawn first; then the depth buffer is cleared and the world is drawn on top. That keeps
 // depth precision for nearby blocks while showing mountains 15 km away.
-import { use, useMemo } from "react";
+import { use, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
 import { shared } from "../voxel/material";
 import { dayClock, skyTop } from "../game/time";
-import { fulfilCapture } from "../game/camera";
+import { backgroundPass } from "../fps/lighting/passes";
 
 interface Region {
   size: number;
@@ -421,12 +420,11 @@ const skyMaterial = () =>
   });
 
 /**
- * Renders the background scene, clears depth, then renders the world.
- * Takes over R3F's render loop (useFrame priority 1).
+ * The background scene. src/fps/lighting/RenderPipeline.tsx draws it behind the world.
  */
 export function Background() {
   const region = use(regionPromise);
-  const { scene, camera, mountains, clouds, sky } = useMemo(() => {
+  const { scene, camera, clouds, sky } = useMemo(() => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 1, 20, 40000);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(30000, 32, 16), skyMaterial());
@@ -437,36 +435,30 @@ export function Background() {
     const clouds = new THREE.Mesh(buildClouds(), cloudMaterial());
     clouds.frustumCulled = false;
     scene.add(clouds);
-    return { scene, camera, mountains, clouds, sky };
+    return { scene, camera, clouds, sky };
   }, [region]);
 
-  useFrame((state, delta) => {
-    const { gl, camera: main } = state;
-    const cam = main as THREE.PerspectiveCamera;
-    camera.position.copy(cam.position);
-    camera.quaternion.copy(cam.quaternion);
-    if (camera.fov !== cam.fov || camera.aspect !== cam.aspect) {
-      camera.fov = cam.fov;
-      camera.aspect = cam.aspect;
-      camera.updateProjectionMatrix();
-    }
-    sky.position.copy(cam.position);
-    lightU.value = 0.22 + dayClock.daylight * 0.78;
-    nightU.value = dayClock.night;
-    // Venus sits ~40° from the sun along its path: the evening/morning star.
-    const ang = (dayClock.t - 0.25) * Math.PI * 2 + (dayClock.t > 0.5 ? 0.7 : -0.7);
-    venusU.value.set(Math.cos(ang), Math.sin(ang), 0.32).normalize();
-    // Clouds drift slowly with the wind and stay centered around the player.
-    const t = shared.time.value;
-    clouds.position.set(Math.sin(t * 0.0005) * 1200, 0, Math.cos(t * 0.0004) * 300);
-    void delta;
-    void mountains;
-    gl.autoClear = false;
-    gl.clear();
-    gl.render(scene, camera);
-    gl.clearDepth();
-    gl.render(state.scene, cam);
-    fulfilCapture(gl.domElement);
-  }, 1);
+  useEffect(() => {
+    backgroundPass.draw = (gl, cam) => {
+      camera.position.copy(cam.position);
+      camera.quaternion.copy(cam.quaternion);
+      if (camera.fov !== cam.fov || camera.aspect !== cam.aspect) {
+        camera.fov = cam.fov;
+        camera.aspect = cam.aspect;
+        camera.updateProjectionMatrix();
+      }
+      sky.position.copy(cam.position);
+      lightU.value = 0.22 + dayClock.daylight * 0.78;
+      nightU.value = dayClock.night;
+      // Venus sits ~40° from the sun along its path: the evening/morning star.
+      const ang = (dayClock.t - 0.25) * Math.PI * 2 + (dayClock.t > 0.5 ? 0.7 : -0.7);
+      venusU.value.set(Math.cos(ang), Math.sin(ang), 0.32).normalize();
+      // Clouds drift slowly with the wind and stay centered around the player.
+      const t = shared.time.value;
+      clouds.position.set(Math.sin(t * 0.0005) * 1200, 0, Math.cos(t * 0.0004) * 300);
+      gl.render(scene, camera);
+    };
+    return () => void (backgroundPass.draw = null);
+  }, [scene, camera, clouds, sky]);
   return null;
 }

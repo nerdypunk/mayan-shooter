@@ -1,4 +1,4 @@
-import { use, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { use, useMemo, useRef, useSyncExternalStore } from "react";
 import { directorCam } from "../dev/directorCam";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
@@ -78,7 +78,6 @@ function Plants({ groups }: { groups: PlantGroup[] }) {
 /** Block-built site (0.5 m voxels), trees, plants and blocky distant hills, built in a Web Worker. */
 export function VoxelTerrain() {
   const data = use(voxelPromise);
-  const level = useQualityLevel();
   const material = useMemo(() => createBlockMaterial(createBlockTextures(), VARIANTS), []);
   const far = useMemo(() => data.far.map(toGeometry), [data]);
   // Near-field regions stream in (nearest first); geometries are cached per region.
@@ -89,10 +88,6 @@ export function VoxelTerrain() {
     for (let i = nearCache.current.length; i < all.length; i++) nearCache.current.push(toGeometry(all[i]));
     return nearCache.current.slice(0, count);
   }, [count]);
-
-  useEffect(() => {
-    shared.fogDist.value = level === "low" ? 1800 : 3200;
-  }, [level]);
 
   useFrame((_, dt) => {
     shared.time.value += dt;

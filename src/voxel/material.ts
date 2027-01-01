@@ -4,6 +4,9 @@
 import * as THREE from "three";
 import { L } from "./blocks";
 
+/** Dynamic point lights the shaders can take at once (filled by src/fps/lighting/lights.ts). */
+export const MAX_LIGHTS = 8;
+
 /** Uniform objects shared by every material (update once, all materials follow). */
 export const shared = {
   sunDirection: { value: new THREE.Vector3(-0.62, 0.58, 0.52).normalize() },
@@ -24,6 +27,10 @@ export const shared = {
   interiorBMin: { value: new THREE.Vector3() },
   interiorBMax: { value: new THREE.Vector3() },
   torches: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -999, 0)) },
+  /** xyz + radius, and colour × strength. */
+  dynPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -999, 0, 1)) },
+  dynColor: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
+  dynCount: { value: 0 },
 };
 
 const lightingPars = /* glsl */ `
@@ -45,6 +52,22 @@ const lightingPars = /* glsl */ `
   uniform vec3 interiorBMax;
   uniform vec3 torches[8];
   uniform float time;
+  uniform vec4 dynPos[${MAX_LIGHTS}];
+  uniform vec3 dynColor[${MAX_LIGHTS}];
+  uniform int dynCount;
+
+  /** Muzzle flashes, explosions, projectiles: fades to zero at each light's radius. */
+  vec3 dynamicLight(vec3 p, vec3 n) {
+    vec3 l = vec3(0.0);
+    for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+      if (i >= dynCount) break;
+      vec3 d = dynPos[i].xyz - p;
+      float dist = length(d);
+      float k = max(0.0, 1.0 - dist / dynPos[i].w);
+      l += dynColor[i] * k * k * (0.35 + 0.65 * max(0.0, dot(n, d / max(dist, 0.001))));
+    }
+    return l;
+  }
 
   float insideBox(vec3 p, vec3 mn, vec3 mx) {
     // Surfaces sit exactly on the box faces, so the dark zone extends a little past them.
@@ -99,6 +122,7 @@ const lightingPars = /* glsl */ `
     if (inner > 0.0 || distance(worldPos, torches[0]) < 22.0) {
       light = mix(light, hemi * 0.06 * occl, inner) + torchLight(worldPos) * mix(0.35, 1.1, inner) * occl;
     }
+    light += dynamicLight(worldPos, n);
     vec3 c = albedo * light * face;
     // Vivid grade: a touch more saturation and warmth.
     float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -353,6 +377,8 @@ const monumentFragment = /* glsl */ `
   uniform sampler2D map;
   /** Painted stucco that should still read in dark interiors (Rosalila). */
   uniform float glow;
+  /** 0..1 toward white: an enemy that was just hit. */
+  uniform float flash;
   varying vec2 vUv;
   varying vec3 vNormal;
   varying float vDepth;
@@ -364,7 +390,7 @@ const monumentFragment = /* glsl */ `
     if (!gl_FrontFacing) n = -n;
     vec3 c = shade(tex.rgb, n, 1.0, vDepth, vWorld);
     c += tex.rgb * glow * interior(vWorld) * (0.75 + 0.25 * max(n.y, 0.0));
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(mix(c, vec3(1.0), flash), 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -374,7 +400,7 @@ export function createMonumentMaterial(map: THREE.Texture) {
     vertexShader: monumentVertex,
     fragmentShader: monumentFragment,
     lights: true,
-    uniforms: makeUniforms({ map: { value: null }, glow: { value: 0 } }),
+    uniforms: makeUniforms({ map: { value: null }, glow: { value: 0 }, flash: { value: 0 } }),
   });
   m.uniforms.map.value = map;
   return m;

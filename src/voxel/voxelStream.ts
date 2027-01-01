@@ -56,7 +56,7 @@ function fnv(str: string) {
 
 // ------------------------------------------------------------ IndexedDB cache (production)
 
-const DB = "copanquest";
+const DB = "copan-fps";
 const STORE = "voxels";
 function idb(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {

@@ -30,7 +30,7 @@ export const crashStore = {
 
 /** Something outside React's render broke for good: show the reload card. */
 export function reportFatal(what: string, error?: unknown) {
-  console.error(`CopánQuest: ${what}`, error ?? "");
+  console.error(`Copán FPS: ${what}`, error ?? "");
   set("error");
 }
 

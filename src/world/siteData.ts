@@ -181,10 +181,10 @@ export const JEEP = { at: [-160.5, 76.4] as [number, number], yaw: Math.PI / 2 }
  */
 export const BUGGY = { at: [-127, 75.5] as [number, number], yaw: Math.PI / 2 };
 
-/** Start outside the entrance gate, beside the jeep, looking east toward the gate and the city. */
-export const PLAYER_SPAWN: [number, number, number] = [-164, 3, 80.7];
-/** Camera yaw at spawn (FollowCamera convention: 0 = looking north, −π/2 = looking east). */
-export const SPAWN_YAW = -Math.PI / 2;
+/** Start on the trail just south of the Great Plaza, looking northeast across it. */
+export const PLAYER_SPAWN: [number, number, number] = [-38, 1.5, 79];
+/** 0 = looking north, −π/2 = looking east. */
+export const SPAWN_YAW = -0.35;
 
 export const MOUNDS: Mound[] = [
   // ---------- Great Plaza (north) ----------

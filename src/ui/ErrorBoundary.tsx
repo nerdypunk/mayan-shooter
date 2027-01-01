@@ -14,9 +14,9 @@ function CrashCard() {
       <div className="menu-card">
         <h1>¡Ups!</h1>
         <p>
-          Algo salió mal. Recarga la página para seguir explorando; tu progreso está guardado.
+          Algo salió mal. Recargá la página para seguir jugando.
           <br />
-          <em>Something went wrong. Reload the page to keep exploring; your progress is saved.</em>
+          <em>Something went wrong. Reload the page to keep playing.</em>
         </p>
         <button className="primary" onClick={() => location.reload()}>
           Recargar · Reload
@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error) {
-    console.error("CopánQuest crashed:", error);
+    console.error("Game crashed:", error);
     // A chunk from an older deploy that no longer exists: reloading fixes it.
     if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(error?.message))) reloadForNewVersion();
   }
