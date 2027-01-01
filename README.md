@@ -140,3 +140,7 @@ MIT ([LICENSE](LICENSE)). Third-party material keeps its own licence:
 - All sounds are synthesized in the browser; no CopánQuest audio is used.
 - The map draws on © OpenStreetMap contributors data (ODbL 1.0) and the terrain relief on the
   Copernicus GLO-30 DEM.
+
+## Self-play and GitHub Pages
+
+Add `?demo` to the address and the game plays itself (Enter takes over). `npm run build` uses relative paths, so `dist/` can be published as it is, in any folder.

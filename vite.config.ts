@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
+  // Relative, so the same build works at a domain's root and under /mayan-shooter/ on GitHub Pages.
+  base: "./",
   plugins: [react()],
   // Capy preview links come from another host name.
   server: { allowedHosts: true },

@@ -1,6 +1,5 @@
 import { lineOfSight } from "./physics";
-// Preview only: the game plays itself with the machine gun, for recording.
-// On with ?demo, and by itself when the page is embedded (the mouse can't be captured there). Enter hands it over.
+// ?demo: the game plays itself with the machine gun, for recording and showing it. Enter hands it over.
 import { useEffect } from "react";
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { unlockAudio } from "../audio/live";
@@ -16,7 +15,7 @@ import { clock, phys } from "./system";
 import { restart, SYSTEMS } from "./systems";
 
 const params = new URLSearchParams(location.search);
-export const DEMO = params.has("demo") || (window.self !== window.top && !params.has("play"));
+export const DEMO = params.has("demo");
 const MOVES = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const ROUTE = [[-30, 50], [-12, 40], [10, 30], [28, 34], [30, 10], [12, 2], [-12, 6], [-32, 20]];
 
