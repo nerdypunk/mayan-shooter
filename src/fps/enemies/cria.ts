@@ -7,7 +7,7 @@ import { leap, setAction } from "./enemies";
 import { chase, face, look, touching, walk } from "./senses";
 import type { EnemyDef } from "./types";
 
-const SPEED = 9;
+const SPEED = 10.5;
 const WINDUP = 0.28;
 const BITE_RANGE = 3.2;
 const DAMAGE = 3;

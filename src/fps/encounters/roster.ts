@@ -16,15 +16,15 @@ export interface Recruit {
 }
 
 export const ROSTER: Recruit[] = [
-  { kind: "ascua", weight: 1.5, from: 0, share: 10, most: [5, 14] },
-  { kind: "astilla", weight: 2, from: 0.3, share: 6, most: [3, 8] },
-  { kind: "cria", weight: 2.5, from: 1, share: 3.5, most: [5, 20], pack: 5 },
-  { kind: "puas", weight: 2, from: 1.1, share: 4, most: [3, 8] },
-  { kind: "bombardero", weight: 3, from: 1.8, share: 2.5, most: [1, 5] },
-  { kind: "acechador", weight: 3, from: 2.4, share: 3, most: [2, 6] },
-  { kind: "escudo", weight: 3.5, from: 3, share: 2.5, most: [2, 6] },
-  { kind: "invocador", weight: 4, from: 3.8, share: 1.5, most: [1, 3] },
-  { kind: "caldera", weight: 7, from: 4.5, share: 1.5, most: [1, 4] },
+  { kind: "ascua", weight: 1.5, from: 0, share: 4, most: [2, 4] },
+  { kind: "astilla", weight: 2, from: 0, share: 8, most: [3, 5] },
+  { kind: "cria", weight: 2.5, from: 3, share: 0.7, most: [3, 6], pack: 3 },
+  { kind: "puas", weight: 2, from: 0.6, share: 4, most: [2, 5] },
+  { kind: "bombardero", weight: 3, from: 1.2, share: 3.5, most: [1, 3] },
+  { kind: "acechador", weight: 3, from: 1, share: 4, most: [2, 4] },
+  { kind: "escudo", weight: 3.5, from: 0.5, share: 4.5, most: [2, 4] },
+  { kind: "invocador", weight: 4, from: 2.5, share: 2.5, most: [1, 2] },
+  { kind: "caldera", weight: 7, from: 2.5, share: 3, most: [1, 3] },
 ];
 
 export interface Theme {
@@ -38,9 +38,9 @@ const t = (es: string, en: string, more: Record<string, number>, size = 1): Them
 
 /** A wave only comes once its first kind is out. */
 export const THEMES: Theme[] = [
-  t("La Jauría", "The Pack", { ascua: 5 }, 1.1),
+  t("La Jauría", "The Pack", { ascua: 4, acechador: 2 }, 1.1),
   t("Lluvia de Obsidiana", "Obsidian Rain", { astilla: 6, bombardero: 2 }),
-  t("La Plaga", "The Plague", { cria: 8, invocador: 2 }, 1.15),
+  t("La Plaga", "The Plague", { cria: 6, invocador: 3 }),
   t("Cielo Roto", "Broken Sky", { puas: 8 }, 0.95),
   t("El Asedio", "The Siege", { bombardero: 7, escudo: 3, astilla: 2 }, 0.95),
   t("Sombras de Xibalbá", "Shadows of Xibalba", { acechador: 8, ascua: 0.5 }, 0.9),

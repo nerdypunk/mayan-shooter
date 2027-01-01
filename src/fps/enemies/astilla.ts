@@ -9,7 +9,7 @@ import { setAction } from "./enemies";
 import { chase, eyeOf, face, keepRange, look } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
-const SPEED = 5.5;
+const SPEED = 6.5;
 const WINDUP = 0.7;
 const SHOTS = 3;
 const SHOT_GAP = 0.16;
@@ -58,7 +58,7 @@ export const astilla: EnemyDef = {
       face(e, dir.x, dir.z, 5, dt);
       if (m.shots < SHOTS && e.actionTime >= m.shots * SHOT_GAP) shoot(e, m.shots++);
       if (e.actionTime < SHOTS * SHOT_GAP + 0.25) return;
-      m.nextAt = clock.time + 1.6 + Math.random() * 1.2;
+      m.nextAt = clock.time + 0.9 + Math.random() * 0.8;
       return setAction(e, "idle");
     }
     if (!clear || dist > FAR + 6) return chase(e, SPEED, 8, dt);

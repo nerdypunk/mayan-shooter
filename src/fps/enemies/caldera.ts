@@ -8,7 +8,7 @@ import { chase, face, look } from "./senses";
 import { embers, shock } from "./shock";
 import type { EnemyDef } from "./types";
 
-const SPEED = 3.4;
+const SPEED = 5.2;
 /** Far away it strides, so it doesn't drop out of the fight. */
 const STRIDE = 6;
 const WINDUP = 0.92;
@@ -39,8 +39,8 @@ export const caldera: EnemyDef = {
     }
     if (e.action === "attack") {
       if (e.actionTime < 0.5) return;
-      m.restUntil = clock.time + 0.8;
-      m.nextAt = clock.time + 2.2;
+      m.restUntil = clock.time + 0.5;
+      m.nextAt = clock.time + 1.3;
       return setAction(e, "idle");
     }
     if (clock.time < m.restUntil) return;

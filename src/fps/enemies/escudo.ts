@@ -7,8 +7,8 @@ import { setAction } from "./enemies";
 import { chase, face, look, touching, walk } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
-const SPEED = 3.8;
-const TURN = 1.9;
+const SPEED = 5.5;
+const TURN = 2.3;
 const WINDUP = 0.85;
 const RUSH_TIME = 0.35;
 const RUSH_SPEED = 14;
@@ -56,7 +56,7 @@ export const escudo: EnemyDef = {
       }
       if (e.actionTime < RUSH_TIME + 0.15) return;
       m.restUntil = clock.time + 0.9;
-      m.nextAt = clock.time + 2.4;
+      m.nextAt = clock.time + 1.5;
       return setAction(e, "idle");
     }
     if (clock.time < m.restUntil) return;

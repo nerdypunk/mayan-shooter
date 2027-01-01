@@ -54,6 +54,34 @@ export function touching(e: Enemy, reach = 0.25) {
   );
 }
 
+/** From the enemy to where the player will be in `time` seconds (flat). */
+export const ahead = (e: Enemy, time: number, out: Vector3) =>
+  out.set(player.pos.x + player.vel.x * time - e.pos.x, 0, player.pos.z + player.vel.z * time - e.pos.z);
+
+/**
+ * In the open nobody runs down the middle in single file: each comes in by its own side, cuts the
+ * player off, and jinks when it is being aimed at.
+ */
+function approach(e: Enemy, speed: number) {
+  const m = e.memory;
+  const { dist, dir } = seen;
+  ahead(e, Math.min(0.7, dist / (speed + 8)), goal);
+  const aimed = -dir.x * -Math.sin(player.yaw) - dir.z * -Math.cos(player.yaw) > 0.985;
+  if (aimed && !(clock.time < m.jinkAt)) {
+    m.jinkAt = clock.time + 0.7 + Math.random() * 0.7;
+    m.jink = -(m.jink || (e.id % 2 ? 1 : -1));
+  }
+  const lane = ((e.id % 5) - 2) * 0.28;
+  const dodge = clock.time < m.jinkAt ? (m.jink ?? 0) * 0.5 : 0;
+  const out = dist > 4 ? Math.max(-0.85, Math.min(0.85, lane + dodge)) * Math.min(1, dist / 12) : 0;
+  const x = goal.x - goal.z * out;
+  const z = goal.z + goal.x * out;
+  const len = Math.hypot(x, z) || 1;
+  const step = Math.min(dist, 3 + e.def.radius);
+  goal.set(e.pos.x + (x / len) * step, player.pos.y, e.pos.z + (z / len) * step);
+  if (!clearWalk(e.pos, goal.x, goal.z)) goal.copy(player.pos);
+}
+
 const goal = new Vector3();
 /** Out of sight and no closer for this long: come back elsewhere. */
 const LOST_AFTER = 12;
@@ -108,7 +136,8 @@ export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   goal.copy(player.pos);
   let way: "walk" | "hop" | null = "walk";
   const straight = Math.abs(seen.rise) < 1.5 && seen.dist < 25 && seen.clear && clearWalk(e.pos, player.pos.x, player.pos.z);
-  if (!straight) way = nextStep(e.pos, goal);
+  if (straight) approach(e, speed);
+  else way = nextStep(e.pos, goal);
   if (!way) goal.copy(player.pos);
   const dx = goal.x - e.pos.x;
   const dz = goal.z - e.pos.z;

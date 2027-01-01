@@ -124,8 +124,8 @@ function mercy() {
 }
 
 /** The weight of the crowd to aim for, and the most bodies. */
-const wanted = () => Math.min(95, (6 + 6.5 * minutes()) * (run.theme?.size ?? 1) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3));
-const crowd = () => Math.min(MAX_ALIVE, Math.round(7 + 4.5 * minutes() + run.eclipse * 6));
+const wanted = () => Math.min(48, (7 + 3.4 * minutes()) * (run.theme?.size ?? 1) * mercy() * (1 + run.eclipse * 0.6 + run.camp * 0.3));
+const crowd = () => Math.min(MAX_ALIVE, Math.round(4 + 1.6 * minutes() + run.eclipse * 3));
 
 function recruit(crew: Enemy[]): Recruit | undefined {
   const fits = ROSTER.map((r) => {

@@ -46,7 +46,7 @@ export const bombardero: EnemyDef = {
     }
     if (e.action === "attack") {
       if (e.actionTime < 0.5) return;
-      m.nextAt = clock.time + 2.2 + Math.random() * 1.4;
+      m.nextAt = clock.time + 1.5 + Math.random();
       return setAction(e, "idle");
     }
     if (dist > FAR + 8 || (!clear && dist > NEAR + 6)) return chase(e, SPEED, 6, dt);

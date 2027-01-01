@@ -1,14 +1,14 @@
-// Ascua, the rusher: runs in a pack, crouches, and leaps at where you were. Sidestep it.
+// Ascua, the rusher: runs in a pack, crouches, and leaps at where you are going. Change direction.
 import { Vector3 } from "three";
 import { emit } from "../core/events";
 import { clock } from "../core/system";
 import { hurtPlayer, player } from "../player/player";
 import { claimAttack } from "./director";
 import { leap, setAction } from "./enemies";
-import { chase, face, look, touching, walk } from "./senses";
+import { ahead, chase, face, look, touching, walk } from "./senses";
 import type { EnemyDef } from "./types";
 
-const SPEED = 10.5;
+const SPEED = 12;
 const WINDUP = 0.45;
 /** After this much of the wind-up it no longer corrects its aim. */
 const LOCK = 0.3;
@@ -16,6 +16,7 @@ const LEAP_SPEED = 17;
 const LEAP_RANGE = 8.5;
 const DAMAGE = 12;
 const aim = new Vector3();
+const lead = new Vector3();
 
 export const ascua: EnemyDef = {
   kind: "ascua",
@@ -32,8 +33,10 @@ export const ascua: EnemyDef = {
     const { dist, rise, clear, dir } = look(e);
     if (e.action === "windup") {
       if (e.actionTime < LOCK) {
-        face(e, dir.x, dir.z, 12, dt);
-        m.dist = dist;
+        // Leaps at where the player will be, not where they were.
+        ahead(e, 0.3, lead);
+        face(e, lead.x, lead.z, 14, dt);
+        m.dist = lead.length();
         m.rise = rise;
       }
       if (e.actionTime < WINDUP) return;
@@ -55,8 +58,8 @@ export const ascua: EnemyDef = {
       }
       if (e.airborne) return;
       setAction(e, "idle");
-      m.restUntil = clock.time + 0.55;
-      m.nextAt = clock.time + 1.1 + Math.random() * 0.8;
+      m.restUntil = clock.time + 0.3;
+      m.nextAt = clock.time + 0.5 + Math.random() * 0.5;
       return;
     }
     if (clock.time < m.restUntil) return;

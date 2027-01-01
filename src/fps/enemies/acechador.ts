@@ -7,7 +7,7 @@ import { leap, setAction } from "./enemies";
 import { chase, face, look, touching, walk } from "./senses";
 import type { EnemyDef } from "./types";
 
-const SPEED = 9.5;
+const SPEED = 11.5;
 const WINDUP = 0.54;
 const LOCK = 0.38;
 const POUNCE_SPEED = 16;
@@ -56,7 +56,7 @@ export const acechador: EnemyDef = {
       }
       if (e.airborne) return;
       m.fleeUntil = clock.time + 1.4;
-      m.nextAt = clock.time + 2.6 + Math.random() * 1.5;
+      m.nextAt = clock.time + 1.4 + Math.random();
       m.side *= -1;
       return setAction(e, "idle");
     }

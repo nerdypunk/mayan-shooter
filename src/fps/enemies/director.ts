@@ -7,17 +7,17 @@ import type { Enemy } from "./types";
 
 const POOLS = {
   /** `limit` at once, and `gap` seconds between two starts. */
-  close: { limit: 2, gap: 0.45 },
+  close: { limit: 3, gap: 0.25 },
   shot: { limit: 2, gap: 0.5 },
-  dive: { limit: 1, gap: 0.9 },
+  dive: { limit: 1, gap: 0.6 },
   slam: { limit: 1, gap: 0.7 },
-  lob: { limit: 1, gap: 1 },
-  ambush: { limit: 1, gap: 1.2 },
+  lob: { limit: 1, gap: 0.8 },
+  ambush: { limit: 2, gap: 0.8 },
   swarm: { limit: 3, gap: 0.25 },
 };
 export type AttackPool = keyof typeof POOLS;
 const NAMES = Object.keys(POOLS) as AttackPool[];
-const TOTAL = 4;
+const TOTAL = 5;
 
 let pressure = 0;
 /** 0 in the first arena; each point lets one more enemy attack at once. */

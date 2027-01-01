@@ -9,7 +9,7 @@ import { navHeight } from "./nav";
 import { face, look, touching } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
-const SPEED = 8.5;
+const SPEED = 10;
 const RING = 9;
 const ALTITUDE = 5;
 const WINDUP = 0.63;
@@ -74,7 +74,7 @@ export const puas: EnemyDef = {
         hurtPlayer(DAMAGE, e.pos);
       }
       if (e.actionTime < m.diveTime) return;
-      m.nextAt = clock.time + 2.4 + Math.random() * 1.6;
+      m.nextAt = clock.time + 1.4 + Math.random();
       m.side *= -1;
       return setAction(e, "move");
     }
