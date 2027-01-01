@@ -15,7 +15,7 @@ export const muzzle = new Vector3();
 
 /** When each weapon can fire again. Kept per weapon, so switching is instant but doesn't skip a slow gun's wait. */
 const readyAt = new Map<string, number>();
-/** A click this long before the weapon is ready still fires. */
+/** A click this long before the weapon is ready still fires, unless the weapon says otherwise. */
 const CLICK_BUFFER = 0.15;
 let clickedAt = -1;
 let dryAt = -1;
@@ -84,7 +84,7 @@ export const weaponSystem: System = {
     const busy = stepFinisher(dt);
     const v = useView.getState();
     const def = weaponById(v.weapon);
-    const clicked = clickedAt >= 0 && clock.time - clickedAt <= CLICK_BUFFER;
+    const clicked = clickedAt >= 0 && clock.time - clickedAt <= (def?.clickBuffer ?? CLICK_BUFFER);
     const trigger = !!def && !busy && (clicked || (def.automatic && input.fire));
     weaponLive.firing = trigger && v.ammo[v.weapon] >= def.ammo.perShot;
     for (const w of WEAPONS) w.step?.({ trigger: w === def && weaponLive.firing, dt });
@@ -101,6 +101,10 @@ export const weaponSystem: System = {
         emit("weapon:dry", { weapon: def.id });
       }
       clickedAt = -1;
+      if (def.swapWhenEmpty) {
+        const next = v.weapons.find((w) => (v.ammo[w] ?? 0) >= weaponById(w)!.ammo.perShot);
+        if (next) switchWeapon(next);
+      }
       return;
     }
     const interval = def.currentInterval?.() ?? def.interval;

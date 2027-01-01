@@ -20,6 +20,7 @@ import { GAME_TITLE } from "./brand";
 import { Crosshair, pop } from "./Crosshair";
 import { Fret, Icon, Numeral, Struck, WeaponMark, type IconName } from "./glyphs";
 import { Menus } from "./Menus";
+import { MissionLine } from "./MissionLine";
 import "./mouse";
 import { bossNow, fighting, lab, LOW_HEALTH, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
 import { ARENA_NAMES, PICKUP_TEXT, REWARDS, TEXT } from "./text";
@@ -603,6 +604,7 @@ function Fight({ live }: { live: boolean }) {
       <div ref={sway.top} className="fps-top">
         <Survival />
         <Boss />
+        <MissionLine />
         <Banner />
       </div>
       <div ref={sway.left} className="fps-corner left">

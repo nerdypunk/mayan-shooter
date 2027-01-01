@@ -1,14 +1,14 @@
 import { Color, Euler, Group, InstancedMesh, MathUtils, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
 import { alloy, Casting, fire, plasma } from "./foundry";
 import { accelerator, gauntlet, plumes, repeater, scatter, talons } from "./models";
-import { exhaust, feed, shatter, solarHalo } from "./effects";
+import { BLAST_TIME, blast, exhaust, feed, shatter, solarHalo } from "./effects";
 
 export const weapons = ["jaguar", "serpiente", "eclipse"] as const;
 export type ModelId = (typeof weapons)[number];
 export const finisherDuration = 0.48;
 export const switchDuration = 0.16;
 export const specs = {
-  jaguar: { build: scatter, tip: -38.4, back: 0.095, up: 0.153 },
+  jaguar: { build: scatter, tip: -38.4, back: 0.125, up: 0.21 },
   serpiente: { build: repeater, tip: -67.7, back: 0.027, up: 0.04 },
   eclipse: { build: accelerator, tip: -39.5, back: 0.096, up: 0.135 },
 };
@@ -39,6 +39,7 @@ export function muzzleAtRest(id: ModelId) {
 }
 
 function muzzle(id: ModelId) {
+  if (id === "jaguar") return blast(specs.jaguar.tip);
   const material = new ShaderMaterial({
     uniforms: {
       power: { value: 1 },
@@ -76,7 +77,7 @@ function muzzle(id: ModelId) {
         #include <colorspace_fragment>
       }`,
   });
-  const size = id === "eclipse" ? 81 : id === "jaguar" ? 68 : 42;
+  const size = id === "eclipse" ? 81 : 42;
   const flash = new Mesh(new PlaneGeometry(size, size), material);
   flash.name = "muzzle";
   flash.renderOrder = 2;
@@ -134,7 +135,8 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
   const grip = heavy ? 11 : rapid ? 10.4 : 7.8;
   right.position.set(grip * 0.87, -4.72, 9.6);
   right.rotation.set(0.18, 0.32, 0.24);
-  const duration = rapid ? 0.083 : heavy ? 0.42 : 0.31;
+  const shotgun = id === "jaguar";
+  const duration = rapid ? 0.083 : heavy ? 0.42 : 0.33;
   const smooth = MathUtils.smoothstep;
   let spin = 0,
     heat = 0,
@@ -150,13 +152,15 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
     eject?.(time, age, shots);
     const t = Math.min(age / duration, 1);
     const kick = (1 - (1 - t) ** 12) * (1 - t) ** 3 * 1.85;
-    const pump = rapid || heavy ? 0 : smooth(age, 0.09, 0.16) * (1 - smooth(age, 0.192, 0.255));
-    const slam = heavy ? 0.175 : 0.255;
+    // The jaguar's pump fills its 0.85 s: open at 0.42, slammed shut at 0.61, steady again just before it can fire.
+    const pump = shotgun ? smooth(age, 0.32, 0.42) * (1 - smooth(age, 0.53, 0.61)) : 0;
+    const brace = shotgun ? smooth(age, 0.22, 0.38) * (1 - smooth(age, 0.62, 0.84)) : 0;
+    const slam = heavy ? 0.175 : 0.61;
     const after = Math.max(0, age - slam);
     const bounce = rapid ? 0 : Math.sin(after * 66) * Math.exp(-after * 23);
     const rattle = (rapid ? spin * 0.38 : kick) * Math.sin(time * 135);
     const recoil = kick * recoilProfile.back * 100;
-    const energy = 1 - smooth(age, 0.019, rapid ? 0.048 : heavy ? 0.147 : 0.095);
+    const energy = 1 - smooth(age, 0.019, rapid ? 0.048 : heavy ? 0.147 : 0.11);
     const stride = Math.min(1, speed / 8);
     const punch = smooth(finisher, 0.17, 0.37) * (1 - smooth(finisher, 0.51, 0.96));
     const impact = Math.max(0, finisher - 0.367);
@@ -172,20 +176,20 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
     impactDebris.animate(impact, offset);
     root.position.set(home.x * offset + sway * 0.01, home.y + bob * 0.01, home.z);
     root.rotation.set(
-      0.055 + kick * recoilProfile.up - pump * 0.049 - bounce * 0.037,
-      turnIn(id) * offset + sway * 0.007 + rattle * 0.007,
-      -0.034 + sway * 0.013 + recoil * 0.009 + pump * 0.19 + rattle * 0.032 + bounce * 0.044,
+      0.055 + kick * recoilProfile.up + brace * 0.1 - pump * 0.03 - bounce * 0.037,
+      turnIn(id) * offset + sway * 0.007 + brace * 0.13 + rattle * 0.007,
+      -0.034 + sway * 0.013 + recoil * 0.009 + brace * 0.24 + pump * 0.06 + rattle * 0.032 + bounce * 0.044,
     );
-    gun.position.set(down * 4 + rattle * 0.29, -down * 39 + pump * 2.2, recoil - bounce * 2);
+    gun.position.set(down * 4 + rattle * 0.29, -down * 39 + brace * 2.6, recoil + pump * 2.6 - bounce * 2.4);
     gun.rotation.set(-down * 0.71, 0, -down * 0.46);
     const x = -grip;
     left.position.set(
       x - punch * ((home.x * 100 - 2) * offset + x) - windup * 15 + shudder * 1.93,
-      -4.46 + punch * (-home.y * 100 + 2) - lowered * 41 + pump * 1.8 + shudder * 1.36,
-      -12 + recoil * 0.88 - punch * 3 + windup * 23 + pump * 8 + shudder * 6,
+      -4.46 + punch * (-home.y * 100 + 2) - lowered * 41 + brace * 2.6 + shudder * 1.36,
+      -12 + recoil * 0.88 - punch * 3 + windup * 23 + pump * 10 + shudder * 6,
     );
     left.rotation.set(0.18 + punch * 0.35 + shudder * 0.13, -0.48 + punch * 0.15, -0.31 + punch * 0.96 - windup * 0.76);
-    const cycle = kick * (heavy ? 7.8 : rapid ? 1.6 : 3.8) + pump * 6.82;
+    const cycle = kick * (heavy ? 7.8 : rapid ? 1.6 : 3.8) + pump * 7.2;
     moving.position.z = cycle + (rapid ? 4.24 : 0);
     if (rapid) moving.scale.z = 1.32;
     flash.position.z = spec.tip + cycle;
@@ -204,7 +208,7 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
       head.scale.setScalar(0.21 + 0.79 * charge + 0.48 * burst + 0.034 * Math.sin(time * 5));
       jaw.scale.setScalar(0.03 + charge * 0.97);
     } else {
-      const roar = rapid ? 0.51 * spin + 0.39 * kick : smooth(age, 0, 0.055) * (1 - smooth(age, 0.198, 0.255));
+      const roar = rapid ? 0.51 * spin + 0.39 * kick : Math.max(smooth(age, 0, 0.03) * (1 - smooth(age, 0.1, 0.24)), pump);
       head.position.set(rattle * 0.22, roar * (rapid ? 2.18 : 4.97) - bounce, roar * 0.42);
       jaw.position.set(0, -roar * (rapid ? 1.43 : 1.11), roar * 0.77);
       head.rotation.z = rattle * 0.036;
@@ -217,12 +221,18 @@ export function makeWeapon(id: ModelId, recoilProfile: { back: number; up: numbe
         });
       }
     }
-    flash.visible = energy > 0 && down < 0.6;
-    flash.scale.setScalar(0.69 + 0.31 * energy);
-    flash.rotation.z = time * 9;
-    flash.material.uniforms.power.value = energy;
+    if (shotgun) {
+      flash.visible = age < BLAST_TIME && down < 0.6;
+      flash.material.uniforms.age.value = age;
+      flash.material.uniforms.seed.value = ((time - age) * 7.13) % 9;
+    } else {
+      flash.visible = energy > 0 && down < 0.6;
+      flash.scale.setScalar(0.69 + 0.31 * energy);
+      flash.rotation.z = time * 9;
+      flash.material.uniforms.power.value = energy;
+    }
     metal.uniforms.kick.value = energy * (rapid ? 0.49 : 0.92) + Math.max(0, shudder) * 0.88;
-    const warmth = rapid ? heat : 1 - smooth(age, 0.093, 0.65);
+    const warmth = rapid ? heat : 1 - smooth(age, 0.093, 0.8);
     metal.uniforms.heat.value = warmth;
     smoke.visible = warmth > 0.01 && down < 0.2;
     smoke.position.set(3, 16, spec.tip + 8);

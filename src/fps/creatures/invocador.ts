@@ -1,101 +1,179 @@
-import { bone, bronze, glass, gold, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { ash, bar, blade, keep, limb, old, skull, type Point } from "./casters";
+import { clot, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
 
+// A midwife of Xibalba: a long-skulled corpse that hangs in the air under a dead sun of obsidian,
+// holds its own ribs open and lets its brood out of the hole.
 export const invocador: Sculpt = model => {
   const box = model.box.bind(model);
-  const violet = 0x2e1822, edge = 0x471420, veil = 0x170d18, soul = 0x541574;
+  const hide = 0x17100f, skinned = 0x3d2520, cloth = 0x150d10, blood = 0x2c0c10, soul = 0x541574;
   const body = joint(model.root, 0, 17, 0);
   model.weakPoint = joint(body, 0, .8, 4.6);
-  box(body, glass, 0, -.8, 0, 5, 13, 4);
-  box(body, veil, 0, 3.1, -.3, 9, 5, 5.7);
-  box(body, bronze, 0, -3.8, 0, 6.12, 2.25, 5.3);
-  box(body, gold, 0, -3.22, 0, 6.4, .63, 5.63);
-  box(body, pit, 0, .8, 2.57, 6.1, 6.1, 2.5, .785);
-  const heart = joint(body, 0, .8, 4.18);
-  box(heart, muscle, .13, 0, 0, 4.74, 5.61, 2.83, .41);
-  box(heart, soul, 0, 0, 1.45, 1.77, 3.21, .95, .39, 0, true);
-  box(heart, 0x8d2676, 0, .11, 2, .48, 2.18, .54, -.32, 0, true);
-  box(heart, raw, -.88, -1.56, 1.83, .61, 3.45, .76, .63);
-  model.leak(heart, -1.77, -2.97, 2.21, 11);
-  const skull = joint(body, 0, 6.4, 1.11);
-  box(skull, pit, 0, 0, 0, 4.9, 6.2, 4.9);
-  box(skull, glass, .43, .84, 2, 5.75, 4.43, 2.44, .29);
-  box(skull, muscle, -.23, -1.2, 2.67, 2.91, 4.64, 1.78, -.28);
-  box(skull, pit, -.08, -.53, 3.31, 1.38, 6.47, 1.19, -.17);
-  box(skull, soul, -.18, .21, 3.84, .26, 2.62, .55, -.19, 0, true);
-  box(skull, shade, -1.38, 2.89, .72, 3.82, 2.11, 4.69, -.34);
-  box(skull, bone, -2.88, 4.1, -.28, 1.31, 4.48, 1.49, .47, -.52);
-  model.leak(skull, 1.73, 3.42, -.46, 6, true);
-  const halo = joint(body, 0, 5.1, -2.7);
-  const shards = Array.from({length: 13}, (_, i) => {
+
+  for (let i = 0; i < 8; i++) {
+    const y = 5 - i * 1.55, z = -2.5 + .9 * Math.sin(i * .5);
+    box(body, i % 2 ? ash : shade, 0, y, z, 1.7, 1.25, 1.8, .06 * (i % 3 - 1));
+    bar(model, body, old, [0, y + .2, z - .7], [.1, y - .7, z - 2.5], .55, .9);
+  }
+  box(body, pit, 0, 1, -.3, 5.4, 6.6, 3.2);
+  box(body, pit, 0, 1, .6, 3.6, 5, 3.6, .2);
+  box(body, hide, 0, 4.6, -1.2, 6.6, 2.2, 3.4, .05);
+  const doors = sides.map(s => {
+    const door = joint(body, s * 2.4, 0, -1.6);
+    for (let i = 0; i < 5; i++) {
+      const y = 4 - i * 1.45, w = 2 - Math.abs(i - 1.6) * .35, cut = s > 0 && i === 3 ? .55 : 1;
+      const path: Point[] = [[-s * 1.4, y + .5, -.6], [s * w, y + .2, .3], [s * (w + .75), y - .4, 2.4 * cut], [s * (w + .6), y - .3, 4.5 * cut], [s * (w + 1.5), y + .3, 5.9 * cut]];
+      limb(model, door, i % 2 ? ash : old, path, .95, .5, 5, 1.15);
+      if (i < 4 && i !== (s > 0 ? 1 : 2)) {
+        bar(model, door, i % 2 ? muscle : blood, [s * (w + .1), y - .7, .2], [s * (w + .45), y - 1.1, 2.8], .4, 1.5);
+        bar(model, door, skinned, [s * (w + .5), y - .7, .3], [s * (w + .9), y - 1.1, 2], .5, 1);
+      }
+    }
+    bar(model, body, old, [s * .9, 4.9, 1.5], [s * 4.4, 5, -.4], .75, .6);
+    limb(model, body, hide, [[s * .8, 6.6, -1.2], [s * 2.6, 5.5, -1.5], [s * 4.8, 4.2, -1.2]], 2.1, 2.5, 2, .9);
+    limb(model, body, muscle, [[s * .7, 7, .3], [s * 1.4, 5.5, .8], [s * 3.6, 4.4, .6]], .7, .9, 2);
+    bar(model, body, skinned, [s * 2.3, -3.4, -1.3], [s * 1.5, -7, -1.2], 1.2, 1.6, s * .3);
+    bar(model, body, muscle, [s * 1.2, -2.8, .2], [s * .8, -6.6, .2], .9, .8, s * .4);
+    limb(model, body, ash, [[s * .5, -6.2, -2.2], [s * 2.8, -5.4, -1.5], [s * 3.2, -6.5, .6], [s * 1.1, -8, 1]], 1.5, .9, 4, .7);
+    return { door, s };
+  });
+
+  const heart = joint(body, 0, .8, 3.2);
+  box(heart, clot, .1, 0, 0, 3.1, 4.3, 2.8, .35);
+  box(heart, muscle, -.1, .2, .1, 3.6, 3, 2.9, -.3);
+  box(heart, muscle, .2, -.5, .4, 2.4, 3.8, 2.5, .8);
+  bar(model, heart, soul, [-.7, 1.5, 1.45], [.1, .5, 1.72], .2, .5, .4, true);
+  bar(model, heart, soul, [.05, .6, 1.72], [-.15, -.5, 1.86], .34, .5, .2, true);
+  bar(model, heart, soul, [-.15, -.4, 1.82], [.45, -1.7, 1.6], .2, .5, .2, true);
+  bar(model, heart, soul, [.1, .3, 1.75], [1.2, .7, 1.25], .16, .4, 0, true);
+  for (const [x, y, x2, y2] of [[-1, 1.6, -3.2, 3.6], [1.2, 1.5, 2.8, 4], [-1.4, -1, -3.4, -1.9], [1.3, -1.3, 3.1, -2.6], [.1, -2, .4, -5]])
+    limb(model, heart, raw, [[x, y, .6], [(x + x2) * .5, (y + y2) * .5 - .5, .7], [x2, y2, -1.2]], .55, .34, 2);
+  model.leak(heart, -.7, -2.2, 1.6, 12);
+
+  limb(model, body, skinned, [[0, 5, -1.9], [0, 6.8, -.9], [0, 8, .7]], 1.9, 1.6, 3);
+  const neck = joint(body, 0, 7.8, .9);
+  const face = skull(model, neck, 0, .6, 1.5, .92, soul, 1);
+  const { head, jaw } = face;
+  bar(model, head, blood, [-2.2, 3.4, .6], [-1.6, -1.6, 2.1], 1.4, .55, -.2);
+  bar(model, head, clot, [2.5, 1, -.6], [2.2, -2.2, .7], .7, 1.7);
+  bar(model, head, raw, [1.3, -1.5, 2.1], [1.7, -5, 2.4], .4);
+  bar(model, head, pit, [.5, 4, 1.05], [-.4, 1.7, 1.55], .28, .4);
+  const hair = Array.from({ length: 9 }, (_, i) => {
+    const u = i / 4 - 1, side = Math.sign(u) || 1;
+    const lock = joint(head, 2.3 * Math.sin(u * 1.5), 3.2 - Math.abs(u) * 1.2, -3.4 * Math.cos(u * 1.3) - .7);
+    const long = 6.4 + 2.6 * Math.sin(i * 4.1);
+    limb(model, lock, i % 3 ? 0x0d090a : 0x1d1213, [[0, .6, 0], [side * .9 * Math.abs(u), -long * .45, -.7], [side * .5 * Math.abs(u), -long, -.1]], 1.15, .35, 3, .5);
+    return lock;
+  });
+
+  // The dead sun on its back: a ring of spine set with blades, broken where something bit it.
+  const outline = model.blocks.length;
+  const halo = joint(body, 0, 6.2, -3.6);
+  const shards = Array.from({ length: 17 }, (_, i) => {
+    const angle = (i - 8) * .29, r = 7.6;
+    const at = (v: number, q: number): Point => [Math.sin(v) * q, Math.cos(v) * q, 0];
+    if (i !== 12) {
+      bar(model, halo, i % 2 ? ash : shade, at(angle - .15, r), at(angle + .15, r), 1.25, 1.5, .5);
+      if (i % 2) bar(model, halo, old, at(angle, r - .4), at(angle + .04, r - 2), .6, .7);
+    }
     const spoke = joint(halo, 0, 0, 0);
-    spoke.rotation.z = (i - 6) * .34;
-    const shard = joint(spoke, 0, 8.4, 0);
-    const h = 3.61 + Math.cos(i * 4.16) * 1.54;
-    box(shard, glass, 0, 0, 0, 1.27, h, 1.78, .25);
-    box(shard, i % 3 ? shade : bronze, -.71, h * .43, 0, .76, 2.29, .91, .67);
-    box(shard, soul, 0, -h * .07, 1, .44, h * .78, .37, .28, 0, true);
+    spoke.rotation.z = -angle;
+    const shard = joint(spoke, 0, r, 0);
+    const long = i % 2 ? 3.1 : 5.2 - Math.abs(i - 8) * .16;
+    if (i !== 12) blade(model, shard, [0, .2, .1], [.3 * Math.sin(i * 7), long, -.4], i % 2 ? 1.2 : 1.75, i * .4, i === 3);
+    if (i % 4 === 0 && i !== 12) bar(model, shard, soul, [0, .5, .62], [.05, 1.9, .5], .2, .2, 0, true);
     return shard;
   });
-  const hands = sides.flatMap(s => [0, 1].map(i => {
-    const arm = joint(body, s * (4.66 - i * 1.18), 3.4 - i * 4.76, -.9);
-    box(arm, veil, s * .7, -2.05, -.41, 2.21, 6.1, 2.67, s * .35, .21);
-    box(arm, violet, .47 * s, .38, 0, 3.7, 3.51, 4.2, s * .42);
-    box(arm, gold, .47 * s, .79, 2.01, 3.87, .66, .66, s * .42);
-    const wrist = joint(arm, s * 1.63, -4.51, -1.15);
-    box(wrist, shade, 0, -2.72, 0, 1.47, 6.2, 1.78);
-    box(wrist, bronze, 0, -4.37, 0, 2.45, 3.28, 2.48);
-    box(wrist, gold, 0, -5.65, 0, 2.8, .74, 2.82);
-    box(wrist, glass, 0, -6.91, 0, 3, 2.71, 2.46);
-    for (let j = -1; j <= 1; j++) {
-      box(wrist, bone, j * 1.19, -9.06, .6, .59, 2.7, .81, j * .15, -.28);
-      box(wrist, shade, j * 1.35, -10.5, 1.37, .4, 1, .51, -j * .13, -.8);
+  for (const s of sides) limb(model, halo, ash, [[0, -3, .8], [s * 3, 1, .1], [s * 5.4, 5.2, 0]], .95, .7, 3);
+
+  const arms = sides.flatMap(s => [0, 1].map(i => {
+    const arm = joint(body, s * (i ? 3.1 : 5), i ? -.4 : 4.2, i ? -1.4 : -1);
+    const reach = i ? 5 : 6.2;
+    limb(model, arm, i ? skinned : hide, [[0, 0, 0], [s * reach * .5, .5, -.2], [s * reach, 0, 0]], i ? 1.5 : 2.1, 1.15, 3);
+    limb(model, arm, muscle, [[s * .4, -.3, .6], [s * reach * .5, -.2, .8], [s * reach * .9, -.1, .4]], .85, .5, 2);
+    box(arm, ash, s * reach, 0, 0, 1.4, 1.3, 1.4, .4);
+    const fore = joint(arm, s * reach, 0, 0);
+    const far = i ? 5 : 6.4;
+    limb(model, fore, ash, [[0, 0, -.3], [s * .3, far * .5, -.5], [0, far, 0]], .75, .6, 3);
+    limb(model, fore, old, [[s * .5, 0, .2], [s * .8, far * .5, .3], [s * .3, far, .1]], .55, .5, 2);
+    limb(model, fore, i ? muscle : skinned, [[-s * .2, -.2, .3], [-s * .2, far * .35, .4], [0, far * .75, .1]], 1.35, .5, 3);
+    const hand = joint(fore, 0, far, 0);
+    box(hand, ash, 0, .7, 0, 1.9, 1.7, .8, .1);
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 1.5) * .62, l = 3.5 - Math.abs(j - 1.4) * .5;
+      limb(model, hand, j % 2 ? old : ash, [[x, 1.3, 0], [x * 1.9, 1.3 + l * .5, -.35], [x * 2.1, 1.1 + l, .9]], .52, .36, 3);
+      bar(model, hand, 0x2b2530, [x * 2.1, 1 + l, .8], [x * 2, 1.7 + l, 2.2], .42, .5);
     }
-    box(wrist, soul, 0, -7.18, 1.31, .73, .83, .46, .78, 0, true);
-    return { arm, wrist, i, s };
+    limb(model, hand, old, [[-s * .8, .4, .3], [-s * 1.9, 1.2, .9], [-s * 1.9, 2.3, 1.8]], .55, .34, 2);
+    return { arm, fore, hand, i, s };
   }));
-  for (const s of sides) {
-    box(skull, pit, s * 1.77, .67, 3.22, 2.64, 2.56, 1.12, s * .32);
-    box(skull, soul, s * 1.68, .74, 3.9, .74, .2, .42, s * .62, 0, true);
-    box(skull, glass, s * 1.98, 2.05, 3.45, 3.51, 1.12, 1.3, s * .51);
-    box(skull, shade, s * 2.37, -.94, 3.31, 1.38, 2, 1.3, -s * .23);
-    box(skull, bone, s * 1.86, -2.69, 3.66, .69, s > 0 ? 3 : 1.91, .78, -s * .36);
-    for (let i = 0; i < 3; i++) {
-      box(body, bone, s * (3.37 - i * .31), 2.64 - i * 2.2, 2.9, 3.2, .84, 1.3, s * (.85 - i * .75));
-      box(skull, shade, s * (1.16 + i * .12), -.49 - i, 3.83, 1.42, .39, .67, s * .51);
-      box(body, shade, s * (2.17 - i * .21), 2.49 - i * 1.61, 5.17, 2.51, .58, 1.21, s * (.33 - .21 * i));
-    }
-  }
-  const veils = Array.from({length: 9}, (_, i) => {
-    const root = joint(body, (i - 4) * .81, -4.87, Math.cos(i * 2.25) * 1.31);
-    const h = 8.4 + Math.sin(i * 4.16) * 2.44;
-    box(root, i % 2 ? veil : violet, 0, -h * .38, 0, 1.87, h * .88, 1.42);
-    box(root, i % 2 ? pit : edge, 0, -h * .78, .39, 1.3, h * .53, 1.17, 0, .24);
-    box(root, muscle, .36, -h * .95, .22, .66, 3.17, .71, -.31);
-    if (i % 3) box(root, soul, 0, -h * .87, .97, .2, 1.41, .31, 0, .24, true);
-    return root;
+
+  keep(model, outline);
+
+  const veils = Array.from({ length: 11 }, (_, i) => {
+    const angle = (i - 5) * .5, front = Math.cos(angle * 1.1);
+    const root = joint(body, Math.sin(angle) * 3.2, -6.2, -front * 1.9 - .3);
+    const h = 4.6 + 1.3 * Math.sin(i * 4.16);
+    const c = i % 3 === 1 ? blood : i % 3 ? cloth : 0x21161a;
+    bar(model, root, c, [0, .6, 0], [0, -h, .1], 2.1, .55, angle);
+    bar(model, root, cloth, [.5, 0, .25], [.3, -h * .9, .4], .9, .5, angle + .3);
+    const end = joint(root, 0, -h + .3, 0);
+    bar(model, end, c, [0, .2, 0], [.25, -h * .6, 0], 1.5, .45, angle);
+    bar(model, end, cloth, [-.35, -h * .4, 0], [-.3, -h * .95, .1], .7, .4, angle + .2);
+    return { root, end };
   });
+  // The brood still hanging from the cord.
+  const cords = [[-.9, 7.2], [.8, 5.2], [.1, 9.4]].map(([x, l], i) => {
+    const cord = joint(body, x, -5, .9);
+    limb(model, cord, i === 1 ? muscle : raw, [[0, 0, 0], [x * .8, -l * .5, .9], [x * .5, -l, .5]], .62, .4, 4);
+    const sac = joint(cord, x * .5, -l, .5);
+    box(sac, muscle, 0, -1, 0, 1.7, 2.5, 1.6, .2);
+    box(sac, clot, .1, -1.1, .1, 2, 1.7, 1.8, .7);
+    bar(model, sac, soul, [-.3, -.5, .95], [.2, -1.5, 1], .26, .3, 0, true);
+    for (const s of sides) bar(model, sac, ash, [s * .7, -.5, .6], [s * .2, -2.1, 1], .3);
+    return cord;
+  });
+
   return ({ t, stride, run, breathe, load, strike, flinch, stun }) => {
-    body.position.y = 17 + .71 * breathe + .62 * run * Math.sin(stride * .48) + load * 2.85 - strike * 1.6 - stun * 5;
-    body.rotation.x = .25 * run - .14 * load + strike * .32 - flinch * .29;
-    body.rotation.z = .08 * Math.sin(t * 2.5) + flinch * .28;
-    skull.rotation.x = .24 + .12 * breathe - .44 * load + .47 * stun;
-    skull.rotation.z = -.27 + .31 * twitch(t);
-    skull.rotation.y = .35 * Math.sin(t * 1.9) - .21 * twitch(t + .1);
-    heart.scale.setScalar(.9 + .09 * Math.sin(t * 7) + .34 * load);
-    halo.rotation.z = .075 * breathe + load * .48;
+    body.position.y = 17 + .5 * breathe + .5 * run * Math.sin(stride * .4) + load * 2 - strike * 1.4 - stun * 5;
+    body.rotation.x = .1 + .26 * run - .2 * load + strike * .34 - flinch * .29;
+    body.rotation.z = .05 * Math.sin(t * 1.3) + flinch * .24;
+    neck.rotation.x = .02 - .5 * load + .4 * strike + .5 * stun;
+    neck.rotation.z = -.2 + .06 * Math.sin(t * .9) + .4 * twitch(t);
+    neck.rotation.y = .2 * Math.sin(t * 1.1) * (1 - load) - .2 * twitch(t + .1);
+    jaw.rotation.x = .24 + .05 * breathe + .62 * load + .4 * strike;
+    heart.scale.setScalar(.92 + .07 * Math.max(0, Math.sin(t * 7)) + .26 * load);
+    heart.position.z = 3.2 + .7 * load;
+    halo.rotation.z = .04 * Math.sin(t * .7) + load * .3;
+    halo.rotation.x = -.1 - run * .15;
     shards.forEach((shard, i) => {
-      shard.position.y = 8.43 + .31 * Math.sin(t * 3 + i) + load * 2.42 - strike * 1.3;
-      shard.rotation.x = -.2 - run * .36 + strike * .82;
+      shard.position.y = 7.6 + load * (1.3 + .25 * Math.sin(t * 31 + i * 2)) - strike * .5;
+      shard.rotation.x = -.12 + .05 * Math.sin(t * 2 + i) + strike * .6;
     });
-    for (const { arm, wrist, i, s } of hands) {
-      arm.rotation.z = s * (.58 - i * .47 + .11 * breathe + load * (i ? .72 : .91) - strike * .5) + .23 * twitch(t + i + s);
-      arm.rotation.x = -.27 - .8 * strike + .31 * stun;
-      wrist.rotation.z = s * (.89 - i * .78 + .11 * Math.sin(t * 3 + i) - .64 * strike - stun);
-      wrist.rotation.x = -.88 - i * .6 + .46 * load;
+    for (const { door, s } of doors) door.rotation.y = s * (.06 + .03 * breathe + .5 * load + .2 * strike);
+    for (const { arm, fore, hand, i, s } of arms) {
+      const sway = .07 * Math.sin(t * 1.7 + i * 2 + s) + .2 * twitch(t + i + s);
+      if (i) {
+        arm.rotation.set(0, -s * (.55 - .4 * load), -s * (.75 - .25 * load) + sway * .3);
+        fore.rotation.set(.75 - .2 * load, 0, s * (1.15 - .75 * load - .2 * stun));
+        hand.rotation.set(.35, 0, s * .3);
+      } else {
+        arm.rotation.set(0, -s * (.35 + .7 * strike - .2 * load), s * (-.25 + .6 * load - .5 * strike - .7 * stun) + sway);
+        fore.rotation.set(.3 + .9 * strike + .4 * run, 0, s * (.12 + .2 * load - .5 * (s > 0 ? 1 : 0) * (1 - load)) + sway);
+        hand.rotation.set(.2 - .5 * load + .6 * strike + .5 * stun, 0, sway * 2);
+      }
     }
-    veils.forEach((veil, i) => {
-      veil.rotation.z = .17 * Math.sin(t * 3.8 + i) + (i - 4) * (.089 + load * .19);
-      veil.rotation.x = run * .67 + .27 * Math.cos(t * 3 + i * .87) + .22 * strike;
+    hair.forEach((lock, i) => {
+      lock.rotation.x = -.05 * breathe - run * .35 - load * .5 + .05 * Math.sin(t * 2 + i);
+      lock.rotation.z = (i - 4) * (.02 + load * .09);
+    });
+    veils.forEach(({ root, end }, i) => {
+      root.rotation.z = .07 * Math.sin(t * 1.9 + i) + (i - 5) * (.07 + load * .06);
+      root.rotation.x = run * .5 + .08 * Math.cos(t * 1.7 + i * .87) + .2 * strike;
+      end.rotation.x = .25 * Math.sin(t * 2.1 + i * 1.3) + run * .4;
+    });
+    cords.forEach((cord, i) => {
+      cord.rotation.x = run * .4 + .1 * Math.sin(t * 1.5 + i * 2) - .3 * load;
+      cord.rotation.z = .1 * Math.sin(t * 1.2 + i) + .12 * load * Math.sin(t * 23 + i);
     });
   };
 };

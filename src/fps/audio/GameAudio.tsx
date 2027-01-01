@@ -34,6 +34,8 @@ function runState(): Run {
 }
 
 const TICK = 0.05;
+/** Metres between two footfalls of a kind that has a `.step` sound. */
+const STRIDE = 1.1;
 
 const EMITTERS_HEARD = 3;
 const EMITTER_RANGE = 32;
@@ -71,6 +73,7 @@ function makeSurroundings() {
 /** Things no event announces: wind-ups, idle growls, the heartbeat and the music. */
 function makeWatcher() {
   const action = new Map<number, string>();
+  const walked = new Map<number, { x: number; z: number; far: number }>();
   const surroundings = makeSurroundings();
   let idleAt = 0;
   let beatAt = 0;
@@ -85,9 +88,16 @@ function makeWatcher() {
       // Arriving is over: it has seen you.
       if (action.get(e.id) === "spawning" && e.state === "active") playSound(`${e.def.kind}.alert`, from(e.pos));
       action.set(e.id, e.state === "spawning" ? "spawning" : e.action);
+      const w = walked.get(e.id) ?? { x: e.pos.x, z: e.pos.z, far: 0 };
+      w.far += Math.hypot(e.pos.x - w.x, e.pos.z - w.z);
+      if (w.far > STRIDE && e.grounded) {
+        w.far = 0;
+        playSound(`${e.def.kind}.step`, from(e.pos));
+      }
+      walked.set(e.id, Object.assign(w, { x: e.pos.x, z: e.pos.z }));
       if (e.state === "active" && !e.passive && e.action !== "windup" && e.action !== "attack") idle.push(e);
     }
-    for (const id of action.keys()) if (!seen.has(id)) action.delete(id);
+    for (const id of action.keys()) if (!seen.has(id)) { action.delete(id); walked.delete(id); }
 
     if (clock.time < idleAt - 5) idleAt = beatAt = 0; // a new run started the clock again
     if (idle.length && clock.time >= idleAt) {
