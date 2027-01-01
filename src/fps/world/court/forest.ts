@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Slab } from "./layout";
 import { random } from "./textures";
 import { ARRIVAL, BOUNDS, FIXED_TREES, OPEN_AREAS, PATHS } from "../../../world/siteData";
@@ -453,14 +454,25 @@ export function groundCover(
     width = b.width * b.scale,
     pixels = field.image.data as Uint8Array;
   const rock = new T.BoxGeometry(1, 0.18, 0.69);
-  const tiles: T.InstancedBufferGeometry[][] = [[], [], []];
+  // Fallen masonry: a few broken blocks leaning on each other, half sunk in the soil.
+  const heap = mergeGeometries(
+    [
+      [0, 0.17, 0, 0.9, 0.52, 0.66, 0.1, 0.05],
+      [0.62, 0.1, 0.2, 0.5, 0.34, 0.55, -0.5, 0.16],
+      [-0.56, 0.07, 0.3, 0.46, 0.27, 0.38, 0.7, -0.13],
+      [0.14, 0.5, -0.04, 0.5, 0.24, 0.44, 0.42, 0.1],
+      [-0.3, 0.06, -0.52, 0.56, 0.22, 0.34, -0.3, -0.09],
+      [0.74, 0.03, -0.44, 0.27, 0.16, 0.24, 0.9, 0.2],
+    ].map(([x, y, z, w, h, d, turn, tilt]) => new T.BoxGeometry(w, h, d).rotateZ(tilt).rotateY(turn).translate(x, y, z)),
+  );
+  const tiles: T.InstancedBufferGeometry[][] = [[], [], [], []];
   const summits = blocks.filter(([, y, , , h]) => y + h / 2 >= 255 / 8);
   const r = random(737);
   const stride = 24;
   for (let z = b.z; z < b.z + b.depth; z += stride)
     for (let x = b.x; x < b.x + b.width; x += stride) {
-      const scatter: number[][] = [[], [], []];
-      const count = low ? 365 : 760;
+      const scatter: number[][] = [[], [], [], []];
+      const count = low ? 620 : 1900;
       for (let i = 0; i < count; i++) {
         const u = x + stride * r(),
           v = z + stride * r();
@@ -488,21 +500,25 @@ export function groundCover(
           0.17 * Math.cos(v * 2.3 - u * 0.38) +
           0.1 * Math.sin(u * 0.91 + v * 0.25);
         const lush = patch - path * 0.45;
-        const stone = r() > lush + 0.06;
-        const kind = stone ? 0 : lush > 0.51 && r() < 0.065 ? 2 : 1;
+        const stone = r() > lush + 0.16;
+        const kind = stone ? 0 : lush > 0.46 && r() < 0.075 ? 2 : 1;
         const scale = stone
-          ? 0.049 + Math.pow(r(), 3) * 0.49
+          ? path > 0.35 && r() < 0.16
+            ? 0.42 + r() * 0.5
+            : 0.1 + Math.pow(r(), 2.4) * 0.66
           : kind === 1
-            ? 0.091 + Math.max(0, lush) * 0.42 * r()
-            : 0.39 + r() * 0.65;
+            ? 0.2 + Math.max(0, lush) * 0.62 * r()
+            : 0.5 + r() * 0.8;
         scatter[kind].push(u, y, v, scale);
         if (kind === 1 && scale > 0.14) {
           scatter[1].push(u + 0.13, y, v - 0.11, scale * 0.76);
           if (!low) scatter[1].push(u - 0.18, y, v + 0.05, scale * 0.9);
         }
+        // Rubble lies off the paths, and never where it would look like cover.
+        if (stone && path < 0.15 && r() < (low ? 0.024 : 0.032)) scatter[3].push(u, y, v, 0.45 + r() * 0.55);
         pixels[k + 3] = Math.max(pixels[k + 3], 255 * Math.min(1, scale * 3.5));
       }
-      for (const [kind, model] of [rock, grass, fern].entries()) {
+      for (const [kind, model] of [rock, grass, fern, heap].entries()) {
         const data = scatter[kind];
         if (!data.length) continue;
         const geom = new T.InstancedBufferGeometry();

@@ -58,7 +58,7 @@ export function unlockAudio() {
       const { volume, musicVolume } = useSettings.getState();
       // Squared: the slider feels even from end to end.
       m.volume.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.02);
-      m.music.gain.setTargetAtTime(musicVolume ** 2 * 1.25, ctx.currentTime, 0.02);
+      m.music.gain.setTargetAtTime(musicVolume ** 2 * 2.7, ctx.currentTime, 0.02);
     };
     apply();
     useSettings.subscribe(apply);

@@ -275,6 +275,14 @@ const fragmentShader = /* glsl */ `
       float mist=smoothstep(.34,.73,texture2D(grain,drift).b*.75+texture2D(grain,drift*.48).g*.25);
       color=mix(color,vec3(.219,.132,.117),.2*mist*smoothstep(8.,25.,range));
     #endif
+    // The plants and loose stone read against the dark soil.
+    #ifdef SCATTER
+      #ifdef GRASS
+        color*=vec3(1.5,1.62,1.35);
+      #else
+        color*=1.75;
+      #endif
+    #endif
     gl_FragColor=vec4(haze(color,range),1.);
     #include <colorspace_fragment>
   }
@@ -298,7 +306,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
         [name]: 1,
         MAX_DYNAMIC: MAX_LIGHTS,
         FIRE_COUNT: count,
-        ...(scatter ? { SCATTER: 1, REACH: low ? "14." : "26." } : {}),
+        ...(scatter ? { SCATTER: 1, REACH: low ? "18." : "40." } : {}),
         ...(low ? { CHEAP: 1 } : {}),
       },
       vertexColors: !instanced,

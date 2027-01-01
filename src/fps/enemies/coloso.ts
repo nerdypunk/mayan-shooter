@@ -61,7 +61,7 @@ function strike(e: Enemy) {
     m.echoAt = e.phase > 1 ? clock.time + 0.55 : Infinity;
   } else if (m.move === 1) wave(e, e.phase > 2 ? 7 : 5);
   else if (m.move === 2) rain(e, e.phase > 2 ? 7 : 5);
-  else summon(e, 8, 5);
+  else summon(e, 4, 5);
 }
 
 /** Never the same twice in a row; the slam only when it reaches. */
@@ -110,7 +110,7 @@ export const coloso: EnemyDef = {
 
     if (stunned) {
       if (e.actionTime < STUN) return;
-      summon(e, 8, 5);
+      summon(e, 4, 5);
       m.nextAt = clock.time + 1;
       return setAction(e, "move");
     }

@@ -12,10 +12,10 @@ const WINDUP = 1.25;
 const NEAR = 14;
 const FAR = 24;
 const EVERY = 6;
-const LITTER = 4;
+const LITTER = 2;
 /** No more calling while this many crías live, or this many creatures in all. */
-const MAX_CRIAS = 16;
-const MAX_ALL = 40;
+const MAX_CRIAS = 4;
+const MAX_ALL = 18;
 const at = new Vector3();
 
 /** Calls `count` crías around it, as far as there is room. */

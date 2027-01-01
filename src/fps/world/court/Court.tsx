@@ -40,10 +40,9 @@ function makeCourt(low: boolean) {
   plant(trees.bark, mats.bark, low ? 125 : 185);
   plant(trees.blades, mats.grass, low ? 32 : 58);
   plant(trees.foliage, mats.crown, low ? 310 : 485);
-  const [chips, grass, ferns] = groundCover(textures.field, trees.grass, trees.fern, low, blocks);
-  plant(chips, mats.chips, low ? 14 : 26);
-  plant(grass, mats.cover, low ? 14 : 26);
-  plant(ferns, mats.cover, low ? 14 : 26);
+  const [chips, grass, ferns, heaps] = groundCover(textures.field, trees.grass, trees.fern, low, blocks);
+  for (const stones of [chips, heaps]) plant(stones, mats.chips, low ? 18 : 40);
+  for (const plants of [grass, ferns]) plant(plants, mats.cover, low ? 18 : 40);
   return {
     group,
     update(p: T.Vector3) {
