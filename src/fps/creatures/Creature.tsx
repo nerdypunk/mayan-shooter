@@ -14,7 +14,7 @@ type Appearance = { fade?: number; phase?: number; exposed?: readonly boolean[] 
 function motion(enemy: Enemy & Appearance, distance: number): Motion {
   const { action, actionTime, state, stateTime, def } = enemy;
   const health = enemy.health / def.maxHealth;
-  const move = def.kind === "coloso" ? enemy.memory.move : 0;
+  const move = def.kind === "coloso" || def.kind === "sacerdote" ? enemy.memory.move : 0;
   const phase = enemy.phase ?? (health > 2 / 3 ? 1 : health > 1 / 3 ? 2 : 3);
   const probeRow = enemies.indexOf(enemy) * 2;
   const center = def.height * .5 + (def.kind === "cria" ? enemy.renderPos.y : 0);

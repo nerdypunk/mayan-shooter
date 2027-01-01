@@ -16,9 +16,13 @@ for (const [path, url] of Object.entries(takes)) {
 export const originals = Object.keys(SFX);
 SFX["player.step"] = SFX["player.step.stone"];
 SFX["hit.world"] = SFX["hit.stone"];
+// Until it has a voice of its own.
+for (const name of originals)
+  if (name.startsWith("invocador.")) SFX[name.replace("invocador", "sacerdote")] ??= SFX[name];
 const materials = {
   ascua: "flesh", astilla: "wood", puas: "flesh", caldera: "stone", cria: "flesh",
   acechador: "flesh", escudo: "armor", bombardero: "flesh", invocador: "wood", coloso: "stone",
+  sacerdote: "stone",
 };
 for (const [kind, material] of Object.entries(materials)) {
   SFX[`${kind}.impact`] = { files: SFX[`hit.${material}`].files, max: 2, gap: .075, priority: 0 };

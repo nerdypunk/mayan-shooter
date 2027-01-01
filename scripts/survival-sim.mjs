@@ -257,7 +257,7 @@ function play(name, s, minutes, debug = false, noFire = false) {
     // Target: near and in sight, the ones that matter first.
     if (Math.round(clock.time * 60) % 9 === 0 || !foe || foe.state === "dying") {
       const ranked = live
-        .map((e) => ({ e, d: e.pos.distanceTo(player.pos) - ({ invocador: 12, bombardero: 8, coloso: 6, cria: -4 }[e.def.kind] ?? 0) - (e.state === "staggered" ? 3 : 0) }))
+        .map((e) => ({ e, d: e.pos.distanceTo(player.pos) - ({ invocador: 12, sacerdote: 12, bombardero: 8, coloso: 6, cria: -4 }[e.def.kind] ?? 0) - (e.state === "staggered" ? 3 : 0) }))
         .filter((x) => x.d < 45)
         .sort((a, b) => a.d - b.d);
       const now = ranked.slice(0, 8).find(({ e }) => lineOfSight(player.eye, target.copy(e.pos).setY(e.pos.y + e.def.height * 0.6)))?.e ?? null;

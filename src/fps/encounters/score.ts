@@ -26,7 +26,7 @@ declare module "../core/events" {
   }
 }
 
-const BASE: Record<string, number> = { cria: 10, ascua: 50, astilla: 75, puas: 90, bombardero: 120, acechador: 130, invocador: 150, escudo: 180, caldera: 400, coloso: 3000 };
+const BASE: Record<string, number> = { cria: 10, ascua: 50, astilla: 75, puas: 90, bombardero: 120, acechador: 130, invocador: 150, escudo: 180, caldera: 400, coloso: 3000, sacerdote: 220 };
 const SHARD = 250;
 /** Seconds to the next kill before the chain breaks. */
 const CHAIN_TIME = 3.5;

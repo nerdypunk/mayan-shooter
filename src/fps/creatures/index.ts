@@ -7,6 +7,7 @@ import { escudo } from "./escudo";
 import { bombardero } from "./bombardero";
 import { invocador } from "./invocador";
 import { coloso } from "./coloso";
+import { sacerdote } from "./sacerdote";
 import { createRig } from "./rig";
 import { rusher } from "./rusher";
 
@@ -21,6 +22,7 @@ export const profiles = {
   bombardero: { sculpt: bombardero, scale: .1, windup: 1.1, radius: .83, height: 2.52, weakRadius: .4 },
   invocador: { sculpt: invocador, scale: .085, windup: 1.25, radius: .52, height: 2.38, weakRadius: .36 },
   coloso: { sculpt: coloso, scale: .16, windup: 1.35, radius: 2.16, height: 6.9, weakRadius: .82 },
+  sacerdote: { sculpt: sacerdote, scale: .05, windup: 1.1, radius: .48, height: 2.6, weakRadius: .3 },
 } as const;
 
 export type Kind = keyof typeof profiles;
