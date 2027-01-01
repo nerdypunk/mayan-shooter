@@ -7,13 +7,13 @@ import type { Enemy } from "./types";
 
 const POOLS = {
   /** `limit` at once, and `gap` seconds between two starts. */
-  close: { limit: 2, gap: 0.35 },
+  close: { limit: 2, gap: 0.45 },
   shot: { limit: 2, gap: 0.5 },
   dive: { limit: 1, gap: 0.9 },
   slam: { limit: 1, gap: 0.7 },
   lob: { limit: 1, gap: 1 },
   ambush: { limit: 1, gap: 1.2 },
-  swarm: { limit: 3, gap: 0.15 },
+  swarm: { limit: 3, gap: 0.25 },
 };
 export type AttackPool = keyof typeof POOLS;
 const NAMES = Object.keys(POOLS) as AttackPool[];
@@ -24,7 +24,22 @@ let pressure = 0;
 export const setPressure = (n: number) => void (pressure = n);
 
 const readyAt: Record<AttackPool, number> = { close: 0, shot: 0, dive: 0, slam: 0, lob: 0, ambush: 0, swarm: 0 };
+/** So much damage in so short a time, and nobody new attacks for a moment: no crowd kills in one burst. */
+const BURST = 34;
+const BURST_FADE = 1.1;
+const RESPITE = 0.9;
+let burst = 0;
+let burstAt = 0;
+let quietUntil = 0;
+on("player:hurt", ({ amount }) => {
+  burst = burst * Math.exp(-(clock.time - burstAt) / BURST_FADE) + amount;
+  burstAt = clock.time;
+  if (burst < BURST) return;
+  burst = 0;
+  quietUntil = clock.time + RESPITE;
+});
 on("session:reset", () => {
+  burst = burstAt = quietUntil = 0;
   for (const n of NAMES) readyAt[n] = 0;
 });
 
@@ -32,7 +47,7 @@ const attacking = (e: Enemy) => e.state === "active" && (e.action === "windup" |
 
 /** Ask before every wind-up. A claim ends by itself when the attack does, or the enemy falls. */
 export function claimAttack(e: Enemy, pool: AttackPool) {
-  if (clock.time < readyAt[pool]) return false;
+  if (clock.time < readyAt[pool] || clock.time < quietUntil) return false;
   const index = NAMES.indexOf(pool);
   let same = 0;
   let all = 0;
