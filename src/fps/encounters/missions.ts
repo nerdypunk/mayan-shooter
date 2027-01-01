@@ -270,7 +270,7 @@ function place(kind: string, pos: Vector3, towards: Vector3) {
 export function startMission(kind: MissionKind): boolean {
   clear();
   const site = new Vector3();
-  if (kind === "hunt" ? !findSpot(site, towardsSun(new Vector3())) : !chooseSite(site)) return false;
+  if (kind === "hunt" ? !findSpot(site, { heading: towardsSun(new Vector3()) }) : !chooseSite(site)) return false;
   world = phys.world;
   const now = clock.time;
   const m: Mission = {
@@ -372,7 +372,7 @@ function comeForTheFire(count: number) {
   const from = new Vector3();
   for (let i = 0; i < count && enemies.length < CROWD_MOST; i++) {
     const a = Math.random() * Math.PI * 2;
-    arrive(i % 2 ? pick("descarnado", "ascua") : pick("guerrero", "astilla"), 1, from.set(Math.sin(a), 0, Math.cos(a)), arena());
+    arrive([i % 2 ? pick("descarnado", "ascua") : pick("guerrero", "astilla")], "pack", { heading: from.set(Math.sin(a), 0, Math.cos(a)) }, arena());
   }
 }
 
