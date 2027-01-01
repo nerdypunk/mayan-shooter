@@ -58,6 +58,8 @@ function changed() {
 }
 
 let nextId = 1;
+const UP = new Vector3(0, 1, 0);
+const turn = new Quaternion();
 let controller: KinematicCharacterController | null = null;
 
 export function setAction(e: Enemy, action: string) {
@@ -109,7 +111,9 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
   const { world, rapier } = phys;
   const pos = new Vector3(x, def.flying ? y : (groundY(x, z, y) ?? y), z);
   const half = def.height / 2;
-  const body = world.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y + half, pos.z));
+  const body = world.createRigidBody(
+    rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y + half, pos.z).setRotation(turn.setFromAxisAngle(UP, o.yaw ?? 0)),
+  );
   const collider = world.createCollider(
     rapier.ColliderDesc.capsule(Math.max(0.01, half - def.radius), def.radius).setCollisionGroups(ENEMY_GROUPS),
     body,
@@ -167,7 +171,6 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
 }
 
 const weakAt = new Vector3();
-const UP = new Vector3(0, 1, 0);
 /** What a hit is multiplied by. Splash arrives exactly at the centre, which is how it is told apart. */
 function multiplier(e: Live, d: Damage) {
   const { def, pos } = e;
@@ -244,7 +247,6 @@ function separate(e: Live) {
 const GRAVITY = 25;
 /** No leap lasts this long: it is wedged between two walls. */
 const MAX_AIR = 2.5;
-const turn = new Quaternion();
 const move = new Vector3();
 function moveBody(e: Live, dt: number) {
   if (!controller) return;
