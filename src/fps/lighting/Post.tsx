@@ -142,7 +142,7 @@ function createAir(source: THREE.WebGLRenderTarget) {
           // The world came lit by the plain eclipse: swap that light for the mood's and keep the rest.
           const float plain=.23;
           float was=plain+fires1+shots;
-          vec3 light=plain*ambient+fires1*fire+shots+fill*sq(sat(1.-range/26.));
+          vec3 light=plain*ambient+fires1*fire+shots+fill*sq(sat(1.-range/38.));
           if(flash>0.){
             vec3 n=cross(dFdx(P),dFdy(P));
             n/=max(length(n),1e-9);

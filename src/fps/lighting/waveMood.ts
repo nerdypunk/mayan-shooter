@@ -1,4 +1,4 @@
-// The night changes with the wave. Each theme has a mood and a second choice, so two waves in a row never
+// The night changes with the wave. Each kind of wave has a mood and a second choice, so two waves in a row never
 // look the same. The run starts in the plain eclipse, which costs nothing: `look.active` is false and the
 // extra pass in Post.tsx is skipped. Force one from the console with `fps.mood.wave = "storm"` (null = back).
 import { MathUtils, Vector3, type Camera } from "three";
@@ -152,15 +152,15 @@ const MOODS = {
   dark: {
     ...ECLIPSE,
     ambient: [0.13, 0.17, 0.25],
-    fill: 0.1,
+    fill: 0.24,
     fire: 1.55,
     drain: 0.5,
-    air: [0.006, 0.008, 0.012],
+    air: [0.019, 0.024, 0.035],
     haze: 0.02,
     ground: 0.015,
     fogHeight: 3,
     glow: 0.45,
-    sky: [0.035, 0.042, 0.07],
+    sky: [0.06, 0.072, 0.11],
     skyDrain: 0.55,
     cover: 0.5,
     corona: [1.6, 1.2, 1],
@@ -171,34 +171,31 @@ const MOODS = {
 } satisfies Record<string, Look>;
 export type WaveMood = keyof typeof MOODS;
 
-/** By the theme's English name: its mood, and the one it takes if the last wave already had that. */
-const THEME_MOODS: Record<string, [WaveMood, WaveMood]> = {
-  "The Pack": ["eclipse", "ash"],
-  "Obsidian Rain": ["storm", "ash"],
-  "The Plague": ["dead", "dark"],
-  "Broken Sky": ["storm", "blood"],
-  "The Siege": ["ash", "blood"],
-  "Shadows of Xibalba": ["dark", "dead"],
-  "The Wall": ["eclipse", "storm"],
-  "The Calling": ["blood", "dead"],
-  "Burning Earth": ["ash", "dark"],
-  "The Whole Night": ["dark", "storm"],
-  "The Coloso": ["blood", "storm"],
+/** By the wave's id (encounters/roster.ts): its mood, and the one it takes if the last wave already had that. */
+const WAVE_MOODS: Record<string, [WaveMood, WaveMood]> = {
+  emboscada: ["eclipse", "dark"],
+  asedio: ["ash", "blood"],
+  caceria: ["dark", "storm"],
+  marea: ["dead", "blood"],
+  cielo: ["storm", "eclipse"],
+  // Nothing, and then a whole line in front: the lightning shows it first.
+  calma: ["storm", "dead"],
+  tenaza: ["eclipse", "ash"],
+  procesion: ["blood", "dead"],
+  osario: ["dead", "dark"],
+  jauria: ["blood", "eclipse"],
+  obsidiana: ["eclipse", "storm"],
+  sombras: ["dark", "dead"],
+  plaga: ["dead", "ash"],
+  tierra: ["ash", "blood"],
+  noche: ["dark", "storm"],
+  coloso: ["blood", "storm"],
 };
-/** Themes added later: by what their name talks about. */
-const WORDS: [RegExp, WaveMood, WaveMood][] = [
-  [/dead|death|bone|skelet|skull|flay|grave|tomb|walk|plague|risen|rot/i, "dead", "dark"],
-  [/blood|priest|sacrific|altar|eclipse|heart|call|boss/i, "blood", "dead"],
-  [/fire|ash|ember|burn|smoke|siege|mortar/i, "ash", "blood"],
-  [/storm|sky|rain|thunder|wind|warrior|war\b|march/i, "storm", "ash"],
-  [/dark|shadow|night|black|hunt|silen/i, "dark", "dead"],
-];
 const ANY: WaveMood[] = ["dead", "storm", "blood", "ash", "dark"];
 
-export function moodFor(name: string, wave: number, last: WaveMood): WaveMood {
-  const known = THEME_MOODS[name] ?? WORDS.find(([words]) => words.test(name))?.slice(1);
-  const [first, second] = (known ?? [ANY[wave % ANY.length], ANY[(wave + 1) % ANY.length]]) as [WaveMood, WaveMood];
-  // The run opens in the plain eclipse.
+export function moodFor(id: string, wave: number, last: WaveMood): WaveMood {
+  const [first, second] = WAVE_MOODS[id] ?? [ANY[wave % ANY.length], ANY[(wave + 1) % ANY.length]];
+  // The plain eclipse before the first wave doesn't count as one.
   return first === last && wave > 1 ? second : first;
 }
 
@@ -220,7 +217,7 @@ function turn(to: WaveMood, seconds = FADE) {
   now = to;
   faded = seconds ? 0 : 1;
 }
-on("survival:wave", ({ wave, name }) => turn(moodFor(name.en, wave, now)));
+on("survival:wave", ({ wave, id }) => turn(moodFor(id, wave, now)));
 on("session:reset", () => {
   turn("eclipse", 0);
   age = Infinity;
