@@ -40,6 +40,11 @@ export const coloso: Sculpt = model => {
     box(pivot, 0xffeb9a, 0, 0, 1.15, size * .29, size * .52, .86, 0, 0, true);
   }
   const halo = joint(body, 0, 9.1, -5.4);
+  const motes = Array.from({ length: 14 }, (_, i) => {
+    const spark = joint(body, 0, 0, 0);
+    box(spark, i % 2 ? fire : hot, 0, 0, 0, 2.12, 2.12, 2.12, .72, .54, true);
+    return spark;
+  });
   const rays = Array.from({ length: 17 }, (_, i) => {
     const spoke = joint(halo, 0, 0, 0);
     spoke.rotation.z = Math.PI * (i - 8) / 14;
@@ -119,7 +124,8 @@ export const coloso: Sculpt = model => {
     }
     return { s, arm, fist, leg, cage, lid };
   });
-  return ({ t, run, stride, breathe, load, strike, flinch, stun, phase, exposed, wave }) => {
+  return ({ t, run, stride, breathe, load, strike, flinch, stun, phase, exposed, move }) => {
+    const wave = move === 1, rain = move === 2, summon = move === 3;
     const step = stride * (.41 + .047 * phase);
     const browOpen = exposed?.[0] ?? (phase >= 2 || load > 0 || !!stun);
     const heartOpen = exposed?.[1] ?? (phase === 3 || (phase === 2 && load > 0) || !!stun);
@@ -130,6 +136,16 @@ export const coloso: Sculpt = model => {
     skull.rotation.x = .061 * breathe - .27 * load + .14 * strike + stun * .09;
     jaw.rotation.x = .21 + .09 * breathe + rage * .17 + load * .51 + strike * .41;
     halo.rotation.z = Math.sin(t * (1 + rage)) * .12 + rage * .21;
+    motes.forEach((spark, i) => {
+      spark.visible = (rain || summon) && load > 0;
+      if (!spark.visible) return;
+      const arc = t * 3.8 + i * Math.PI / 7;
+      const radius = summon ? 18 - 10 * load : 13;
+      spark.position.set(radius * Math.cos(arc), (summon ? -19 + load * 17 : 18 + load * 6) + 1.4 * Math.sin(arc * 3),
+        5 + radius * Math.sin(arc));
+      spark.scale.setScalar(load * (1 + i % 3 * .34));
+      spark.rotation.y = arc;
+    });
     rays.forEach((ray, i) => {
       ray.position.y = 10.1 + 1.5 * rage + load + .42 * Math.sin(t * 3.1 + i);
       ray.rotation.x = rage * .36 + .36 * strike;
@@ -143,8 +159,10 @@ export const coloso: Sculpt = model => {
       cage.rotation.z = heartOpen ? s * .22 : 0;
       leg.position.y = 11 + run * Math.max(0, s * Math.sin(step)) * 2.98;
       leg.rotation.x = s * .38 * run * Math.cos(step);
-      arm.rotation.x = -.16 - .2 * rage - .48 * s * run * Math.cos(step) - (wave ? .72 : 1.91) * load - .43 * strike;
-      arm.rotation.z = s * (.075 + .04 * breathe + load * (wave ? 1.31 : .44) + stun * .3);
+      const lift = wave ? .72 : rain ? 2.63 : summon ? .48 : 1.91;
+      const spread = wave ? 1.31 : rain ? .71 : summon ? -.08 : .44;
+      arm.rotation.x = -.16 - .2 * rage - .48 * s * run * Math.cos(step) - lift * load - (rain ? 1.93 : .43) * strike;
+      arm.rotation.z = s * (.075 + .04 * breathe + load * spread + stun * .3 + (summon ? .82 : 0) * strike);
       fist.rotation.x = -.23 - load * .54 + strike * .39;
       fist.rotation.z = -s * (.09 + .24 * rage + .42 * strike);
     }

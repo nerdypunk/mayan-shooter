@@ -12,6 +12,7 @@ export const cria: Sculpt = model => {
   box(body, 0xff3108, 0, -.6, 5.6, 4.5, 2.8, .4, 0, 0, true);
   box(body, pit, 0, -.81, 5.86, 3.94, 1.82, .35);
   box(body, husk, 0, 2.2, 2, 7.8, 2, 6);
+  box(body, acid, 0, 3.09, 3.41, 1.38, 1.45, 2.89, .78, 0, true);
   const jaws = sides.map(s => {
     for (let i = 0; i < 3; i++)
       box(body, i ? husk : coal, s * 2.4, 3.1 + .36 * i, -.9 - i * 2, 4.2, 2.6, 1.54, -s * .6, .26);

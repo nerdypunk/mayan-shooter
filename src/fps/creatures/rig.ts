@@ -17,7 +17,7 @@ export type Motion = {
   fade?: number;
   phase?: number;
   exposed?: readonly boolean[];
-  wave?: boolean;
+  move?: number;
 };
 
 export const sides = [-1, 1];
@@ -53,7 +53,7 @@ export class Sculpture {
 export type Movement = {
   t: number; stride: number; run: number; breathe: number;
   load: number; strike: number; flinch: number; stun: number; phase: number;
-  exposed?: readonly boolean[]; wave?: boolean;
+  exposed?: readonly boolean[]; move?: number;
 };
 export type Sculpt = (model: Sculpture) => (motion: Movement) => void;
 
@@ -91,32 +91,39 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
     const run = state === "move" ? Math.min(1, Math.abs(input.velocity) * .45) : 0;
     const stride = t * (6 + Math.min(12, Math.abs(input.velocity)));
     const breathe = Math.sin(t * 3.1);
-    const load = state === "windup" ? smooth(0, charge * .8, t) : 0;
-    const strike = state === "attack" ? 1 - smooth(.08, .38, t) : 0;
+    const release = smooth(0, .07, t);
+    const load = state === "windup" ? smooth(0, charge * .8, t) : state === "attack" ? 1 - release : 0;
+    const strike = state === "attack" ? release * (1 - smooth(.1, .41, t)) : 0;
     const flinch = 1 - smooth(.025, .27, hitAge);
     const stun = state === "stagger" ? smooth(0, .1, t) : 0;
     const burst = state === "death" ? t : 0;
     if (burst >= 1) return;
     model.root.rotation.y = input.facing;
     animate({ t, stride, run, breathe, load, strike, flinch, stun, phase: input.phase ?? 1,
-      exposed: input.exposed, wave: input.wave });
+      exposed: input.exposed, move: input.move });
     model.root.updateMatrixWorld();
     weakPoint.setFromMatrixPosition(model.weakPoint.matrixWorld);
     if (model.secondPoint) secondPoint.setFromMatrixPosition(model.secondPoint.matrixWorld);
     const pulse = stun * (.65 + Math.sin(t * 13) * .35);
     const flash = 1 - smooth(0, .1, state === "death" ? t : hitAge);
     const far = input.distance ?? 0;
-    const lod = far > 28 ? Math.min(scale * 3.1, .25) : far > 15 ? Math.min(scale * 1.9, .134) : 0;
+    const lod = far > 28 ? 3.05 : far > 15 ? 1.9 : 0;
     const lost = 1 - (input.health ?? 1);
     for (let i = 0; i < model.blocks.length; i++) {
       const b = model.blocks[i];
       const width = b.size * scale;
-      if (!b.glow && width < lod) continue;
+      if (!b.part.visible || (!b.glow && b.size < lod * (b.finish === .63 ? .74 : 1))) continue;
       const fragile = !b.glow && b.size < 3.2 && i % 3 === 0;
-      const broken = fragile && lost > .18 + ((i * 71) % 81) * .01;
-      if (!burst && broken && hitAge > .38) continue;
+      const threshold = .12 + ((i * 71) % 81) * .01;
+      const broken = fragile && lost > threshold;
+      if (!burst && broken && (hitAge >= .38 || lost - threshold > .3)) continue;
       world.multiplyMatrices(b.part.matrixWorld, b.matrix);
-      if (burst || (hitAge < .38 && (broken || (fragile && i % 2 === 0)))) {
+      if (b.glow && lod > 0 && width < .25) {
+        const stretch = 1 + .77 * smooth(15, 35, far);
+        temp.scale.setScalar(stretch);
+        world.scale(temp.scale);
+      }
+      if (burst || (hitAge < .38 && broken)) {
         const age = burst || hitAge * 2.6;
         const angle = i * 2.39996;
         const radius = Math.min(age, .68) * (1 + i % 9 * .25) * (burst ? 1 : .48);
@@ -133,7 +140,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
       const index = mesh.count++;
       mesh.setMatrixAt(index, world);
       tint.copy(b.color);
-      if (b.glow) tint.lerp(white, load * .95).multiplyScalar(1.45 + load + strike);
+      if (b.glow) tint.lerp(white, load * .035).multiplyScalar(1.36 + load * 1.36 + strike);
       if (stun) tint.lerp(b.glow ? white : amber, pulse * (b.glow ? 1 : .68)).multiplyScalar(1 + pulse);
       if (flinch) tint.lerp(red, flinch * .68);
       if (flash) tint.lerp(white, flash);

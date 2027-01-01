@@ -24,7 +24,7 @@ export const bombardero: Sculpt = model => {
   box(barrel, fire, 0, 5, 0, 8, 9.43, 8, 0, 0, true);
   box(barrel, heat, 0, 6.94, 3.71, 4.51, 4.51, 1.1, .78, 0, true);
   box(barrel, 0xffdd46, 0, 6.94, 4.36, 2.5, 2.5, .64, .78, 0, true);
-  model.weakPoint = joint(barrel, 0, 6.94, 4);
+  model.weakPoint = joint(barrel, 0, 7.74, 3.95);
   const petals = Array.from({ length: 8 }, (_, i) => {
     const pivot = joint(barrel, 0, 1, 0);
     pivot.rotation.y = Math.PI * i / 4;

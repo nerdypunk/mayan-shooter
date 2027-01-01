@@ -1,8 +1,10 @@
 import {
   AmbientLight, CapsuleGeometry, CylinderGeometry, DirectionalLight, Group, Mesh, MeshLambertMaterial,
   Matrix4, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer, SphereGeometry,
-  ACESFilmicToneMapping, PCFSoftShadowMap,
+  ACESFilmicToneMapping, PCFShadowMap, CanvasTexture, PlaneGeometry,
 } from "three";
+import { backdrop } from "./backdrop";
+import { contactShadows } from "./contact";
 import { createCreature, profiles, type Kind } from "./index";
 import type { Motion, Pose } from "./rig";
 
@@ -26,13 +28,13 @@ const canvas = document.querySelector("canvas")!;
 const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
 renderer.info.autoReset = false;
 renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.04;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFSoftShadowMap;
+renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
-scene.add(new AmbientLight(0xccc3f9, 1.06));
+scene.add(new AmbientLight(0xccc3f9, .82));
 for (const [color, intensity, x, y, z] of [
-  [0xffd2a3, 3.6, -5, 8, 5], [0x43fbe0, 5.6, 4, 3, -4], [0xff6a38, 4.3, -2, 1, -5],
+  [0xffd2a3, 3.25, -5, 8, 5], [0x43fbe0, 4.7, 4, 3, -4], [0xff6a38, 4.3, -2, 1, -5],
 ]) {
   const key = new DirectionalLight(color, intensity);
   key.position.set(x, y, z);
@@ -48,13 +50,24 @@ for (const [color, intensity, x, y, z] of [
 }
 const camera = new PerspectiveCamera(38, 1, .02, 100);
 const plinth = new Group();
-for (const [r, y, h, color] of [[1, -.17, .23, 0x14232b], [.96, -.04, .04, 0x638585], [.93, -.01, .06, 0x263b42]]) {
+for (const [r, y, h, color] of [[1, -.17, .23, 0x14232b], [.96, -.04, .04, 0x9c7641], [.93, -.01, .06, 0x31343c]]) {
   const slab = new Mesh(new CylinderGeometry(r, r, h, 12), new MeshLambertMaterial({ color }));
   slab.position.y = y;
   slab.receiveShadow = true;
   plinth.add(slab);
 }
-const shadow = new Mesh(new CylinderGeometry(.58, .58, .01, 12), new MeshBasicMaterial({ color: 0x111822 }));
+const penumbra = document.createElement("canvas");
+penumbra.width = penumbra.height = 128;
+const ctx = penumbra.getContext("2d")!;
+const falloff = ctx.createRadialGradient(64, 64, 8, 64, 64, 63);
+falloff.addColorStop(0, "#05040bdc");
+falloff.addColorStop(1, "#05040b00");
+ctx.fillStyle = falloff;
+ctx.fillRect(0, 0, 128, 128);
+const shadow = new Mesh(new PlaneGeometry(1.85, 1.85), new MeshBasicMaterial({
+  map: new CanvasTexture(penumbra), transparent: true, depthWrite: false,
+}));
+shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = .025;
 plinth.add(shadow);
 scene.add(plinth);
@@ -62,7 +75,8 @@ const roster = Object.keys(profiles) as Kind[];
 const regulars = roster.filter(k => k !== "cria" && k !== "coloso");
 const horde = Array.from({ length: 40 }, (_, i) => i < 16 ? "cria" : i === 36 ? "coloso" : regulars[i % regulars.length]);
 const swarm = createCreature("cria", 16);
-scene.add(swarm.group);
+const contacts = contactShadows(40);
+scene.add(swarm.group, contacts.mesh);
 const transform = new Matrix4();
 const cage = new MeshBasicMaterial({ color: 0xcdeeed, transparent: true, opacity: .25, wireframe: true });
 const models = [...roster, ...horde].map(kind => {
@@ -83,7 +97,8 @@ const models = [...roster, ...horde].map(kind => {
 const pause = document.querySelector("#pause")!;
 const timeline = document.querySelector("input")!;
 const stats = document.querySelector("#stats")!;
-let elapsed = 0, paused = false, pose = 0, mode = 0, focus = 9, yaw = 0, phase = 1;
+canvas.style.setProperty("--jungle", backdrop());
+let elapsed = 0, paused = false, pose = 0, mode = 0, focus = 9, yaw = 0, phase = 1, move = 0;
 
 function buttons(selector: string, titles: string[], select: (index: number) => void) {
   const parent = document.querySelector(selector)!;
@@ -122,6 +137,17 @@ const [boss] = buttons("nav", ["Fase 1"], () => {
   boss.textContent = `Fase ${phase}`;
   focus = 9;
   mode = 0;
+  refresh();
+});
+const moves = ["Golpe", "Onda", "Lluvia", "Invocación"];
+const [bossMove] = buttons("nav", [moves[0]], () => {
+  move = (move + 1) % moves.length;
+  bossMove.textContent = moves[move];
+  focus = 9;
+  mode = 0;
+  pose = 2;
+  elapsed = 0;
+  paused = false;
   refresh();
 });
 const states = buttons("section", animations.map(a => a[1]), i => {
@@ -173,35 +199,47 @@ renderer.setAnimationLoop(now => {
   plinth.visible = gallery;
   renderer.shadowMap.enabled = gallery;
   renderer.setScissorTest(gallery);
+  if (mode === 1) aim(70, w, h, 1.65, 40, 1.65);
+  if (mode === 2) {
+    aim(47, w, h, 13, Math.max(14, 30 * h / w), .9);
+    camera.lookAt(0, .8, -8);
+  }
   swarm.group.visible = false;
   swarm.begin();
+  contacts.mesh.visible = !gallery;
+  contacts.begin();
   let blocks = 0, calls = 0;
+  const showVolumes = volumes.getAttribute("aria-pressed") === "true" && state !== "death";
   for (let i = 0; i < count; i++) {
     const model = models[i + (mode === 2 ? roster.length : first)];
     const kind = roster.indexOf(model.kind);
     const { radius, yaw: turn } = specimens[kind];
     const time = mode === 2 && !paused ? (elapsed + i * .19) % duration : elapsed;
     const col = (i % 8) - 3.5, row = Math.floor(i / 8);
+    const x = mode === 1 ? (i - (count - 1) * .5) * 4.55 : col * 3.5;
+    const z = mode === 1 ? 0 : -row * 4.7;
+    const hover = kind === 2 ? 1.05 : 0;
+    if (!gallery && !hover) contacts.add(x, 0, z, profiles[model.kind].radius * (state === "death" ? 1 - time : 1));
     const input: Motion = { state, time: state === "windup" ? time / duration * profiles[model.kind].windup : time,
-      facing: yaw + (mode === 1 ? 0 : turn), velocity: 5, distance: mode === 1 ? 40 : mode === 2 ? 13 + row * 5 : 0,
+      facing: yaw + (mode === 1 ? 0 : turn), velocity: 5,
+      distance: gallery ? 0 : Math.hypot(x, hover - camera.position.y, z - camera.position.z),
       fade: state === "move" && model.kind === "acechador" ? .81 : 0,
-      health: state === "hit" ? .4 : 1, phase };
-    if (mode === 2 && model.kind === "cria") {
-      swarm.append(input, transform.makeTranslation(col * 3.5, 0, -row * 4.7));
+      health: state === "hit" ? .4 : 1, phase, move };
+    if (mode === 2 && model.kind === "cria" && !showVolumes) {
+      swarm.append(input, transform.makeTranslation(x, 0, z));
       continue;
     }
     model.update(input);
     model.weak.position.copy(model.weakPoint);
     model.heart.position.copy(model.secondPoint);
-    model.volume.visible = volumes.getAttribute("aria-pressed") === "true" && state !== "death";
+    model.volume.visible = showVolumes;
     model.weak.visible = model.volume.visible && model.kind !== "cria";
     model.heart.visible = model.volume.visible && model.kind === "coloso";
-    const hover = kind === 2 ? 1.05 : 0;
     if (gallery) {
       const width = w / count;
       const x = width * i;
       const space = state === "death" ? 1.65 * Math.min(1, time * 2) : 0;
-      const d = (radius + space) * Math.max(3.45 / (width / h), 2.94);
+      const d = (radius + space) * Math.max(3.45 / (width / h), state === "windup" ? 3.9 : 3.19);
       const look = profiles[model.kind].height * .51 + hover;
       model.group.position.set(0, hover, 0);
       plinth.scale.set(radius * .96, radius * .46, radius * .96);
@@ -215,15 +253,13 @@ renderer.setAnimationLoop(now => {
       }
       model.group.visible = false;
     } else {
-      model.group.position.set(mode === 1 ? (i - (count - 1) * .5) * 4.55 : col * 3.5, hover, mode === 1 ? 0 : -row * 4.7);
+      model.group.position.set(x, hover, z);
     }
   }
   if (!gallery) {
     swarm.end();
+    contacts.end();
     renderer.setViewport(0, 0, w, h);
-    if (mode === 1) aim(70, w, h, 1.65, 40, 1.65);
-    else aim(47, w, h, 13, Math.max(14, 30 * h / w), .9);
-    if (mode === 2) camera.lookAt(0, .8, -8);
     renderer.render(scene, camera);
   }
   const actual = renderer.info.render;

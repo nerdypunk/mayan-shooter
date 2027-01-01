@@ -13,7 +13,7 @@ export const acechador: Sculpt = model => {
     box(body, ice, 0, 6.7 - i * .7, .6 - i * 1.6, 1, 1.6, 1.2, 0, -.86, true);
   }
   const head = joint(body, 0, 1, 4.5);
-  model.weakPoint = joint(head, 0, .4, 2.75);
+  model.weakPoint = joint(head, 0, .61, 2.75);
   box(head, pit, 0, 0, 2.5, 7.5, 6, 6);
   box(head, glass, 0, 2, 2.6, 5.5, 3.6, 6.7);
   box(head, shade, 0, .4, 5.9, 2.1, 4, 2);
@@ -46,6 +46,7 @@ export const acechador: Sculpt = model => {
     const shoulder = joint(body, s * 5.2, 1.4, 1);
     box(shoulder, hide, s * 2, -2.2, -.5, 4, 9, 4.5, s * .48, .21);
     box(shoulder, glass, s * 1.7, 1, 0, 5, 5.6, 7, s * .49, .43);
+    box(shoulder, ice, s * 1.73, 1.83, 3.97, 4.14, .46, .62, s * .47, 0, true);
     for (let i = 0; i < 3; i++) {
       box(shoulder, edge, s * (1 + i * 1.5), 3.5 - i * .79, -1.5, 1.4, 2, 8, s * .28, .48);
       box(shoulder, ice, s * (1 + i * 1.5), 1.79 - i * .79, 2.22, .76, 1, 1.5, s * .28, .48, true);

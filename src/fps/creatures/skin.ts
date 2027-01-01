@@ -56,16 +56,23 @@ skin.onBeforeCompile = shader => {
   );
   shader.fragmentShader = varyings + "uniform sampler2D grain;\n" + shader.fragmentShader
     .replace("#include <color_fragment>", `#include <color_fragment>
-      if (vFinish.w > 0. && fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) < vFinish.w) discard;
+      if (vFinish.w > 0. && fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) < vFinish.w) discard;
       vec2 cells = vTile.xy * vTile.zw;
       vec3 texel = texture2D(grain, cells / 128. + vec2(.73, .47) * vFinish.z).rgb;
       vec2 border = min(cells, vTile.zw - cells);
       float wear = 1. - smoothstep(.22, 1.4, min(border.x, border.y));
       float lit = step(.9, vFinish.y);
-      float pigment = texel.r * 1.21 + (texel.b - .5) * .14;
+      float ivory = step(.6, vFinish.x);
+      float volcanic = 1. - step(.22, vFinish.x);
+      float pigment = .42 + texel.r * .72 + (texel.b - .5) * .14;
+      pigment *= 1. - .22 * ivory * step(.74, texel.b) - .23 * volcanic * step(.79, texel.r);
+      diffuseColor.rgb *= mix(vec3(1.), vec3(1.,.82,.61), ivory * texel.b * texel.b);
       diffuseColor.rgb *= mix(pigment, 1., lit * .57);
       diffuseColor.rgb += wear * texel.g * (diffuseColor.rgb * .48 + .032) * (1. - lit);
       totalEmissiveRadiance = diffuseColor.rgb * vFinish.y;`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      vec3 bevel = vec3(texel.g - .5, texel.r - .67, texel.b - .5);
+      normal = normalize(normal + bevel * (.12 + .11 * volcanic) * (1. - lit));`)
     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
       roughnessFactor = clamp(vFinish.x + (texel.g - .5) * .34 + wear * .08, .12, .88);`)
     .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
