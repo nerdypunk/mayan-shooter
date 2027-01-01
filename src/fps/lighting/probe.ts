@@ -1,7 +1,7 @@
 import { Color, MathUtils, Vector3, type Vector4 } from "three";
 import { shared } from "../../voxel/material";
 
-export const fieldBounds = { x: -112, z: -54, width: 288, depth: 432, scale: 5 };
+export const fieldBounds = { x: -180, z: -72, width: 384, depth: 464, scale: 5 };
 
 let horizon: Uint8Array | null = null;
 let fires: Vector4[] = [];

@@ -6,16 +6,34 @@ import { fieldBounds } from "../../lighting/probe";
 const vertexShader = /* glsl */ `
   varying vec3 P, N, tint;
   varying vec2 tex;
+  #ifdef SCATTER
+    attribute vec4 placement;
+  #endif
   void main(){
     tex=uv;
-    #ifdef USE_INSTANCING
+    N=mat3(modelMatrix)*normal;
+    #ifdef SCATTER
+      float turn=placement.x*34.81+placement.z*15.24;
+      mat2 rot=mat2(cos(turn),sin(turn),-sin(turn),cos(turn));
+      float fade=1.-smoothstep(REACH-6.,REACH,distance(cameraPosition,placement.xyz));
+      vec3 offset=position*placement.w*fade;
+      offset.xz=rot*offset.xz;
+      N.xz=rot*N.xz;
+      #ifdef GRASS
+        tint=color;
+        tint.r*=1.15+.64*fract(turn);
+      #else
+        tint=vec3(2.21+.68*fract(turn));
+        offset.y+=placement.w*fade*.044;
+      #endif
+      P=placement.xyz+offset;
+    #elif defined(USE_INSTANCING)
       P=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
       tint=instanceColor;
     #else
       P=(modelMatrix*vec4(position,1.)).xyz;
       tint=color;
     #endif
-    N=mat3(modelMatrix)*normal;
     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
   }
 `;
@@ -107,13 +125,17 @@ const fragmentShader = /* glsl */ `
         vec4 soil=texture2D(earth,st*.086,-.78);
         float grit=sq(max(.11,(soil.r-.55)*1.57+.55))*1.57;
         float trail=texture2D(field,uv).b;
-        float track=1.-trail+detail.b*.59+broad.b*.35-.49;
-        float grass=smoothstep(.08,.64,track)*smoothstep(.12,.47,soil.a);
+        vec4 scree=texture2D(grain,st*.154,-.57);
+        float track=.39*detail.b+.22*broad.b+.16*scree.b+.23*soil.a-.32*trail;
+        float grass=smoothstep(.42,.585,track)*smoothstep(.15,.44,soil.a);
         float rain=.43*soil.a+.38*detail.b+.19*broad.g;
         float alley=step(151.,P.z)*step(P.z,184.)*step(abs(P.x-36.8),3.7);
         wet=smoothstep(.38,.58,rain)*(1.-grass*.61);
         wet=mix(wet,smoothstep(.31,.56,rain),alley);
-        albedo=mix(vec3(.185,.107,.074),vec3(.078,.119,.022),grass)*grit*(.47+detail.g*.91)*(1.-.54*wet);
+        albedo=mix(vec3(.26,.121,.066),vec3(.089,.128,.022),grass)*grit*(.41+detail.g*1.08)*(1.-.52*wet);
+        albedo*=.75+.48*scree.g;
+        float gravel=smoothstep(.61,.76,scree.a*.57+scree.g*.43);
+        albedo=mix(albedo,vec3(.239,.198,.144)*(.52+scree.r),gravel*(1.-.74*grass));
         vec2 ripple=(soil.gb-.5)*(1.18-.93*wet)+(detail.ga-.5)*.039;
         n=normalize(n+U*ripple.x+W*ripple.y);
         rough=mix(.53,.134,wet);
@@ -183,6 +205,9 @@ const fragmentShader = /* glsl */ `
         n=normalize(n+(U*(rock.g-.5)+W*(rock.b-.5))*.94);
       #endif
       if(inCourt)ao*=contact(uv,N);
+      #ifndef SCATTER
+        if (N.y>.5 && inCourt) ao*=1.-.78*texture2D(field,uv).a;
+      #endif
     #endif
     float sun=inCourt?smoothstep(-.28,.18,P.y-local(uv+n.xz*.14/area).g):.33;
     vec3 light=mix(vec3(.136,.096,.107),vec3(.249,.207,.22),.5+.5*n.y);
@@ -212,7 +237,7 @@ const fragmentShader = /* glsl */ `
     #if defined(SOIL) && !defined(CHEAP)
       vec2 drift=P.xz*vec2(.036,.089)+vec2(time*.004,0.);
       float mist=smoothstep(.34,.73,texture2D(grain,drift).b*.75+texture2D(grain,drift*.48).g*.25);
-      color=mix(color,vec3(.219,.132,.117),.32*mist*smoothstep(5.,11.,range));
+      color=mix(color,vec3(.219,.132,.117),.2*mist*smoothstep(8.,25.,range));
     #endif
     gl_FragColor=vec4(haze(color,range),1.);
     #include <colorspace_fragment>
@@ -228,7 +253,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
     ...Object.fromEntries(Object.entries(textures).map(([k, value]) => [k, { value }])),
     sources: { value: active },
   };
-  function shader(name: string, instanced = false) {
+  function shader(name: string, instanced = false, scatter = false) {
     return new T.ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -237,6 +262,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
         [name]: 1,
         MAX_DYNAMIC: MAX_LIGHTS,
         FIRE_COUNT: count,
+        ...(scatter ? { SCATTER: 1, REACH: low ? "14." : "26." } : {}),
         ...(low ? { CHEAP: 1 } : {}),
       },
       vertexColors: !instanced,
@@ -257,5 +283,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
     bark: shader("BARK"),
     crown: shader("CROWN"),
     grass: shader("GRASS"),
+    chips: shader("STONE", true, true),
+    cover: shader("GRASS", false, true),
   };
 }
