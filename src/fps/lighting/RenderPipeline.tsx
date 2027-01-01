@@ -27,7 +27,6 @@ export function RenderPipeline() {
     backgroundPass.draw?.(gl, cam);
     gl.clearDepth();
     gl.render(scene, cam);
-    fx?.finish(gl, target);
     const vm = viewmodelPass.camera;
     if (vm.aspect !== cam.aspect) {
       vm.aspect = cam.aspect;
@@ -35,6 +34,7 @@ export function RenderPipeline() {
     }
     gl.clearDepth();
     gl.render(viewmodelPass.scene, vm);
+    fx?.finish(gl, target);
   }, FRAME.render);
   return null;
 }
