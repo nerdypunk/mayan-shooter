@@ -1,9 +1,5 @@
 import { placeholderLook } from "./Placeholder";
-import { creatureLook } from "./Creature";
-import { profiles, type Kind } from "./index";
 import type { CreatureDef } from "./types";
 
-export const CREATURES: CreatureDef[] = [
-  placeholderLook,
-  ...Object.keys(profiles).map(kind => creatureLook(kind as Kind)),
-];
+/** Looks with a component of their own. The creatures in index.ts don't need one: `Swarm` draws them all together. */
+export const CREATURES: CreatureDef[] = [placeholderLook];
