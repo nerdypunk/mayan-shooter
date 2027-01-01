@@ -235,6 +235,7 @@ renderer.setAnimationLoop(now => {
       continue;
     }
     model.update(input);
+    group.visible = true;
     model.weak.position.copy(model.weakPoint);
     model.heart.position.copy(model.secondPoint);
     model.volume.visible = showVolumes;
@@ -265,6 +266,7 @@ renderer.setAnimationLoop(now => {
   }
   if (!gallery) {
     swarm.pile.end();
+    swarm.pile.group.visible = true;
     swarm.prune();
     contacts.end();
     renderer.setViewport(0, 0, w, h);
