@@ -67,9 +67,9 @@ Phases (`core/session.ts`): `title → playing ⇄ paused`, `playing → dead | 
 `weapons/live.ts` has the spin and heat of the weapon in hand. `shakeView(back, roll)` in `player/player.ts` shakes the view without moving the aim.
 
 - **Finisher (F)**, `weapons/finisher.ts`: lunges at a staggered enemy within 4 m and kills it with `Damage.cause` `FINISHER` ("finisher").
-  The player can't be hurt meanwhile. `finisherTarget()` is who F would hit now, for a prompt. Events `finisher:started`, `finisher:struck`.
+  The player can't be hurt meanwhile. Events `finisher:target` (who F would hit now, for a prompt), `finisher:started`, `finisher:struck`, `melee:swing`.
 - **Ammo tool (G)**, `weapons/tool.ts`: a wave that hurts and marks every enemy in front. In an `enemy:died` handler, `isMarked(enemy)`
-  says whether it owes ammo. Charges are in `useTool` and `toolRecharge`. Events `tool:used`, `tool:denied`, `tool:charged`, `enemy:marked`.
+  says whether it owes ammo. Kills by the wave itself have the cause `TOOL` ("tool"). Events `tool:charge`, `tool:used`, `tool:denied`, `enemy:marked`.
 - **Mantle**, `player/mantle.ts`: in the air, pushing into a wall with a top up to `MOVE.mantleReach` above the soles. Event `player:mantle`.
 
 ### Viewmodels: `viewmodels/types.ts`
