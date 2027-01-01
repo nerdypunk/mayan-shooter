@@ -2,7 +2,7 @@ import { bone, bronze, glass, gold, joint, muscle, pit, raw, shade, sides, slate
 
 export const coloso: Sculpt = model => {
   const box = model.box.bind(model);
-  const jade = 0x1b2021, scale = 0x22161e, fire = 0xff2600, hot = 0xff9a0c, soul = 0x00cba2;
+  const jade = 0x1b2021, scale = 0x22161e, fire = 0x861505, hot = 0x935008, soul = 0x08614a;
   const body = joint(model.root, 0, 22, 0);
   box(body, glass, 0, -6, 0, 14, 15, 11);
   box(body, slate, 0, 1, 0, 21, 13, 14);
@@ -47,16 +47,16 @@ export const coloso: Sculpt = model => {
   const heart = joint(body, 0, -.1, 8.7);
   for (const { pivot, size } of [{ pivot: brow, size: 3.29 }, { pivot: heart, size: 6.9 }]) {
     box(pivot, pit, 0, 0, -1, size * 1.26, size * 1.26, 2, .785);
-    box(pivot, fire, 0, 0, -.16, size * .76, size * 1.18, 1.8, .46, 0, true);
-    box(pivot, hot, 0, 0, .73, size * .43, size * 1.02, 1, -.27, 0, true);
-    box(pivot, 0xffeb9a, 0, 0, 1.15, size * .21, size * .71, .86, .11, 0, true);
+    box(pivot, fire, 0, 0, -.16, size * .48, size * .83, 1.4, .46, 0, true);
+    box(pivot, hot, 0, 0, .73, size * .25, size * .65, .77, -.27, 0, true);
+    box(pivot, 0xa66622, 0, 0, 1.15, size * .12, size * .42, .62, .11, 0, true);
     box(pivot, muscle, size * -.35, size * .12, 1.21, size * .21, size * .74, .94, -.51);
     box(pivot, raw, size * .31, size * -.11, 1.21, size * .18, size * .83, .92, -.36);
   }
   const halo = joint(body, 0, 9.1, -5.4);
   const motes = Array.from({ length: 14 }, (_, i) => {
     const spark = joint(body, 0, 0, 0);
-    box(spark, i % 2 ? fire : hot, 0, 0, 0, 2.12, 2.12, 2.12, .72, .54, true);
+    box(spark, i % 2 ? fire : hot, 0, 0, 0, 1.27, 1.27, 1.27, .72, .54, true);
     return spark;
   });
   const rays = Array.from({ length: 17 }, (_, i) => {
@@ -66,13 +66,13 @@ export const coloso: Sculpt = model => {
     box(ray, bronze, 0, -.86, 0, 2.56, 4.9, 2.41);
     box(ray, i % 2 ? glass : jade, 0, -.62, .96, 2.25, 4.25, 1.93);
     box(ray, shade, 0, 1.53, .61, 1.36, 3.8, 2.1, .31);
-    box(ray, i % 2 ? fire : soul, 0, .45, 2.08, .42, 2.91, .59, .24, 0, true);
+    box(ray, i % 2 ? fire : soul, 0, .45, 2.08, .26, 1.88, .44, .24, 0, true);
     if (!(i % 2)) box(ray, bone, -1, 3.32, .44, .72, 2.33, 1.27, .69);
     return ray;
   });
   const limbs = sides.map(s => {
     box(skull, pit, s * 3.52, .59, 4.91, 4.13, 2.71, 2.05, s * .46);
-    box(skull, soul, s * 3.94, .37, 6.41, 2.29, .59, .74, s * .57, 0, true);
+    box(skull, soul, s * 3.94, .37, 6.41, 1.19, .31, .58, s * .57, 0, true);
     box(skull, glass, s * 4.31, 1.81, 5.96, 5.12, 1.86, 2.41, s * .51);
     box(skull, slate, s * 5.16, -.87, 4.92, 2.6, 2.32, 2.71, s * .39);
     box(skull, shade, s * 4.46, -2.11, 6.24, 2, 2.11, 2.51, -s * .19);
@@ -96,7 +96,7 @@ export const coloso: Sculpt = model => {
       box(cage, i % 2 ? scale : slate, s * .26, y, .12, 7.54, 2.3, 2.1);
       box(cage, shade, s * 1.74, y, 1.14, 6.78, 1.31, 1.87, s * (.53 - i * .09));
       box(cage, bone, -s * 2.24, y - .71, 1.86, s < 0 && i === 1 ? 1.43 : 3.53, .97, 1.59, s * .15);
-      box(cage, fire, s * .34, y + .51, 1.49, 3.47, .39, .87, s * .44, 0, true);
+      box(cage, fire, s * .34, y + .51, 1.49, 2.17, .23, .66, s * .44, 0, true);
       box(cage, muscle, s * 3.4, y - .46, 2.13, 1.21, 3.67, 1.1, s * .16);
       box(body, jade, s * (7.6 + i * .31), -5 + i * 3, -5.5, 5.4, 2.5, 5.64, s * .32);
       box(body, bronze, s * 5.77, -8.71 - i * 1.46, 6.45, 3.89, 1.41, 2, s * .21);
@@ -118,8 +118,8 @@ export const coloso: Sculpt = model => {
     box(arm, glass, s * 2.14, 4.62, 0, 11.19, 3.22, 13.7, s * .26);
     box(arm, muscle, s * 2.14, 2.4, 7, 5.23, 6.23, 1.51, s * .53);
     box(arm, pit, s * 2.14, 2.4, 7.92, 3.2, 6.2, .92, s * .48);
-    box(arm, soul, s * 2.14, 2.4, 8.55, .71, 6.72, .71, s * .54, 0, true);
-    box(arm, soul, s * 3.97, 2.83, 8.49, .42, 3.87, .53, s * .21, 0, true);
+    box(arm, soul, s * 2.14, 2.4, 8.55, .4, 4.55, .52, s * .54, 0, true);
+    box(arm, soul, s * 3.97, 2.83, 8.49, .29, 2.51, .37, s * .21, 0, true);
     box(arm, shade, s * 2.51, 2.81, 8.81, 4.73, .72, .98, s * .24);
     model.leak(arm, s * 2.46, -.48, 8.53, 12);
     const fist = joint(arm, s * 5.52, -10, -.6);
@@ -136,7 +136,7 @@ export const coloso: Sculpt = model => {
       box(arm, stone, s * 5, 7, i * 4.74, 3.9, 5.77, 3.54, -s * .69);
       box(arm, glass, s * 7.4, 9.81, i * 4.74, 2.2, 4.23, 2.25, -s * .74);
       box(fist, glass, i * 2.48, -4, 5.48, 1.8, 4.37, 1.67);
-      box(fist, i ? fire : hot, i * 2.48, -4, 6.42, .47, 4.52 + i, .7, s * (.31 + i * .17), 0, true);
+      box(fist, i ? fire : hot, i * 2.48, -4, 6.42, .29, 2.82 + i * .7, .55, s * (.31 + i * .17), 0, true);
       box(fist, stone, i * 3.18, -12.35, 3.81, 2.86, 6.96, 5.44, i * -.14, -.19);
       box(fist, shade, i * 3.53, -14.61, 6.22, 1.88, 4.57, 2.91, i * .15, .31);
       box(fist, bone, i * 3.36, -16.08, 5.12, .91, 3.74 - i * .7, 1.29, i * .23, .94);

@@ -2,7 +2,7 @@ import { bone, bronze, glass, gold, joint, muscle, pit, raw, shade, sides, slate
 
 export const escudo: Sculpt = model => {
   const box = model.box.bind(model);
-  const jade = 0x22242a, venom = 0x00fa7a, moss = 0x20161a, sap = 0xff4008;
+  const jade = 0x22242a, venom = 0x007542, moss = 0x20161a, sap = 0x751806;
   const body = joint(model.root, 0, 11, 0);
   box(body, pit, 0, -.5, 0, 13, 12, 14);
   box(body, moss, 0, 2, -1, 15, 11, 11);
@@ -10,16 +10,16 @@ export const escudo: Sculpt = model => {
   box(body, stone, 0, 9.6, -.8, 9, 3, 9);
   model.weakPoint = joint(body, 0, 2.6, -7.6);
   box(body, pit, 0, 2.6, -6.8, 8.2, 8.2, 2.1, .785);
-  box(body, sap, 0, 2.6, -7.7, 4.69, 7.73, 1.4, .41, 0, true);
-  box(body, 0xffab14, 0, 2.6, -8.3, 2.31, 4.92, 1.2, -.33, 0, true);
+  box(body, sap, 0, 2.6, -7.7, 3.47, 5.87, 1.2, .41, 0, true);
+  box(body, 0x89500c, 0, 2.6, -8.3, 1.38, 3.02, .84, -.33, 0, true);
   model.leak(body, .37, 6.09, -7.4, 7, true);
   const shield = joint(body, 0, 0, 7.2);
   box(shield, glass, 0, 0, 0, 18, 17, 3.8);
   box(shield, pit, 0, -.5, 1, 12, 20, 3);
   box(shield, muscle, 0, -.71, 2.73, 4.2, 16.4, 1.72, -.11);
   box(shield, pit, .24, 0, 3.12, 2.13, 14.41, 1.58, -.11);
-  box(shield, venom, -.22, 1.23, 3.88, .6, 9.26, .61, -.18, 0, true);
-  box(shield, venom, .46, -4.29, 3.67, .55, 4.12, .51, .38, 0, true);
+  box(shield, venom, -.22, 1.23, 3.88, .38, 6.21, .48, -.18, 0, true);
+  box(shield, venom, .46, -4.29, 3.67, .34, 2.54, .39, .38, 0, true);
   box(shield, raw, 1.39, -5.72, 3.78, .74, 6.24, .85, .12);
   model.leak(shield, -.61, -5.2, 4.1, 5);
   const flanks = sides.map(s => {
@@ -29,7 +29,7 @@ export const escudo: Sculpt = model => {
       box(body, bone, 7.2 * s, 7.18, -5 + i * 3.32, 2, 6 - .52 * i, 2.24, -s * .71, -.36);
     }
     box(body, pit, 3.1 * s, 8.61, 5, 6, 3.2, 4);
-    box(body, venom, 2.75 * s, 9.12, 7.32, 2.6, .51, .87, s * .34, 0, true);
+    box(body, venom, 2.75 * s, 9.12, 7.32, 1.43, .3, .71, s * .34, 0, true);
     box(body, slate, 3.3 * s, 10.36, 6.74, 6, 1.45, 2.63, s * .32);
     const wing = joint(shield, s * 3.2, 0, 0);
     box(wing, bronze, 6.13 * s, .4, 0, 3.4, 17.6, 3.6);
@@ -43,7 +43,7 @@ export const escudo: Sculpt = model => {
       box(wing, shade, s * 3.32, y, 3.75, 7.91, 1.47, 1.86, a);
       box(wing, bone, s * -.69, y - 4 * a * s, 4.72, i === 2 && s < 0 ? 1.83 : 4.38, .87, 1.37, s * -.26);
       box(wing, glass, s * 6.62, y, 3.83, 2.58, 4, 2.74, .41 * s, -.37);
-      box(wing, venom, s * 6.13, y + .36, 5.29, 1.27, .37, .37, s * .5, 0, true);
+      box(wing, venom, s * 6.13, y + .36, 5.29, .77, .23, .27, s * .5, 0, true);
       if (s > 0 || i !== 1) box(wing, shade, s * 7.74, y + .43, 4.97, 4.31, 1.21, 1.31, .7 * s);
     }
     box(wing, shade, s * 5.32, 8.5, .31, 3.9, 5, 4, -s * .37);

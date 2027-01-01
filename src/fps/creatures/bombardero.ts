@@ -2,7 +2,7 @@ import { bone, bronze, glass, joint, muscle, pit, raw, shade, sides, slate, twit
 
 export const bombardero: Sculpt = model => {
   const box = model.box.bind(model);
-  const rust = 0x42141a, hide = 0x230e14, rind = 0x301f24, fire = 0xff3000, heat = 0xffaa10;
+  const rust = 0x42141a, hide = 0x230e14, rind = 0x301f24, fire = 0x8c1904, heat = 0x9a5609;
   const body = joint(model.root, 0, 9, 0);
   box(body, hide, 0, .1, 0, 15, 11, 14);
   box(body, rust, 0, 2, -1.5, 13, 12, 15);
@@ -14,7 +14,7 @@ export const bombardero: Sculpt = model => {
   box(body, pit, 0, -.1, 6.3, 13.7, 5.7, 4);
   box(body, raw, -.32, -.53, 8.45, 7.19, 4.62, .83, .21);
   box(body, pit, -.19, -.4, 8.83, 6.8, 3.9, .66, -.19);
-  box(body, fire, -.35, -.42, 9.1, 2.31, 3.4, .63, .38, 0, true);
+  box(body, fire, -.35, -.42, 9.1, 1.43, 2.45, .5, .38, 0, true);
   box(gullet, raw, 1.5, .94, 4.51, 2.12, .97, 3.74, .13, .36);
   box(gullet, muscle, 2.19, -.45, 6.51, 1.82, 3.61, .92, .38, -.24);
   model.leak(gullet, 2.56, -1.61, 6.76, 3.57);
@@ -27,9 +27,9 @@ export const bombardero: Sculpt = model => {
   }
   const barrel = joint(body, 0, 5, -2.5);
   box(barrel, glass, 0, 2, 0, 9.8, 8, 9.8);
-  box(barrel, fire, 0, 5, 0, 8, 9.43, 8, 0, 0, true);
-  box(barrel, heat, 0, 6.94, 3.71, 3.83, 5.21, 1.1, .31, 0, true);
-  box(barrel, 0xffdd46, 0, 6.94, 4.36, 1.2, 4.14, .64, -.46, 0, true);
+  box(barrel, fire, 0, 5, 0, 6.43, 8.2, 6.43, 0, 0, true);
+  box(barrel, heat, 0, 6.94, 3.71, 2.54, 4.1, .93, .31, 0, true);
+  box(barrel, 0xa77b22, 0, 6.94, 4.36, .72, 2.73, .48, -.46, 0, true);
   model.leak(barrel, -1.74, 9.71, .42, 7.27, true);
   model.leak(barrel, 1.41, 10, 1.52, 5.86, true);
   model.weakPoint = joint(barrel, 0, 7.74, 3.95);
@@ -42,13 +42,13 @@ export const bombardero: Sculpt = model => {
     box(rib, glass, 0, h * .46, 1.19, 2.9, h * .87, 1.41);
     box(rib, rust, 0, h - 1, .79, 3.98, 2.55, 2.59);
     if (i !== 0 && i !== 5) box(rib, shade, .46, h + .39, .8, 1.16, 2.93, 1.11, i * .08, .4);
-    box(rib, fire, 0, h * .51, 2, .55, h * .49, .4, 0, 0, true);
+    box(rib, fire, 0, h * .51, 2, .28, h * .35, .28, 0, 0, true);
     if (i > 1 && i < 7) box(rib, heat, 0, h + .11, -.43, 2.67, .64, 1.02, 0, 0, true);
     return rib;
   });
   const payload = joint(barrel, 0, 9.6, 0);
-  box(payload, fire, 0, 0, 0, 5, 5, 5, .78, .48, true);
-  box(payload, heat, 0, 0, 0, 4.42, 5, 5.34, -.22, -.33, true);
+  box(payload, fire, 0, 0, 0, 3.65, 3.65, 3.65, .78, .48, true);
+  box(payload, heat, 0, 0, 0, 2.65, 3.65, 3.42, -.22, -.33, true);
   const legs = sides.map(s => {
     box(body, pit, s * 1.7, 4.77, 8.25, 1.35, 1.15, 1.2);
     box(body, glass, s * 5.2, 4.48, 5.83, 4.45, 4.7, 4.2, s * .41);

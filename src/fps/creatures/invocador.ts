@@ -2,7 +2,7 @@ import { bone, bronze, glass, gold, joint, muscle, pit, raw, shade, sides, twitc
 
 export const invocador: Sculpt = model => {
   const box = model.box.bind(model);
-  const violet = 0x2e1822, edge = 0x471420, veil = 0x170d18, soul = 0xba00ff;
+  const violet = 0x2e1822, edge = 0x471420, veil = 0x170d18, soul = 0x541574;
   const body = joint(model.root, 0, 17, 0);
   model.weakPoint = joint(body, 0, .8, 4.6);
   box(body, glass, 0, -.8, 0, 5, 13, 4);
@@ -12,8 +12,8 @@ export const invocador: Sculpt = model => {
   box(body, pit, 0, .8, 2.57, 6.1, 6.1, 2.5, .785);
   const heart = joint(body, 0, .8, 4.18);
   box(heart, muscle, .13, 0, 0, 4.74, 5.61, 2.83, .41);
-  box(heart, soul, 0, 0, 1.45, 2.89, 4.79, 1.18, .39, 0, true);
-  box(heart, 0xff6dff, 0, .11, 2, .89, 3.61, .73, -.32, 0, true);
+  box(heart, soul, 0, 0, 1.45, 1.77, 3.21, .95, .39, 0, true);
+  box(heart, 0x8d2676, 0, .11, 2, .48, 2.18, .54, -.32, 0, true);
   box(heart, raw, -.88, -1.56, 1.83, .61, 3.45, .76, .63);
   model.leak(heart, -1.77, -2.97, 2.21, 11);
   const skull = joint(body, 0, 6.4, 1.11);
@@ -21,7 +21,7 @@ export const invocador: Sculpt = model => {
   box(skull, glass, .43, .84, 2, 5.75, 4.43, 2.44, .29);
   box(skull, muscle, -.23, -1.2, 2.67, 2.91, 4.64, 1.78, -.28);
   box(skull, pit, -.08, -.53, 3.31, 1.38, 6.47, 1.19, -.17);
-  box(skull, soul, -.18, .21, 3.84, .39, 4.28, .72, -.19, 0, true);
+  box(skull, soul, -.18, .21, 3.84, .26, 2.62, .55, -.19, 0, true);
   box(skull, shade, -1.38, 2.89, .72, 3.82, 2.11, 4.69, -.34);
   box(skull, bone, -2.88, 4.1, -.28, 1.31, 4.48, 1.49, .47, -.52);
   model.leak(skull, 1.73, 3.42, -.46, 6, true);
@@ -50,12 +50,12 @@ export const invocador: Sculpt = model => {
       box(wrist, bone, j * 1.19, -9.06, .6, .59, 2.7, .81, j * .15, -.28);
       box(wrist, shade, j * 1.35, -10.5, 1.37, .4, 1, .51, -j * .13, -.8);
     }
-    box(wrist, soul, 0, -7.18, 1.31, 1.32, 1.32, .61, .78, 0, true);
+    box(wrist, soul, 0, -7.18, 1.31, .73, .83, .46, .78, 0, true);
     return { arm, wrist, i, s };
   }));
   for (const s of sides) {
     box(skull, pit, s * 1.77, .67, 3.22, 2.64, 2.56, 1.12, s * .32);
-    box(skull, soul, s * 1.68, .74, 3.9, 1.19, .27, .53, s * .62, 0, true);
+    box(skull, soul, s * 1.68, .74, 3.9, .74, .2, .42, s * .62, 0, true);
     box(skull, glass, s * 1.98, 2.05, 3.45, 3.51, 1.12, 1.3, s * .51);
     box(skull, shade, s * 2.37, -.94, 3.31, 1.38, 2, 1.3, -s * .23);
     box(skull, bone, s * 1.86, -2.69, 3.66, .69, s > 0 ? 3 : 1.91, .78, -s * .36);
@@ -71,7 +71,7 @@ export const invocador: Sculpt = model => {
     box(root, i % 2 ? veil : violet, 0, -h * .38, 0, 1.87, h * .88, 1.42);
     box(root, i % 2 ? pit : edge, 0, -h * .78, .39, 1.3, h * .53, 1.17, 0, .24);
     box(root, muscle, .36, -h * .95, .22, .66, 3.17, .71, -.31);
-    if (i % 3) box(root, soul, 0, -h * .87, .97, .36, 2.26, .44, 0, .24, true);
+    if (i % 3) box(root, soul, 0, -h * .87, .97, .2, 1.41, .31, 0, .24, true);
     return root;
   });
   return ({ t, stride, run, breathe, load, strike, flinch, stun }) => {
