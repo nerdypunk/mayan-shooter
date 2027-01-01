@@ -2,14 +2,14 @@ import { bone, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from
 
 export const flyer: Sculpt = model => {
   const box = model.box.bind(model);
-  const skin = 0x1c101e, flesh = 0x371421, crest = 0x681630, eye = 0xff0641;
+  const skin = 0x130e18, flesh = 0x2b121c, crest = 0x471522, eye = 0xb32642;
   const head = joint(model.root, 0, 7, 0);
   model.weakPoint = joint(head, 0, .8, 3.9);
   box(head, skin, 0, 0, 0, 8, 7, 6);
   box(head, flesh, 0, 0, 0, 6.5, 8.2, 6.5);
   box(head, pit, 0, .9, 3.25, 6.7, 4.8, 1.6);
   box(head, raw, 0, .8, 4, 2.96, 4.9, .87, -.23);
-  box(head, eye, -.11, .8, 4.51, 1.26, 4.28, .71, -.19, 0, true);
+  box(head, eye, -.11, .8, 4.51, .92, 3.15, .57, -.19, 0, true);
   box(head, pit, -.11, 1.1, 4.86, .51, 2.53, .55, -.19);
   box(head, pit, 0, -2.6, 3.1, 5.5, 3.3, 1.85);
   box(head, muscle, .72, -4.2, 3.8, 1.15, 4.9, 1.38, .39, -.27);
@@ -27,7 +27,7 @@ export const flyer: Sculpt = model => {
     const tendril = joint(head, s * 1.8, -3.55, 0);
     box(tendril, flesh, 0, -1.3, 0, 1.46, 4, 1.6, s * .29);
     box(tendril, crest, s * .52, -4.38, -.4, .82, 3.4, 1, -s * .14, .34);
-    box(tendril, eye, s * .21, -6, -.87, .68, 1.4, .8, -s * .41, 0, true);
+    box(tendril, eye, s * .21, -6, -.87, .5, .93, .65, -s * .41, 0, true);
     const wing = joint(head, s * 3, .58, 0);
     const membrane = [5, 6, 7, 9, 8, 8, 9, 7, 5, 3];
     for (let i = 0; i < membrane.length; i++) {
@@ -41,11 +41,12 @@ export const flyer: Sculpt = model => {
     box(wing, skin, s * 4.72, 2.43, 0, 12.3, 2.2, 2.22, s * .62);
     box(wing, skin, s * 13.1, 3.11, 0, 10, 1.71, 2, -s * .64);
     box(wing, bone, s * 9.42, 6.54, .12, 1.7, 4.41, 1.95, -s * .43);
+    box(wing, bone, s * 7.3, 4.82, 0, 1.05, 4.6, 1.66, s * .6);
     box(wing, bone, s * 10.67, 8.38, .12, .86, 2, 1.19, -s * 1.09);
     box(wing, skin, s * 6.68, .12, .71, 1, 11.57, 1.34, -s * .34);
     box(wing, skin, s * 10.58, .48, .6, 1, 10.8, 1.57, s * .34);
-    box(wing, eye, s * 4.25, 2.54, 1.15, 8.15, .3, .48, s * .62, 0, true);
-    box(wing, eye, s * 13.11, 3.5, .95, 5.27, .26, .45, -s * .67, 0, true);
+    box(wing, eye, s * 4.25, 2.54, 1.15, 6.05, .21, .4, s * .62, 0, true);
+    box(wing, eye, s * 13.11, 3.5, .95, 3.78, .2, .36, -s * .67, 0, true);
     box(wing, shade, s * 14.12, 1.08, .47, .88, 7.6, 1.12, s * .41);
     box(wing, bone, s * 15.61, -2.82, .46, .67, 2.92, 1, -.38 * s);
     return { s, tendril, wing };
