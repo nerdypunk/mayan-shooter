@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import "./events";
-import { on, type GameEvents } from "../core/events";
+import { on } from "../core/events";
 import { useSession, type Phase } from "../core/session";
 import { clock } from "../core/system";
 import { enemies } from "../enemies/enemies";
@@ -27,21 +27,8 @@ interface HudState {
   mouseRefused: boolean;
   /** Set by the HUD lab to show a screen without the game being in that phase. */
   screen: Screen | null;
-  /** Survival mode, once its director has spoken. */
-  survival: GameEvents["survival:state"] | null;
-  /** Longest run on this device, in seconds, and whether the run that just ended beat it. */
-  best: number;
-  record: boolean;
 }
-const BEST = "mayan-shooter-best";
-const savedBest = () => {
-  try {
-    return Number(localStorage.getItem(BEST)) || 0;
-  } catch {
-    return 0;
-  }
-};
-export const useHud = create<HudState>(() => ({ tool: null, finishers: 0, cleared: [], hurt: 0, mouseRefused: false, screen: null, survival: null, best: savedBest(), record: false }));
+export const useHud = create<HudState>(() => ({ tool: null, finishers: 0, cleared: [], hurt: 0, mouseRefused: false, screen: null }));
 
 /** The screen to draw: the game's phase, unless the lab asked for another. */
 export const useScreen = (): Screen => {
@@ -61,17 +48,7 @@ on("enemy:died", ({ cause }) => {
 });
 on("arena:cleared", ({ arena }) => useHud.setState((s) => ({ cleared: s.cleared.includes(arena) ? s.cleared : [...s.cleared, arena] })));
 on("player:hurt", ({ amount }) => useHud.setState((s) => ({ hurt: s.hurt + amount })));
-on("session:reset", () => useHud.setState({ finishers: 0, cleared: [], hurt: 0, record: false }));
-on("survival:state", (survival) => useHud.setState({ survival: { ...survival, powerups: survival.powerups.map((p) => ({ ...p })) } }));
-on("player:died", () => {
-  if (clock.time <= useHud.getState().best) return;
-  useHud.setState({ best: clock.time, record: true });
-  try {
-    localStorage.setItem(BEST, clock.time.toFixed(1));
-  } catch {
-    /* private mode */
-  }
-});
+on("session:reset", () => useHud.setState({ finishers: 0, cleared: [], hurt: 0 }));
 
 let told: number | null | undefined;
 on("finisher:target", ({ enemy }) => void (told = enemy));

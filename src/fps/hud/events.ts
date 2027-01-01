@@ -19,16 +19,5 @@ declare module "../core/events" {
      * instead of drawing its own notice; until it does, hud/mouse.ts works it out by itself.
      */
     "mouse:refused": { refused: boolean };
-    /**
-     * Survival mode, for the director to emit whenever one of these changes (never every frame), and once after a reset.
-     * The HUD reads the time survived from clock.time and the kills from useView by itself.
-     */
-    "survival:state": {
-      wave: number;
-      /** Where the player has to go now: the HUD leads there with distance and height. null = nowhere. */
-      objective: { pos: { x: number; y: number; z: number }; label: { es: string; en: string }; kind?: string } | null;
-      /** Power-ups in effect. `until` is the clock.time at which each one ends. */
-      powerups: { id: string; name: { es: string; en: string }; until: number; duration: number }[];
-    };
   }
 }

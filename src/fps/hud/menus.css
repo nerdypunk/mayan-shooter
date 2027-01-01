@@ -1,5 +1,10 @@
 /* Title, pause, death, victory, settings and the mouse notice. Same metal as the HUD, with room to show off. */
 .fps-menu { position: absolute; inset: 0; pointer-events: auto; color: var(--bone); }
+/* A fret frieze along the top and the foot of every screen. */
+.fps-menu::before, .fps-menu::after { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: calc(12 * var(--u)); background: var(--ember); opacity: 0.34; pointer-events: none; -webkit-mask: var(--fret) 0 0 / calc(21 * var(--u)) calc(12 * var(--u)) repeat-x; mask: var(--fret) 0 0 / calc(21 * var(--u)) calc(12 * var(--u)) repeat-x; }
+.fps-menu::before { top: calc(6 * var(--u)); scale: 1 -1; }
+.fps-menu::after { bottom: calc(6 * var(--u)); }
+.fps-menu.dead::before, .fps-menu.dead::after { background: var(--alarm); }
 .fps-grade, .fps-embers { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fps-menu.title .fps-grade { background: linear-gradient(90deg, #07060af2 0, #07060ac7 28%, #07060a59 56%, #07060a00 78%), linear-gradient(0deg, #07060aeb 0, #07060a00 42%), linear-gradient(180deg, #120716a6, #3b0a1059 60%, #07060a73); }
 .fps-menu.paused .fps-grade { background: linear-gradient(90deg, #07060af5 0, #07060ad6 36%, #07060a8c 64%, #07060a66); -webkit-backdrop-filter: blur(calc(5 * var(--u))) saturate(0.55); backdrop-filter: blur(calc(5 * var(--u))) saturate(0.55); }
@@ -69,7 +74,9 @@
 .fps-list { display: grid; justify-items: start; gap: calc(2 * var(--u)); margin-top: calc(6 * var(--u)); }
 .fps-list button { position: relative; isolation: isolate; display: flex; align-items: baseline; gap: calc(16 * var(--u)); padding: calc(4 * var(--u)) calc(64 * var(--u)) calc(4 * var(--u)) calc(18 * var(--u)); border: 0; outline: 0; background: none; cursor: pointer; color: #e3d5c2; font: 400 calc(30 * var(--u)) / 1.15 "Anton", sans-serif; letter-spacing: 0.07em; text-transform: uppercase; text-shadow: 0 calc(2 * var(--u)) 0 #000, 0 0 calc(12 * var(--u)) #000; transition: translate 0.16s cubic-bezier(0.2, 0.9, 0.3, 1); animation: fps-item 0.4s both; animation-delay: calc(var(--i) * 70ms + 620ms); }
 .fps-list button.go { font-size: calc(48 * var(--u)); }
-.fps-list button i { width: calc(18 * var(--u)); font: italic 700 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.1em; color: var(--ember); }
+.fps-list button i { align-self: center; width: calc(24 * var(--u)); color: var(--ember); }
+.fps-list button i svg { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.fps-list button.go i svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
 .fps-list button::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, var(--hot), var(--ember) 30%, var(--blood) 78%, #d7142a00); clip-path: polygon(0 0, 100% 0, calc(100% - 24 * var(--u)) 100%, 0 100%); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .fps-list button::after { content: ""; position: absolute; left: calc(-16 * var(--u)); top: 50%; width: calc(9 * var(--u)); height: calc(9 * var(--u)); translate: 0 -50%; rotate: 45deg; scale: 0; background: var(--hot); transition: scale 0.16s; }
 .fps-list button:is(:focus, :hover) { color: var(--obsidian); text-shadow: none; translate: calc(20 * var(--u)) 0; }
@@ -99,7 +106,7 @@
 .fps-lang button { width: calc(40 * var(--u)); height: calc(26 * var(--u)); border: 0; outline: 0; cursor: pointer; background: #07060ab8; color: var(--dim); font: 700 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; transform: skewX(-16deg); }
 .fps-lang button:is(:hover, :focus-visible) { color: #fff; box-shadow: inset 0 calc(-2 * var(--u)) var(--ember); }
 .fps-lang button[aria-pressed="true"] { background: var(--bone); color: var(--obsidian); }
-.fps-menu footer { position: absolute; left: calc(84 * var(--u)); right: calc(36 * var(--u)); bottom: calc(22 * var(--u)); display: flex; justify-content: space-between; align-items: center; font: 500 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #a8998a; text-shadow: var(--ink); }
+.fps-menu footer { position: absolute; left: calc(84 * var(--u)); right: calc(36 * var(--u)); bottom: calc(28 * var(--u)); display: flex; justify-content: space-between; align-items: center; font: 500 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #a8998a; text-shadow: var(--ink); }
 .fps-menu footer a { display: flex; align-items: center; gap: calc(8 * var(--u)); color: var(--hot); cursor: pointer; }
 .fps-menu footer a:is(:hover, :focus-visible) { color: #fff; }
 .fps-menu footer .fps-icon { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
@@ -155,7 +162,7 @@
 .fps-lasted .fps-fret { color: currentColor; }
 .fps-lasted b { font: italic 800 calc(220 * var(--u)) / 0.8 "Barlow Condensed", sans-serif; letter-spacing: -0.01em; color: var(--bone); text-shadow: 0 calc(5 * var(--u)) 0 var(--blood), 0 calc(11 * var(--u)) 0 #000, 0 0 calc(60 * var(--u)) #d7142a80; animation: fps-slam 0.5s 0.12s cubic-bezier(0.2, 1.3, 0.3, 1) both; }
 .fps-lasted b small { font-size: 0.5em; color: #ff8a7a; }
-.fps-lasted .best { color: var(--dim); letter-spacing: 0.3em; text-indent: 0.3em; }
+.fps-lasted .best { margin-top: calc(14 * var(--u)) !important; color: var(--dim); letter-spacing: 0.3em; text-indent: 0.3em; }
 .fps-lasted.record b { color: var(--hot); text-shadow: 0 calc(5 * var(--u)) 0 var(--ember), 0 calc(11 * var(--u)) 0 #000, 0 0 calc(60 * var(--u)) #ff6a1a80; }
 .fps-lasted.record .best { color: var(--hot); animation: fps-finish 0.4s ease-in-out infinite alternate; }
 @keyframes fps-slam { from { opacity: 0; scale: 2.4; } 70% { scale: 0.97; } }

@@ -50,9 +50,9 @@ export const WeaponMark = memo(function WeaponMark({ sight, className = "" }: { 
   );
 });
 
-/** Bars are five, dots are one: the Maya way to write 1 to 19. Larger numbers return nothing. */
+/** Bars are five, dots are one: the Maya way to write 1 to 19. Up to 24 still draws (four bars), beyond returns nothing. */
 function numeral(n: number, cx: number, cy: number, s: number) {
-  if (n < 1 || n > 19) return "";
+  if (n < 1 || n > 24) return "";
   const bars = Math.floor(n / 5);
   const dots = n % 5;
   const rows = bars + (dots ? 1 : 0);
@@ -67,8 +67,8 @@ function numeral(n: number, cx: number, cy: number, s: number) {
   return d;
 }
 
-export const Numeral = memo(function Numeral({ n, className = "" }: { n: number; className?: string }) {
-  const d = numeral(n, 12, 12, 1);
+export const Numeral = memo(function Numeral({ n, className = "", wide = false }: { n: number; className?: string; wide?: boolean }) {
+  const d = numeral(wide ? n : Math.min(n, 19) === n ? n : 0, 12, 12, 1);
   return d ? (
     <svg className={`fps-numeral ${className}`} viewBox="0 0 24 24" aria-hidden>
       <path d={d} />

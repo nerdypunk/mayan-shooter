@@ -80,6 +80,13 @@ export const TEXT = {
   goal: t("Objetivo", "Objective"),
   above: t("arriba", "up"),
   below: t("abajo", "down"),
+  shards: t("Soles", "Suns"),
+  move: t("¡Movete! Te están cercando", "Move! They are closing in"),
+  eclipse: t("Eclipse", "Eclipse"),
+  totalEclipse: t("Eclipse total", "Total eclipse"),
+  noBreath: t("Sin respiro hasta el próximo sol", "No breather until the next sun"),
+  calm: t("Calma", "Calm"),
+  power: t("Poder", "Power"),
   framed: t("¿El mouse no responde? Abrí el juego en su propia pestaña", "Mouse not responding? Open the game in its own tab"),
 };
 
@@ -106,3 +113,12 @@ export const CONTROLS: [L10n, L10n][] = [
   [t(`1 2 3 o ${wheel.es}`, `1 2 3 or ${wheel.en}`), t("Cambiar de arma", "Switch weapon")],
   [t("Esc", "Esc"), t("Pausa", "Pause")],
 ];
+
+/** What an objective gives, and its colour in the world (encounters/SurvivalVisuals.tsx), so marker and shard match. */
+export const REWARDS: Record<string, { name: L10n; color: string }> = {
+  ammo: { name: TEXT.ammo, color: "#ffb02e" },
+  health: { name: TEXT.health, color: "#ff4a5c" },
+  armor: { name: TEXT.armor, color: "#3cc7ff" },
+  calm: { name: TEXT.calm, color: "#fff2b8" },
+  power: { name: TEXT.power, color: "#2ff0a0" },
+};

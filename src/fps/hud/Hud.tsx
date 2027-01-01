@@ -7,6 +7,8 @@ import { useL10n, type L10n } from "../../i18n";
 import { useGame } from "../../state/useGame";
 import { DebugOverlay } from "../../ui/DebugOverlay";
 import { ARENAS } from "../arenas/data";
+import { useSurvival } from "../encounters/survival";
+import { isPower, POWERS } from "../pickups/powers";
 import { on } from "../core/events";
 import { useView } from "../core/session";
 import { useSettings } from "../core/settings";
@@ -20,7 +22,7 @@ import { Fret, Icon, Numeral, Struck, WeaponMark, type IconName } from "./glyphs
 import { Menus } from "./Menus";
 import "./mouse";
 import { bossNow, fighting, lab, LOW_HEALTH, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
-import { ARENA_NAMES, PICKUP_TEXT, TEXT } from "./text";
+import { ARENA_NAMES, PICKUP_TEXT, REWARDS, TEXT } from "./text";
 import { hudWeapon } from "./weapons";
 import "./fonts/fonts.css";
 import "./hud.css";
@@ -59,7 +61,8 @@ function Vitals() {
   }, [health]);
   return (
     <div className={`fps-vitals ${low ? "low" : ""}`}>
-      <Icon name="health" className="heart" />
+      {/* The same number the Maya way: a bar for every 25, a dot for every 5. */}
+      <span className="count"><Numeral n={Math.ceil(health / 5)} wide /></span>
       <b ref={num} className="fps-big" aria-label={l(TEXT.health)}>{health}</b>
       <div className="col">
         <div className={`armor ${armor ? "" : "none"}`} aria-label={l(TEXT.armor)}>
@@ -165,57 +168,13 @@ function Switcher() {
   );
 }
 
-/** During a fight: the wave and who is left. Between fights: where the next one is. */
-function Tracker() {
-  const l = useL10n();
-  const arena = useView((s) => s.arena);
-  const cleared = useHud((s) => s.cleared);
-  const arrow = useRef<HTMLElement>(null);
-  const metres = useRef<HTMLElement>(null);
-  const survival = useHud((s) => !!s.survival);
-  const next = ARENAS.find((a) => !cleared.includes(a.id));
-  const shown = useRef("");
-  useTick(() => {
-    if (arena || !next || !arrow.current || !metres.current) return;
-    const [x0, , z0, x1, , z1] = next.trigger;
-    // The nearest point of the arena, or its middle from inside.
-    const x = Math.max(x0, Math.min(x1, player.pos.x)) - player.pos.x || (x0 + x1) / 2 - player.pos.x;
-    const z = Math.max(z0, Math.min(z1, player.pos.z)) - player.pos.z || (z0 + z1) / 2 - player.pos.z;
-    arrow.current.style.rotate = `${(player.yaw - Math.atan2(-x, -z)).toFixed(3)}rad`;
-    const text = `${Math.round(Math.hypot(x, z))} m`;
-    if (text !== shown.current) metres.current.textContent = shown.current = text;
-  });
-  if (survival) return <Survival />;
-  if (arena) {
-    return (
-      <div className="fps-tracker fight">
-        <span className="wave">
-          <Numeral n={arena.wave} />
-          <em>{l(TEXT.wave)}</em>
-          <b>{arena.wave}</b><small>/{arena.waves}</small>
-        </span>
-        <span className="name">{l(arenaName(arena.id))}</span>
-        <span className="left"><em>{l(TEXT.left)}</em><b>{arena.remaining}</b></span>
-        <i className="prog" style={{ "--v": (arena.waves ? (arena.wave - 1) / arena.waves : 0).toFixed(3) } as CSSProperties} />
-      </div>
-    );
-  }
-  if (!next) return null;
-  return (
-    <div className="fps-tracker">
-      <i ref={arrow} className="arrow"><Icon name="arrow" /></i>
-      <span className="wave"><em>{l(TEXT.next)}</em></span>
-      <span className="name">{l(next.name)}</span>
-      <span className="left"><b ref={metres} /></span>
-    </div>
-  );
-}
-
-/** Survival: the time you have lasted is the number that matters. Wave on one side, kills on the other. */
+/** Survival: the time you have lasted is the number that matters. Wave on one side, kills on the other, the closing night under it. */
 function Survival() {
   const l = useL10n();
-  const wave = useHud((s) => s.survival?.wave ?? 0);
-  const best = useHud((s) => s.best);
+  const wave = useSurvival((s) => s.wave);
+  const best = useSurvival((s) => s.best?.time ?? 0);
+  const eclipse = useSurvival((s) => s.eclipse);
+  const camping = useSurvival((s) => s.camping);
   const kills = useView((s) => s.kills);
   const main = useRef<HTMLElement>(null);
   const tenth = useRef<HTMLElement>(null);
@@ -238,13 +197,22 @@ function Survival() {
   });
   const [bm, bd] = timeParts(best);
   return (
-    <div ref={box} className="fps-survival">
-      <span className="side wave"><em>{l(TEXT.wave)}</em><Numeral n={wave} /><b>{wave}</b></span>
-      <span className="clock">
-        <b><span ref={main} /><small>.<span ref={tenth} /></small></b>
-        <i>{best > 0 ? <>{l(TEXT.best)} {bm}.{bd}</> : l(TEXT.time)}<u>{l(TEXT.newBest)}</u></i>
-      </span>
-      <span className="side kills"><b ref={killNum}>{kills}</b><em>{l(TEXT.kills)}</em></span>
+    <div ref={box} className={`fps-survival ${eclipse >= 1 ? "total" : ""}`}>
+      <div className="row">
+        <span className="side wave"><em>{l(TEXT.wave)}</em><Numeral n={wave} /><b>{wave}</b></span>
+        <span className="clock">
+          <b><span ref={main} /><small>.<span ref={tenth} /></small></b>
+          <i>{best > 0 ? <>{l(TEXT.best)} {bm}.{bd}</> : l(TEXT.time)}<u>{l(TEXT.newBest)}</u></i>
+        </span>
+        <span className="side kills"><b ref={killNum}>{kills}</b><em>{l(TEXT.kills)}</em></span>
+      </div>
+      {/* The night closing in since the last sun. */}
+      <div className="night" style={{ "--v": eclipse.toFixed(2) } as CSSProperties} aria-label={l(TEXT.eclipse)}>
+        <i className="sun" />
+        <em>{l(eclipse >= 1 ? TEXT.totalEclipse : TEXT.eclipse)}</em>
+        <i className="bar" />
+      </div>
+      {camping && <p className="move">{l(TEXT.move)}</p>}
     </div>
   );
 }
@@ -255,7 +223,7 @@ function Survival() {
  */
 function Goal() {
   const l = useL10n();
-  const goal = useHud((s) => s.survival?.objective ?? null);
+  const goal = useSurvival((s) => s.objective);
   const box = useRef<HTMLDivElement>(null);
   const dist = useRef<HTMLElement>(null);
   const rise = useRef<HTMLElement>(null);
@@ -266,7 +234,7 @@ function Goal() {
     const el = box.current;
     if (!goal || !el) return;
     const dx = goal.pos.x - player.eye.x;
-    const dy = goal.pos.y - player.eye.y;
+    const dy = goal.pos.y + 1.6 - player.eye.y;
     const dz = goal.pos.z - player.eye.z;
     const sy = Math.sin(player.yaw);
     const cy = Math.cos(player.yaw);
@@ -282,7 +250,7 @@ function Goal() {
     const f = 1 / Math.tan((useSettings.getState().fov * Math.PI) / 360);
     let x = 0;
     let y = 0;
-    const mx = w / 2 - 70 * u;
+    const mx = w / 2 - 112 * u;
     const my = ht / 2 - 96 * u;
     let off = depth < 0.5;
     if (!off) {
@@ -309,7 +277,8 @@ function Goal() {
     el.style.opacity = !off && Math.hypot(x, y) < 90 * u ? "0.45" : "1";
     const metres = `${Math.round(Math.hypot(dx, dy, dz))} m`;
     if (metres !== s.dist && dist.current) dist.current.textContent = s.dist = metres;
-    const climb = Math.abs(dy) > 2.5 ? Math.round(dy) : 0;
+    const feet = goal.pos.y - (player.eye.y - 1.6);
+    const climb = Math.abs(feet) > 2.5 ? Math.round(feet) : 0;
     if (climb !== s.up && rise.current) {
       s.up = climb;
       rise.current.textContent = climb ? `${Math.abs(climb)} m ${say.current(climb > 0 ? TEXT.above : TEXT.below)}` : "";
@@ -317,14 +286,16 @@ function Goal() {
     }
   });
   if (!goal) return null;
+  const gives = goal.power ? POWERS[goal.power] : REWARDS[goal.reward];
   return (
-    <div ref={box} className="fps-goal">
+    <div ref={box} className="fps-goal" style={{ "--c": gives?.color ?? "#2fe0a8" } as CSSProperties}>
       <i className="pin" />
       <i className="way" />
       <p>
-        <span>{l(goal.label)}</span>
+        <span>{l(goal.name)}</span>
         <b ref={dist} />
         <em ref={rise} />
+        {gives && <u>+ {l(gives.name)}</u>}
       </p>
     </div>
   );
@@ -333,7 +304,7 @@ function Goal() {
 /** Power-ups in effect, each draining its own blade. */
 function Powers() {
   const l = useL10n();
-  const list = useHud((s) => s.survival?.powerups);
+  const list = useSurvival((s) => s.powers);
   const rows = useRef<(HTMLLIElement | null)[]>([]);
   useTick(() => {
     list?.forEach((p, i) => {
@@ -351,9 +322,9 @@ function Powers() {
   return (
     <ul className="fps-powers">
       {list.map((p, i) => (
-        <li key={p.id} ref={(el) => void (rows.current[i] = el)} className={p.id}>
+        <li key={p.kind} ref={(el) => void (rows.current[i] = el)} style={{ "--c": POWERS[p.kind].color } as CSSProperties}>
           <Icon name="tool" />
-          <span>{l(p.name)}</span>
+          <span>{l(POWERS[p.kind].name)}</span>
           <b />
         </li>
       ))}
@@ -420,9 +391,8 @@ function Banner() {
     const name = (id: string) => say.current(arenaName(id));
     const off = [
       on("arena:locked", ({ arena }) => show("lock", name(arena), say.current(TEXT.sealed))),
-      on("arena:wave", ({ wave, waves }) => {
-        if (wave > 1) show(wave === waves ? "last" : "wave", say.current(wave === waves ? TEXT.lastWave : TEXT.wave) + (wave === waves ? "" : ` ${wave}`), wave === waves ? `${wave} / ${waves}` : say.current(TEXT.incoming));
-      }),
+      on("survival:wave", ({ wave, name }) => show("wave", name ? say.current(name) : `${say.current(TEXT.wave)} ${wave}`, name ? `${say.current(TEXT.wave)} ${wave}` : say.current(TEXT.incoming))),
+      on("survival:eclipse", ({ level }) => level >= 4 && show("last", say.current(TEXT.totalEclipse), say.current(TEXT.noBreath))),
       on("arena:cleared", ({ arena }) => show("clear", say.current(TEXT.cleared), name(arena))),
       useView.subscribe((v, old) => {
         if (!fighting() || !old.weapons.length || v.weapons.length <= old.weapons.length) return;
@@ -454,7 +424,7 @@ function Pickups() {
     let key = 0;
     const timers = new Set<number>();
     const off = on("pickup:taken", ({ kind, amount }) => {
-      if (!PICKUP_TEXT[kind]) return;
+      if (!PICKUP_TEXT[kind] && !isPower(kind)) return;
       const id = key++;
       setList((s) => [...s, { key: id, kind, amount: Math.ceil(amount) }].slice(-3));
       if (glow.current) {
@@ -480,11 +450,11 @@ function Pickups() {
       <div ref={glow} className="fps-glow" />
       <ul className="fps-taken">
         {list.map((p) => (
-          <li key={p.key} className={p.kind}>
+          <li key={p.key} className={p.kind} style={isPower(p.kind) ? ({ "--c": POWERS[p.kind].color } as CSSProperties) : undefined}>
             <Icon name={(p.kind in { health: 1, armor: 1, ammo: 1 } ? p.kind : "ammo") as IconName} />
             {/* Ammo arrives as a share of every pool: it has no single number worth showing. */}
-            <b>{p.kind === "ammo" && p.amount <= 1 ? "+" : `+${p.amount}`}</b>
-            <span>{l(PICKUP_TEXT[p.kind])}</span>
+            <b>{isPower(p.kind) || (p.kind === "ammo" && p.amount <= 1) ? "+" : `+${p.amount}`}</b>
+            <span>{l(PICKUP_TEXT[p.kind] ?? (isPower(p.kind) ? POWERS[p.kind].name : TEXT.power))}</span>
           </li>
         ))}
       </ul>
@@ -626,7 +596,7 @@ function Fight({ live }: { live: boolean }) {
       <Goal />
       <Powers />
       <div ref={sway.top} className="fps-top">
-        <Tracker />
+        <Survival />
         <Boss />
         <Banner />
       </div>

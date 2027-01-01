@@ -5,12 +5,13 @@ import type { L10n, Lang } from "../../i18n";
 import { IS_TOUCH } from "../../config";
 import { useGame, type Quality } from "../../state/useGame";
 import { ARENAS } from "../arenas/data";
+import { useSurvival } from "../encounters/survival";
 import { useView } from "../core/session";
 import { setSettings, useSettings } from "../core/settings";
 import { restart } from "../core/systems";
 import { play } from "../player/input";
 import { GAME_TITLE } from "./brand";
-import { Fret, Icon, Struck, Wheel } from "./glyphs";
+import { Fret, Icon, Numeral, Struck, Wheel } from "./glyphs";
 import { framed } from "./mouse";
 import { runTime, survived, timeParts, useHud, useTick, type Screen } from "./state";
 import { CONTROLS, TEXT } from "./text";
@@ -168,9 +169,10 @@ function Controls() {
 /** The death screen's one question: how long did you last? */
 function Lasted() {
   const l = useL10n();
-  const best = useHud((s) => s.best);
-  const record = useHud((s) => s.record);
-  const [time, tenth] = timeParts(survived());
+  const result = useSurvival((s) => s.result);
+  const best = useSurvival((s) => s.best?.time ?? 0);
+  const record = !!result?.record;
+  const [time, tenth] = timeParts(result?.time ?? survived());
   const [bm, bd] = timeParts(best);
   return (
     <div className={`fps-lasted ${record ? "record" : ""}`}>
@@ -187,12 +189,13 @@ function Tally({ dead }: { dead: boolean }) {
   const finishers = useHud((s) => s.finishers);
   const cleared = useHud((s) => s.cleared.length);
   const hurt = useHud((s) => s.hurt);
-  const wave = useHud((s) => s.survival?.wave);
+  const wave = useSurvival((s) => s.result?.wave ?? s.wave);
+  const shards = useSurvival((s) => s.result?.shards ?? s.shards);
   const rows: [L10n, ReactNode][] = [
-    ...(wave !== undefined ? [[TEXT.wave, wave] as [L10n, ReactNode]] : []),
+    ...(dead ? [[TEXT.wave, wave] as [L10n, ReactNode], [TEXT.shards, shards] as [L10n, ReactNode]] : []),
     [TEXT.kills, kills],
     [TEXT.finishers, finishers],
-    ...(wave === undefined ? [[TEXT.arenas, <>{cleared}<small>/{Math.max(ARENAS.length, cleared)}</small></>] as [L10n, ReactNode]] : []),
+    ...(dead ? [] : [[TEXT.arenas, <>{cleared}<small>/{Math.max(ARENAS.length, cleared)}</small></>] as [L10n, ReactNode]]),
     [TEXT.damageTaken, Math.round(hurt)],
     ...(dead ? [] : [[TEXT.time, runTime()] as [L10n, ReactNode]]),
   ];
@@ -330,7 +333,7 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
             {page === "main" ? (
               items.map(([key, text, act], i) => (
                 <button key={key} className={i === 0 && !loading ? "go" : ""} style={{ "--i": i } as CSSProperties} onClick={act} onMouseEnter={lit}>
-                  <i>{String(i + 1).padStart(2, "0")}</i>
+                  <i><Numeral n={i + 1} /></i>
                   <span>{text}{screen === "dead" && i === 0 && <kbd>R</kbd>}</span>
                 </button>
               ))

@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import { Vector3 } from "three";
 import { emit, on } from "../../core/events";
 import { setView, useView } from "../../core/session";
+import { setSurvival, useSurvival, type Objective, type Reward } from "../../encounters/survival";
+import type { PowerKind } from "../../pickups/powers";
 import { setSettings, useSettings } from "../../core/settings";
 import { player } from "../../player/player";
 import { useGame } from "../../../state/useGame";
@@ -26,9 +28,10 @@ const around = (deg: number, metres = 8) => {
   const a = player.yaw - (deg * Math.PI) / 180;
   return new Vector3(player.pos.x - Math.sin(a) * metres, player.pos.y, player.pos.z - Math.cos(a) * metres);
 };
-const goalAt = (deg: number, metres: number, up: number) => {
-  const p = around(deg, metres);
-  return { x: p.x, y: player.eye.y + up, z: p.z };
+const goalAt = (deg: number, metres: number, up: number, name: { es: string; en: string }, reward: Reward, power: PowerKind | null): Objective => {
+  const pos = around(deg, metres);
+  pos.y = player.eye.y - 1.6 + up;
+  return { id: 1, place: "lab", name, pos, reward, power, bornAt: 0 };
 };
 const P = new Vector3();
 const N = new Vector3(0, 1, 0);
@@ -63,7 +66,6 @@ const GROUPS: [string, Record<string, Action>][] = [
     paused: () => (useHud.setState({ mouseRefused: false }), screen("paused")),
     mouse: () => (screen("paused"), useHud.setState({ mouseRefused: true })),
     dead: () => screen("dead"),
-    won: () => screen("won"),
     fight,
     "en vivo": () => screen(null),
   }],
@@ -101,29 +103,23 @@ const GROUPS: [string, Record<string, Action>][] = [
       fight();
       setView({ arena: null, kills: 214 });
       lab.time = 277.4;
-      emit("survival:state", {
-        wave: 9,
-        objective: { pos: goalAt(-28, 46, 14), label: { es: "Munición en la Acrópolis", en: "Ammo on the Acropolis" }, kind: "ammo" },
-        powerups: [
-          { id: "fury", name: { es: "Furia", en: "Fury" }, until: 277.4 + 11.2, duration: 15 },
-          { id: "haste", name: { es: "Prisa", en: "Haste" }, until: 277.4 + 2.1, duration: 10 },
-        ],
+      setSurvival({
+        wave: 9, waveName: { es: "La Jauría", en: "The Pack" }, eclipse: 0.64, camping: false, shards: 8, result: null,
+        objective: goalAt(-28, 46, 14, { es: "Cima de la Acrópolis", en: "Top of the Acropolis" }, "ammo", null),
+        powers: [{ kind: "jaguar", until: 277.4 + 9.2, duration: 12 }, { kind: "jade", until: 277.4 + 2.1, duration: 10 }],
       });
     },
-    "goal-behind": () => emit("survival:state", { ...useHud.getState().survival!, objective: { pos: goalAt(150, 60, -6), label: { es: "Rosalila", en: "Rosalila" } } }),
-    "goal-near": () => emit("survival:state", { ...useHud.getState().survival!, objective: { pos: goalAt(8, 12, 1), label: { es: "Armadura", en: "Armor" } } }),
-    "record-run": () => useHud.setState({ best: 251.3, record: true }),
-    "best-was": () => useHud.setState({ best: 372.8, record: false }),
-    "arena-mode": () => (useHud.setState({ survival: null }), void (lab.time = null)),
+    "goal-behind": () => setSurvival({ objective: goalAt(150, 60, -6, { es: "Rosalila", en: "Rosalila" }, "power", "blacksun") }),
+    "goal-near": () => setSurvival({ objective: goalAt(8, 12, 0, { es: "Gran Plaza", en: "Great Plaza" }, "armor", null) }),
+    wave: () => emit("survival:wave", { wave: 10, name: { es: "Lluvia de Púas", en: "Rain of Spines" } }),
+    camping: () => setSurvival({ camping: !useSurvival.getState().camping }),
+    "total-eclipse": () => (setSurvival({ eclipse: 1 }), emit("survival:eclipse", { level: 4 })),
+    power: () => emit("pickup:taken", { kind: "eclipse", amount: 1, pos: P }),
+    "dead-record": () => (setSurvival({ best: { time: 277.4, wave: 9, kills: 214, shards: 8 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, record: true } }), screen("dead")),
+    "dead-short": () => (setSurvival({ best: { time: 372.8, wave: 12, kills: 301, shards: 11 }, result: { time: 277.4, wave: 9, kills: 214, shards: 8, record: false } }), screen("dead")),
   }],
-  ["Arena", {
-    lock: () => (setView({ arena: { id: "great-plaza", wave: 1, waves: 6, remaining: 8 } }), emit("arena:locked", { arena: "great-plaza" })),
-    wave: () => (setView({ arena: { id: "great-plaza", wave: 4, waves: 6, remaining: 14 } }), emit("arena:wave", { arena: "great-plaza", wave: 4, waves: 6 })),
-    "wave-17": () => (setView({ arena: { id: "acropolis", wave: 17, waves: 24, remaining: 38 } }), emit("arena:wave", { arena: "acropolis", wave: 17, waves: 24 })),
-    last: () => (setView({ arena: { id: "great-plaza", wave: 6, waves: 6, remaining: 22 } }), emit("arena:wave", { arena: "great-plaza", wave: 6, waves: 6 })),
-    cleared: () => (setView({ arena: null }), emit("arena:cleared", { arena: "great-plaza" })),
-    between: () => (setView({ arena: null }), useHud.setState({ cleared: [] })),
-    boss: () => (setView({ arena: { id: "acropolis", wave: 12, waves: 12, remaining: 1 } }), void (lab.boss = { kind: "coloso", health: 6400, max: 10000 })),
+  ["Jefe", {
+    boss: () => void (lab.boss = { kind: "coloso", health: 6400, max: 10000 }),
     "boss-hit": () => void (lab.boss && (lab.boss.health = Math.max(0, lab.boss.health - 900))),
     "boss-gone": () => void (lab.boss = null),
   }],
@@ -145,6 +141,7 @@ export default function Lab() {
     // After the first frame, so every piece of the HUD is listening. Again when the world finishes loading
     // and the game resets itself, which wipes what the scenes set.
     const apply = () => {
+      setReady(false);
       timers.forEach(clearTimeout);
       timers = [...asked.map((name, i) => window.setTimeout(() => ACTIONS[name]?.(), 150 + i * 60)), window.setTimeout(() => setReady(true), 1600 + asked.length * 60)];
     };
