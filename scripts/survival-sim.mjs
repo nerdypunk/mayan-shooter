@@ -418,6 +418,8 @@ async function packFights() {
         const spot = new V();
         for (let i = 0; i < 400 && !(nav.reachablePoint(spot, 22, 30) && Math.hypot(spot.x - player.pos.x, spot.z - player.pos.z) > 18); i++);
         for (const [i, kind] of kinds.entries()) spawnEnemy(kind, spot.x + Math.cos(i) * 1.5, spot.y + 1.5, spot.z + Math.sin(i) * 1.5);
+        // Past the gentle first seconds of a run.
+        clock.time += 60;
         const group = watch();
         const home = player.pos.clone();
         let first = null;
