@@ -44,7 +44,9 @@ export function Autopilot({ ready }: { ready: boolean }) {
         // The way to the sun it is after, a few steps ahead; the loop around the plaza until there is one.
         if (t > wayAt) {
           wayAt = t + 0.4;
-          const o = useSurvival.getState().objective;
+          const goal = useSurvival.getState().objective;
+          // Only the suns out in the open plaza: on narrow stairs it would spend the recording looking at walls.
+          const o = goal && goal.pos.y < 3 && goal.pos.x > -46 && goal.pos.x < 40 && goal.pos.z > -12 && goal.pos.z < 70 ? goal : null;
           const way = o ? guidePath(P, 2, 7) : [];
           const to = way[1] ?? way[0] ?? o?.pos;
           lead = to ? [to.x, to.z] : null;
