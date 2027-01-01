@@ -1,95 +1,202 @@
-import { bone, gold, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { bone, clot, glass, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { ash, strokes, tooth } from "./strokes";
 
+// A skinless giant used as an incense burner: the crater in its back smokes, and its ribs are the
+// grate over the fire. Its right arm has set into rock; it wears the heads of those it caught.
 export const heavy: Sculpt = model => {
-  const box = model.box.bind(model);
-  const basalt = 0x151016, rock = 0x251a21, edge = 0x32181f, lava = 0xb53d0c, core = 0xc86c14;
+  const { box, bar, curve, brawn } = strokes(model);
+  const basalt = 0x17120f, rock = 0x2b2320, scab = 0x3a1a18, lava = 0xa83409, core = 0xc86c14;
+  const meat = [muscle, 0x3f1216, clot, 0x521b1b];
   const body = joint(model.root, 0, 13, 0);
+
+  box(body, pit, 0, -4, -.6, 9, 7, 6.4);
+  box(body, pit, 0, 1.6, -1, 12, 9, 7.6, 0, .12);
+  box(body, clot, 0, 5.6, -2.4, 14.5, 6, 7.6, 0, .25);
+
+  // The furnace, behind a crust that has split.
   model.weakPoint = joint(body, 0, 0, 7.1);
-  box(body, pit, 0, -2, 0, 11, 11, 9);
-  box(body, basalt, 0, 2.4, 0, 15, 10, 11);
-  box(body, rock, 0, 6, -2, 15.5, 7, 9);
-  box(body, edge, 0, 9, -2.3, 14.4, 2.5, 8);
-  box(body, gold, 0, -4.5, 0, 11.1, .9, 9.3);
-  box(body, pit, 0, 0, 5.46, 6, 6, 2, .785);
-  box(body, muscle, 0, 0, 6.41, 5, 6.5, 1, .41);
-  box(body, lava, -.48, -.38, 7, 1.95, 3.15, .79, -.47, 0, true);
-  box(body, core, .36, .2, 7.5, .86, 2.25, .72, .43, 0, true);
-  box(body, raw, -.32, -2.8, 6.28, .78, 5.4, .8, .16);
-  model.leak(body, -.42, -3.72, 6.74, 8.86);
-  model.leak(body, -3.49, 9, -2, 8, true);
-  const skull = joint(body, 0, 6, 5);
-  box(skull, pit, 0, 0, 0, 7.4, 6.4, 5);
-  box(skull, edge, 0, 2.52, -.2, 8.5, 2.5, 6);
-  box(skull, rock, -.71, 2.8, 2.94, 3.1, 2.1, 2.4, .46);
-  box(skull, lava, -.48, -1.24, 2.5, .58, 2, .81, -.42, 0, true);
-  box(skull, muscle, -.26, -2.55, 2.46, 4.86, 1.4, 3.4, .31, .43);
-  box(skull, pit, .28, -.26, 3.56, 2.77, 1.91, 2.17, -.36);
-  for (let i = -2; i <= 2; i++) {
-    const h = .56 + (i + 3) % 3 * .57;
-    box(skull, shade, i * .74, -.93 - h * .41, 4.09, .44, h, .69, i * .18, .1);
+  box(body, pit, 0, -.2, 3.6, 8, 8.4, 2, .785);
+  box(body, lava, -.2, -.3, 4.9, 4, 6.2, 1.4, -.25, 0, true);
+  box(body, core, .3, .1, 5.7, 2, 4, 1, .3, 0, true);
+  bar(body, basalt, [-2.2, 2.2, 5.9], [.8, -.3, 6.5], .9, .8);
+  bar(body, basalt, [1.9, 2.5, 5.8], [1, -2.9, 6], .7, .8);
+  bar(body, basalt, [-2.1, -1.6, 5.8], [1.6, -2.2, 6.1], .75, .8);
+  model.leak(body, -.5, -3.4, 6.4, 8.5);
+  model.leak(body, -1, 11, -4, 9, true);
+
+  // The crater: shards of basalt pushed up through the back, tallest behind.
+  for (let i = 0; i < 11; i++) {
+    const a = (i - 5) / 11 * Math.PI * 2 + Math.PI, back = .5 - .5 * Math.cos(a);
+    const x = Math.sin(a), z = Math.cos(a), h = 1.2 + back * 3.6 + 4.4 * Math.abs(Math.sin(i * 2.1 + .6)) * (.35 + back * .65);
+    const lean = .9 * Math.sin(i * 3.7);
+    curve(body, i % 3 ? basalt : rock, [[x * 4.4, 5.8, -3.6 + z * 3.2], [x * 5.3, 7.4 + h * .35, -3.9 + z * 4],
+      [x * 6 + lean * .4, 7.6 + h * .72, -4.1 + z * 4.9], [x * 6.5 + lean, 7.8 + h * 1.15, -4.3 + z * 6]], 3.5, 1.15, .7);
+    if (i % 3 === 1) bar(body, lava, [x * 3.7, 7.4, -3.6 + z * 2.8], [x * 4, 8.6 + h * .3, -3.7 + z * 3], .5, .5, true);
   }
+  box(body, pit, 0, 8.4, -3.8, 7, 1.6, 5.6);
+  box(body, lava, .4, 9.2, -3.9, 3.6, .5, 2.6, .1, .15, true);
+
+  // Spine and the slabs grown over it.
+  for (let i = 0; i < 6; i++) {
+    const y = 5.4 - i * 2.1, z = -6.8 + i * .62;
+    box(body, i % 2 ? shade : ash, .25 * Math.sin(i * 2), y, z, 2.2, 1.5, 2, .12 * Math.sin(i * 3), .2);
+    curve(body, ash, [[0, y + .2, z - .6], [.3 * Math.sin(i), y - .5, z - 2.1 - .6 * (i % 2)]], 1, .8);
+  }
+
+  const skull = joint(body, 0, 5.9, 5.5);
+  box(skull, pit, 0, .8, .6, 5, 4, 4.4);
+  box(skull, ash, .2, 3.3, -.4, 3.5, 2.2, 4.6, .06, .22);
+  box(skull, shade, 1.9, 2.8, -.7, 2.6, 2.3, 4.3, -.62, .12);
+  box(skull, ash, -1.9, 2.7, -.8, 2.5, 2.3, 4.4, .7, .1);
+  box(skull, shade, 0, 2, -2.4, 4.6, 3, 2, 0, .5);
+  box(skull, rock, -.9, 4, -1.4, 2, 1.1, 3, .3, .3);
+  bar(skull, pit, [1.5, 4.6, .4], [.6, 2.6, 2.6], .5, .5);
+  bar(skull, lava, [1.45, 4.5, .6], [.9, 3.2, 2.2], .2, .36, true);
+  box(skull, shade, 0, -.3, 2.6, 3.9, 1.3, 2.4, .05, -.1);
+  bar(skull, ash, [0, 2.1, 2.9], [0, .9, 3.9], 1.1, 1);
+  for (const s of sides) bar(skull, pit, [s * .45, .9, 3.7], [s * .8, -.1, 3.8], .7, .6);
+  for (let i = -2; i <= 2; i++) if (i !== 1)
+    curve(skull, i % 2 ? tooth : bone, [[i * .8, -.6, 3.5], [i * .82, -1.5, 3.9], [i * .8, -2.1 - .5 * (i & 1), 3.7]], .72, .42);
+  const jaw = joint(skull, 0, -.6, -.4);
+  curve(jaw, shade, [[-3.1, .7, .3], [-2.8, -1.8, 1.4], [-1.7, -2.5, 4.3], [0, -2.6, 4.9]], 1.7, 1.5);
+  curve(jaw, ash, [[3.1, .7, .3], [2.8, -1.8, 1.4], [1.7, -2.5, 4.3], [0, -2.6, 4.9]], 1.7, 1.5);
+  box(jaw, pit, 0, -1.9, 2.6, 3.8, 1, 3.6);
+  bar(jaw, raw, [.2, -1.3, 1.4], [-.4, -1.5, 4.2], 1.5, .6);
+  for (let i = -1; i <= 1; i++) curve(jaw, tooth, [[i * .9, -2, 4.9], [i * .95, -1, 5.3], [i * .9, -.5, 5.1]], .7, .4);
+
+  const heads: { knot: ReturnType<typeof joint>; s: number }[] = [];
   const limbs = sides.map(s => {
-    box(skull, core, s * 2.04, .78, 3.76, 1.34, .34, .76, s * .47, 0, true);
-    box(skull, rock, s * 2.08, 2.03, 2.83, 4.69, 1.94, 2.4, s * .48);
-    box(skull, shade, s * 3.7, -.4, 1.4, 1.4, 3, 1.87);
-    box(skull, bone, s * 3.35, -.94, 3.41, 1.16, s > 0 ? 3.11 : 5.41, 1.33, -s * .22, -.28);
-    if (s < 0) box(skull, shade, -2.48, -4.36, 3.89, .77, 2.51, 1.07, .43, .31);
-    box(skull, shade, s * 5, 2.82, .22, 4.2, 2.53, 2.81, s * .33);
-    box(skull, bone, s * 7, 5.47, .21, 2.42, 7.7, 2.63, -s * .39);
-    if (s > 0) box(skull, bone, s * 7.58, 9.85, .12, 1.48, 4.33, 1.85, s * .24);
-    else box(skull, muscle, -7.97, 8.46, .31, 1.88, 1.6, 2.31, -.67);
+    curve(skull, ash, [[0, 1.9, 3.1], [s * 1.7, 2.1, 3.1], [s * 3.4, 3.3, 1.5]], 1.5, 1.3);
+    box(skull, core, s * 1.5, 1.05, 2.75, .8, .34, .4, s * .42, 0, true);
+    curve(skull, ash, [[s * .9, .1, 3.3], [s * 2.5, .2, 2.5], [s * 3.3, 1.3, .2]], 1.1, 1.1);
+    brawn(skull, meat, [s * 2.9, 2.2, -.2], [s * 2.6, -2, 1.3], 1.3, 3);
+    // Tusks: the right one broke long ago.
+    curve(jaw, bone, [[s * 2, -2.3, 4], [s * 3.3, -1, 5.5], ...(s < 0 ? [[-3.9, 1.5, 6], [-3.4, 3.4, 5.5]] as const : [[3.5, .2, 5.8]] as const)], 1.35, .7);
+    // Ear spool, and the torn lobe where the other was.
+    if (s < 0) {
+      for (const roll of [0, .785]) box(skull, 0x26302c, -4, .8, -.1, 1.1, 3, 3, 0, roll);
+      box(skull, pit, -4.5, .8, -.1, .5, 1.3, 1.3, 0, .4);
+    } else bar(skull, raw, [3.4, 1.4, -.4], [3.9, -1, -.6], .7, .8);
+
+    // Neck and shoulders swallow the head.
+    brawn(body, meat, [s * 1.4, 6.2, 3], [s * 7.4, 6.6, -1], 3.4, 4);
+    brawn(body, meat, [s * 1.8, 8, -4], [s * 8, 5.4, -1.6], 4, 4);
+    brawn(body, meat, [s * 7.6, 5, 1], [s * 1.8, 3.4, 4.8], 3.8, 4);
+    brawn(body, meat, [s * 7.2, 4, -2.4], [s * 2.6, -5, -2.8], 3.8, 3);
+    brawn(body, meat, [s * 4.2, -1, 2.4], [s * 2.6, -6.6, 2.6], 2.6, 3);
+    for (let i = 0; i < 4; i++) {
+      const y = 3 - i * 1.95, w = 1 - i * .09, short = s > 0 && i === 1;
+      curve(body, i % 2 ? ash : shade, [[s * 6.6 * w, y + 1.3, -.4], [s * 6.5 * w, y + .5, 3.2], [s * 4.5 * w, y - .2, 5.9],
+        ...(short ? [] : [[s * 2.1 * w, y - .7, 7.1]] as const)], 1.35, .9);
+      if (!short) curve(body, bone, [[s * 2.4 * w, y - .6, 7], [s * 1.4 * w, y - 1.3 + .2 * i, 7.5]], .9, .7);
+      bar(body, scab, [s * 6.3 * w, y - .5, 1.6], [s * 4 * w, y - 1.2, 5.1], 1, .8);
+    }
+    for (let i = 0; i < 4; i++) {
+      const y = 4.4 - i * 2.4;
+      box(body, i % 2 ? basalt : rock, s * (3.7 - i * .3), y, -5.9 + i * .5, 4.3, 3.3, 1.9, s * (.3 - i * .22), .25);
+    }
+    bar(body, lava, [s * 2, 3.4, -6.4], [s * 4.8, 1.2, -6], .3, .7, true);
+
+    // Rope belt and trophy heads, hung by the hair.
+    for (let i = 0; i < 5; i++) {
+      const a = i * .62 + .05, b = a + .6;
+      const on = (u: number, y: number) => [s * Math.sin(u) * 5.6, y, Math.cos(u) * 4.6 - .4] as const;
+      bar(body, 0x4a3526, on(a, -5.6), on(b, -6.4), .8, .9);
+      bar(body, 0x35241b, on(a, -6.5), on(b, -5.7), .8, .9);
+    }
+    for (const [x, z, size] of s < 0 ? [[-3.9, 4, 1], [-5.7, -.4, .85]] : [[1.3, 5, .9], [5.5, 1.6, 1]]) {
+      const knot = joint(body, x, -6.4, z);
+      knot.rotation.y = Math.atan2(x, z) * .8;
+      heads.push({ knot, s });
+      const head = joint(knot, 0, -2.3, .3);
+      head.scale.setScalar(size);
+      bar(knot, 0x0d0908, [0, .3, 0], [0, -1.4, .2], .7, .8);
+      box(head, ash, 0, .5, 0, 2.3, 1.8, 2.5, .1, .1);
+      box(head, shade, 0, -.7, .5, 1.6, 1.3, 1.6, .1);
+      for (const e of sides) box(head, pit, e * .58, .3, 1.2, .72, .7, .4, e * .3);
+      box(head, pit, 0, -.85, 1.25, 1.1, .5, .3, .1);
+      box(head, tooth, 0, -.6, 1.35, 1.1, .3, .22, .1);
+    }
+    for (let i = 0; i < 2; i++) bar(body, i ? scab : clot, [s * (1.2 + i * 2), -6, 3.6 - i], [s * (1 + i * 2.2), -11 + i * 1.8, 3.9 - i], 1.7, .4);
+
+    const leg = joint(model.root, s * 3.7, 8, -.4);
+    brawn(leg, meat, [0, .6, 0], [s * 1.5, -3.1, 2], 4.6, 4);
+    bar(leg, pit, [0, 0, -.6], [s * 1.4, -3, 1.2], 3.4);
+    const shin = joint(leg, s * 1.5, -3.1, 1.7);
+    box(shin, rock, 0, .2, 1, 3.3, 2.8, 1.9, s * .15, -.3);
+    bar(shin, shade, [0, 1.4, 1.8], [0, -.6, 2.1], 1.2);
+    brawn(shin, meat, [0, .2, 0], [0, -3.6, -1.8], 3.4, 3);
+    bar(shin, basalt, [s * .6, -.6, 1], [s * .2, -3.9, -.2], 2, 1.4);
+    box(shin, pit, 0, -4.1, -.2, 4.2, 1.7, 5, 0, .16);
+    for (let i = -1; i <= 1; i++) curve(shin, i ? shade : ash, [[i * 1.4, -3.7, 1.6], [i * 1.8, -3.9, 3.5], [i * 1.9, -4.8, 4.9]], 1.5, .8);
+
+    const arm = joint(body, s * 7.9, 4.8, -.6);
+    const stoneArm = s > 0;
+    brawn(arm, meat, [-s * 1.2, 1.4, -.4], [s * 2.2, -4, .4], 5.6, 5);
+    brawn(arm, meat, [s * .4, -1, .4], [s * 2.6, -7.4, .2], 4.2, 4);
+    bar(arm, pit, [0, 0, 0], [s * 2.4, -7, 0], 3.2);
     for (let i = 0; i < 3; i++) {
-      box(body, shade, s * (4.79 - .31 * i), 2.5 - 2.1 * i, 5.4, 5.4 - .37 * i, 1.34, 2.3, s * .45);
-      box(body, bone, s * (2.42 - .31 * i), 1.45 - 2.1 * i, 6.89, s > 0 && i === 1 ? 1 : 2.92, .84, 1.38, s * .21);
-      box(body, lava, s * (4.4 - .36 * i), 1.5 - 2.1 * i, 5.51, 2.68, .28, .8, s * .45, 0, true);
+      box(arm, i % 2 ? rock : basalt, s * (.6 + i * 1.15), 3.1 - i * 1.5, -.4 + .7 * Math.sin(i * 2), 4.8 - i * .5, 1.8, 6 - i * .7, -s * (.35 + i * .25), .1 - i * .1);
+      const h = (stoneArm ? [4.4, 2.2, 3.1] : [2, 3.4, 1.4])[i];
+      curve(arm, stoneArm ? basalt : ash, [[s * (.9 + i * 1.2), 3.4 - i * 1.4, -1.6 + i * 1.3], [s * (1.9 + i * 1.5), 3.6 + h * .7 - i * 1.3, -2 + i * 1.3],
+        [s * (2.3 + i * 1.9), 3.8 + h - i * 1.4, -3 + i * 1.3], [s * (2.2 + i * 2), 4.3 + h * 1.35 - i * 1.4, -4.2 + i * 1.3]], 2, .7);
     }
-    const leg = joint(model.root, s * 4.2, 8.5, 0);
-    box(leg, basalt, 0, -3, 0, 5.6, 8.5, 7);
-    box(leg, rock, 0, -3, 2.6, 5, 5.1, 3, s * .19);
-    box(leg, gold, 0, -5.59, 0, 5.87, .76, 7.25);
-    box(leg, pit, s * .43, -7.13, 1, 6.46, 2.8, 9.5);
-    const arm = joint(body, s * 8.27, 4.61, -.36);
-    box(arm, basalt, s * 1.85, -4.2, 0, 5.7, 11.2, 6, s * .31);
-    box(arm, pit, s * 1, .64, 0, 7.6, 7.6, 9.36, s * .29);
-    box(arm, edge, s * 1, 1.99, 0, 8.6, 6.45, 10, s * .29);
-    box(arm, rock, s * 1, 3.16, 0, 8.4, 5.15, 10.45, s * .29);
-    box(arm, gold, s * 1, 1.26, 5.22, 8.4, .71, .62, s * .29);
-    box(arm, muscle, s * 1.28, 3.46, 5.36, 3.64, 4.61, .61, s * .59);
-    box(arm, lava, s * 1.28, 3.46, 5.71, .38, 3.8, .37, s * .59, 0, true);
-    box(arm, lava, s * 2.76, 3.66, 5.71, .25, 1.66, .36, s * .09, 0, true);
-    box(arm, rock, s * 1.82, 3.26, 5.92, 2.38, .61, .78, s * .39);
-    box(arm, shade, s * 5.44, 3.22, 1, 2.64, 4.42, 2.33, -s * .74);
-    box(arm, bone, s * 7.36, 4.39, 1, 1, 3.22, 1.42, -s * 1.08);
-    box(arm, basalt, s * 3.69, -11, 2, 7.5, 9.45, 9);
-    box(arm, edge, s * 3.69, -7.28, 2, 8.36, 2.96, 9.64);
-    box(arm, lava, s * 4.69, -9.78, 6.63, 3.75, .32, .56, -s * .57, 0, true);
-    box(arm, gold, s * 3.69, -6.18, 2, 8.66, .84, 10.14);
-    for (let i = -1; i <= 1; i++) {
-      box(leg, shade, s * .43 + i * 2, -7.25, 5.62, 1.53, 2, 2.26, 0, .32);
-      box(arm, pit, s * 3.69 + i * 2.5, -13, 6, 2.29, 6.18, 3.1);
-      box(arm, rock, s * 3.69 + i * 2.5, -11.65, 7.6, 2.1, 3.42, 1.82);
-      box(arm, bone, s * 3.69 + i * 2.5, -11.18, 8.55, 1.17, 1.84, 2.82, 0, -.32);
-      box(arm, shade, s * 3.69 + i * 2.5, -12.44, 10.03, .93, 3.11 + i * .66, 1.22, s * .22, -.19);
-      if (i !== s) box(arm, bone, s * 3.42 + i * 2.5, -14.07, 9.79, .63, 1.91, .77, -s * .18, .65);
-      box(arm, shade, s * 2.91, 5.52, i * 3.46, 2.42, 4.51, 2.26, -s * .59);
-      box(arm, bone, s * 4.37, 7.51, i * 3.46, 1.38, 2.78, 1.59, -s * .66);
+    const elbow = joint(arm, s * 2.6, -7, 0);
+    curve(elbow, ash, [[0, .8, -1], [s * .4, .2, -2.9], [s * .6, 1.3, -4.3]], 1.9, .9);
+    if (stoneArm) {
+      brawn(elbow, meat, [0, .8, 0], [.3, -4, 1], 4.2, 3);
+      bar(elbow, basalt, [0, -.6, .2], [.5, -8.6, 1.6], 5, 5.2);
+      for (let i = 0; i < 12; i++) {
+        const a = i * 2.4, y = -1.6 - i * .72, r = 2.4 + i * .05, w = 2 + .8 * Math.sin(i * 1.9);
+        const flare = 1 + 1.3 * Math.abs(Math.sin(i * 2.3));
+        bar(elbow, i % 3 ? rock : basalt, [Math.sin(a) * r + .2, y + 2.3, Math.cos(a) * r + .6],
+          [Math.sin(a) * (r + flare) + .5, y - 1.5 - flare * .5, Math.cos(a) * (r + flare) + 1.5], w, 1.5);
+      }
+      for (const [a, y] of [[.5, -4.2], [-.7, -6.5], [2, -6], [1.3, -8]]) bar(elbow, lava,
+        [Math.sin(a) * 3.9 + .4, y + 1.1, Math.cos(a) * 3.9 + 1.2], [Math.sin(a + .25) * 3.9 + .4, y - 1, Math.cos(a + .25) * 3.9 + 1.4], .32, .5, true);
+      for (let i = 0; i < 4; i++) curve(elbow, i % 2 ? glass : basalt, [[-1.8 + i * 1.5, -7.6, 3], [-2.3 + i * 1.7, -9.3, 4.8], [-2.6 + i * 1.9, -9.9 - .3 * (i % 2), 6.6], [-2.6 + i * 1.9, -9.4, 8 + .6 * (i % 2)]], 2.2, .75);
+      curve(elbow, glass, [[2.6, -4.4, 1], [5, -5, 1.2], [6.2, -6.6, 1.5]], 1.9, .9);
+      curve(elbow, basalt, [[2.8, -7, .6], [5, -8.2, .8], [5.6, -9.6, 1.4]], 1.8, .9);
+    } else {
+      brawn(elbow, meat, [0, 1, 0], [-.2, -6.4, 1.4], 4.8, 5);
+      bar(elbow, pit, [0, 0, 0], [-.2, -6, 1.2], 2.6);
+      bar(elbow, ash, [-1.3, -.6, 1.3], [-.9, -6.2, 2.6], .9, .8);
+      box(elbow, clot, -.2, -7.3, 1.9, 4.2, 3, 3.4, .1, -.25);
+      for (let i = 0; i < 3; i++) bar(elbow, i % 2 ? scab : muscle, [-1.5 + i * 1.3, -5.8, 2.8], [-1.9 + i * 1.5, -8.2, 3.9], 1.1, .9);
+      for (let i = 0; i < 4; i++) {
+        const x = -1.9 + i * 1.3, n = i === 2 ? .55 : 1;
+        bar(elbow, i % 2 ? muscle : clot, [x, -8, 2.7], [x * 1.25, -9.9, 4.3], 1.25, 1.3);
+        curve(elbow, i % 2 ? tooth : bone, [[x * 1.25, -9.5, 4.2], [x * 1.35, -9.5 - 1.2 * n, 4.2 + 1.9 * n], [x * 1.35, -9.5 - 2.9 * n, 4.2 + 2.4 * n]], 1.05, .5);
+      }
+      curve(elbow, bone, [[1.9, -7, 2.6], [3, -8.3, 4], [2.6, -9.8, 4.8]], 1.3, .6);
+      for (let i = 0; i < 2; i++) bar(elbow, 0x4a3526, [-2.4, -4.6 - i, .1], [2, -5 - i * .8, 3], .7, 1);
     }
-    return { s, leg, arm };
+    return { s, leg, shin, arm, elbow };
   });
+
   return ({ t, stride, run, breathe, load, strike, flinch, stun }) => {
     const stomp = stride * .71;
-    body.position.y = 13 + .27 * breathe + .69 * run * Math.abs(Math.cos(stomp)) - 2 * strike - 4 * stun;
-    body.rotation.x = -.13 * load + .26 * strike - .21 * flinch + stun * .28;
-    body.rotation.z = .19 * flinch + .07 * run * Math.sin(stomp);
-    skull.rotation.x = .12 - .13 * breathe - .25 * load + .32 * stun;
-    skull.rotation.z = -.13 + stun * Math.sin(t * 3) * .19 + .15 * twitch(t);
-    skull.rotation.y = .13 * Math.sin(t * 2) - .18 * twitch(t);
-    for (const { s, leg, arm } of limbs) {
-      leg.position.y = 8.5 + run * Math.max(0, s * Math.sin(stomp)) * 2.5;
-      leg.rotation.x = s * .51 * Math.cos(stomp) * run + .52 * stun;
-      arm.rotation.x = -.16 + .1 * breathe - s * run * Math.cos(stomp) * .42 - load * 2.24 - .63 * strike;
-      arm.rotation.z = s * (.09 + load * .56 - .22 * strike + .31 * stun);
-      arm.position.y = 4.61 + 4.2 * stun;
+    body.position.y = 13 + .27 * breathe + .75 * run * Math.abs(Math.cos(stomp)) + .9 * load - 2.3 * strike - 3.6 * stun;
+    body.position.z = -1.2 * load + 1.4 * strike;
+    body.rotation.x = .1 - .3 * load + .36 * strike - .2 * flinch + .26 * stun;
+    body.rotation.y = .09 * run * Math.sin(stomp);
+    body.rotation.z = .19 * flinch + .06 * run * Math.sin(stomp);
+    skull.rotation.x = .02 - .08 * breathe - .1 * load - .2 * strike + .3 * stun;
+    skull.rotation.z = -.08 + stun * Math.sin(t * 3) * .2 + .16 * twitch(t);
+    skull.rotation.y = .13 * Math.sin(t * 1.3) - .2 * twitch(t);
+    jaw.rotation.x = .07 + .05 * breathe + .42 * load + .34 * strike + .22 * stun + .12 * twitch(t);
+    for (const { knot, s } of heads) {
+      knot.rotation.x = .07 * Math.sin(t * 1.9 + s) + run * .3 * Math.sin(stomp * 2 + s) - .3 * load + .35 * strike;
+    }
+    for (const { s, leg, shin, arm, elbow } of limbs) {
+      const step = Math.max(0, s * Math.sin(stomp)) * run, swing = s * Math.cos(stomp) * run;
+      leg.position.y = 8 + step * 2.2 - 1.6 * stun;
+      leg.rotation.x = .5 * swing - .25 * strike - .35 * stun;
+      shin.rotation.x = .45 * step - .2 * swing + .25 * strike + .45 * stun;
+      arm.rotation.x = -.1 + .07 * breathe - .4 * swing - load * 2.5 - .7 * strike + .1 * stun;
+      arm.rotation.z = s * (.1 + load * .3 - .16 * strike + .22 * stun);
+      arm.position.y = 4.8 + 1.2 * load + 3 * stun;
+      elbow.rotation.x = -.34 - .1 * breathe - .25 * step - .35 * load + .2 * strike - .25 * stun;
     }
   };
 };
