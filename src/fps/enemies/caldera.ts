@@ -17,7 +17,7 @@ const SLAM_DAMAGE = 34;
 
 export const caldera: EnemyDef = {
   kind: "caldera",
-  maxHealth: 700,
+  maxHealth: 380,
   radius: 1.12,
   height: 2.88,
   weak: [{ at: [0, 1.42, -0.77], radius: 0.45, times: 1.75 }],

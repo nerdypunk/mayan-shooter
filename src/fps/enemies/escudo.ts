@@ -1,4 +1,4 @@
-// Escudo, the shield-bearer: nothing gets through the front. Get behind it, use splash, or shoot while it swings.
+// Escudo, the shield-bearer: the front takes less than half. Get behind it, use splash, or shoot while it swings.
 import { emit } from "../core/events";
 import { clock } from "../core/system";
 import { hurtPlayer } from "../player/player";
@@ -20,19 +20,19 @@ const open = (e: Enemy) => e.action === "attack" || clock.time < e.memory.restUn
 
 export const escudo: EnemyDef = {
   kind: "escudo",
-  maxHealth: 280,
+  maxHealth: 150,
   radius: 0.86,
   height: 2.32,
   weak: [{ at: [0, 1.36, 0.76], radius: 0.46, times: 2.5 }],
   knockback: 0.2,
-  staggerBelow: 90,
+  staggerBelow: 60,
   staggerTime: 3.5,
   spawnTime: 0.8,
   dyingTime: 1,
   guard(e, facing, splash) {
     if (splash) return 1.75;
     if (facing > 0.3) return 1.6;
-    return facing < COVER && !open(e) ? 0 : 1;
+    return facing < COVER && !open(e) ? 0.45 : 1;
   },
   think(e, dt) {
     const m = e.memory;
