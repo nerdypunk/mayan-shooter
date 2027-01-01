@@ -1,31 +1,27 @@
-// Holds the current weapon in front of the camera: bob, sway, recoil, draw motion and lighting.
 import { useEffect, useMemo, useRef } from "react";
-import { createPortal, useFrame } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { shared } from "../../voxel/material";
 import { on } from "../core/events";
-import { getPhase, useSession, useView } from "../core/session";
-import { FRAME } from "../core/system";
-import { useSettings } from "../core/settings";
+import { getPhase, useView } from "../core/session";
+import { clock, FRAME, STEP } from "../core/system";
 import { flashLight } from "../lighting/lights";
 import { viewmodelPass } from "../lighting/passes";
 import { player } from "../player/player";
 import { MOVE } from "../player/tuning";
 import { muzzle } from "../weapons/arsenal";
 import { VIEWMODELS } from "./registry";
-import type { ViewmodelDef, ViewmodelState } from "./types";
+import { finisherDuration, switchDuration } from "./rig";
+import type { ViewmodelState } from "./types";
 
 const local = new THREE.Vector3();
 
 export function ViewmodelRig() {
   const scene = viewmodelPass.scene;
-  const weapon = useView((s) => s.weapon);
-  const phase = useSession((s) => s.phase);
-  const def = VIEWMODELS.find((v) => v.weapon === weapon);
   return createPortal(
     <>
       <Lights />
-      {def && phase !== "title" && <Held key={def.weapon} def={def} />}
+      <Held />
     </>,
     scene,
   );
@@ -55,60 +51,144 @@ function Lights() {
   );
 }
 
-function Held({ def }: { def: ViewmodelDef }) {
+function Held() {
   const group = useRef<THREE.Group>(null);
-  const state = useMemo<ViewmodelState>(() => ({ sinceFired: 99, shots: 0, sinceDrawn: 0, ammo: 0, run: 0, grounded: true }), []);
-  const motion = useRef({ kick: 0, bob: 0, yaw: player.yaw, pitch: player.pitch, x: 0, y: 0, air: 0 });
-
-  useEffect(
-    () =>
-      on("weapon:fired", ({ origin }) => {
-        state.sinceFired = 0;
-        state.shots++;
-        motion.current.kick = 1;
-        flashLight({ pos: origin, color: "#ffb45a", intensity: 2.2, radius: 9, life: 0.07 });
-      }),
-    [state],
+  const camera = useThree((s) => s.camera);
+  const state = useMemo<ViewmodelState>(
+    () => ({
+      weapon: "",
+      sinceFired: 99,
+      shots: 0,
+      sinceDrawn: 0,
+      ammo: 0,
+      run: 0,
+      grounded: true,
+      lowered: 0,
+      finisher: 1,
+    }),
+    [],
   );
+  const motion = useRef({
+    previous: "",
+    switched: -1,
+    fired: -99,
+    pendingShot: false,
+    hit: -1,
+    yaw: player.yaw,
+    pitch: player.pitch,
+    x: 0,
+    y: 0,
+    air: 0,
+  });
 
-  useFrame(({ camera }, delta) => {
+  function projectTip() {
+    const k = viewmodelPass.camera.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];
+    muzzle.set(local.x * k, local.y * k, local.z).applyMatrix4(camera.matrixWorld);
+  }
+
+  useEffect(() => {
+    const m = motion.current;
+    const switched = on("weapon:switched", ({ weapon }) => {
+      m.previous = state.weapon;
+      m.switched = clock.time - (m.previous ? 0 : switchDuration / 2);
+      m.fired = -99;
+      m.pendingShot = false;
+      state.shots = 0;
+      const def = VIEWMODELS.find((v) => v.weapon === weapon);
+      if (def) {
+        local.set(...def.muzzle);
+        projectTip();
+      }
+    });
+    const fired = on("weapon:fired", ({ origin, weapon }) => {
+      m.pendingShot = true;
+      m.switched = Math.min(m.switched, clock.time - switchDuration);
+      state.shots++;
+      flashLight({
+        pos: origin,
+        color: weapon === "serpiente" ? "#58ffda" : "#ffb45a",
+        intensity: 2.2,
+        radius: 9,
+        life: 0.07,
+      });
+    });
+    const hit = on("enemy:died", ({ cause }) => {
+      if (cause === "finisher") m.hit = clock.time;
+    });
+    const reset = on("session:reset", () => {
+      m.hit = -1;
+      m.previous = "";
+      m.switched = clock.time - switchDuration / 2;
+      m.fired = -99;
+      m.pendingShot = false;
+      m.x = m.y = m.air = state.run = 0;
+      m.yaw = player.yaw;
+      m.pitch = player.pitch;
+    });
+    return () => {
+      switched();
+      fired();
+      hit();
+      reset();
+    };
+  }, [state, camera]);
+
+  useFrame((_, delta) => {
     const g = group.current;
     if (!g) return;
     const dt = getPhase() === "playing" ? Math.min(delta, 0.05) : 0;
     const m = motion.current;
-    state.sinceFired += dt;
-    state.sinceDrawn += dt;
-    state.ammo = useView.getState().ammo[def.weapon] ?? 0;
+    const view = useView.getState();
+    if (m.pendingShot) {
+      m.fired = clock.time - STEP;
+      m.pendingShot = false;
+    }
+    state.sinceFired = clock.time - m.fired;
+    state.sinceDrawn = clock.time - m.switched;
+    const cycle = THREE.MathUtils.clamp(state.sinceDrawn / switchDuration, 0, 1);
+    state.weapon = cycle < 0.5 ? m.previous : view.weapon;
+    state.lowered = Math.sin(cycle * Math.PI);
+    state.finisher = THREE.MathUtils.clamp((clock.time - m.hit) / finisherDuration, 0, 1);
+    state.ammo = view.ammo[state.weapon] ?? 0;
     state.grounded = player.grounded;
+    for (const child of g.children) child.visible = child.name === state.weapon && getPhase() !== "title";
     const speed = Math.hypot(player.vel.x, player.vel.z);
     state.run = THREE.MathUtils.damp(state.run, player.grounded ? Math.min(1, speed / MOVE.sprint) : 0, 10, dt);
 
-    m.kick = THREE.MathUtils.damp(m.kick, 0, 16, dt);
-    m.bob += dt * speed * 0.95;
     const turn = Math.atan2(Math.sin(player.yaw - m.yaw), Math.cos(player.yaw - m.yaw));
     m.x = THREE.MathUtils.damp(m.x, THREE.MathUtils.clamp(turn * 0.5, -0.05, 0.05), 12, dt);
     m.y = THREE.MathUtils.damp(m.y, THREE.MathUtils.clamp((m.pitch - player.pitch) * 0.5, -0.04, 0.04), 12, dt);
     m.yaw = player.yaw;
     m.pitch = player.pitch;
-    m.air = THREE.MathUtils.damp(m.air, player.grounded ? 0 : THREE.MathUtils.clamp(-player.vel.y * 0.004, -0.04, 0.05), 10, dt);
-    const draw = Math.max(0, 1 - state.sinceDrawn / 0.16);
-
-    g.position.set(
-      m.x + Math.sin(m.bob) * 0.012 * state.run,
-      m.y + m.air - Math.abs(Math.cos(m.bob)) * 0.014 * state.run - draw * 0.18,
-      m.kick * def.recoil.back,
+    m.air = THREE.MathUtils.damp(
+      m.air,
+      player.grounded ? 0 : THREE.MathUtils.clamp(-player.vel.y * 0.004, -0.04, 0.05),
+      10,
+      dt,
     );
-    g.rotation.set(m.kick * def.recoil.up - draw * 0.5, m.x * 0.8, Math.sin(m.bob) * 0.012 * state.run);
-
-    // The viewmodel has its own field of view: move the muzzle to where it appears in the world.
-    const k = Math.tan(THREE.MathUtils.degToRad(useSettings.getState().fov / 2)) / Math.tan(THREE.MathUtils.degToRad(viewmodelPass.fov / 2));
-    local.set(...def.muzzle).add(g.position);
-    muzzle.set(local.x * k, local.y * k, local.z).applyMatrix4(camera.matrixWorld);
+    g.position.set(m.x, m.y + m.air, 0);
+    g.rotation.y = m.x * 0.8;
   }, FRAME.visuals);
+
+  useFrame(() => {
+    const active = group.current?.children.find((child) => child.visible);
+    if (!active) return;
+    const def = VIEWMODELS.find((v) => v.weapon === useView.getState().weapon);
+    if (!def) return;
+    const tip = active.getObjectByName("muzzle");
+    if (tip && def.weapon === active.name && state.lowered < 0.01 && (state.finisher === 0 || state.finisher === 1))
+      tip.getWorldPosition(local);
+    else active.localToWorld(local.set(...def.muzzle));
+    projectTip();
+  }, FRAME.visuals + 0.02);
 
   return (
     <group ref={group}>
-      <def.Component state={state} />
+      {VIEWMODELS.map((def) => (
+        <group key={def.weapon} name={def.weapon} visible={false}>
+          <def.Component state={state} />
+        </group>
+      ))}
     </group>
   );
 }

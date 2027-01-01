@@ -2,9 +2,12 @@ import type { ComponentType } from "react";
 
 /**
  * Live state for a viewmodel's animation. Read it in useFrame; never put it in React state.
- * The rig already applies bob, sway, recoil and the draw motion to the whole model.
+ * The rig supplies movement and transition timing; models animate the weapon and hands.
  */
 export interface ViewmodelState {
+  weapon: string;
+  lowered: number;
+  finisher: number;
   /** Seconds since the last shot (large when it hasn't fired). */
   sinceFired: number;
   /** Shots fired since drawn: changes on every shot, for alternating or spinning parts. */
@@ -25,7 +28,7 @@ export interface ViewmodelDef {
   /** Same id as the WeaponDef. */
   weapon: string;
   Component: ComponentType<{ state: ViewmodelState }>;
-  /** Barrel's end, where the flash, tracers and projectiles appear. */
+  /** Barrel's end at rest. Name a moving anchor "muzzle" for animated alignment. */
   muzzle: [number, number, number];
   /** Recoil per shot: back (m) and up (rad). */
   recoil: { back: number; up: number };
