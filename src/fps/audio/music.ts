@@ -8,9 +8,9 @@ import type { Mixer } from "./mixer";
  * Each row is how loud every stem is at that level.
  */
 const LEVELS: Record<Stem, number>[] = [
-  { calm: 1, pulse: 0, drums: 0, bass: 0, guitars: 0, choir: 0 },
-  { calm: 0.5, pulse: 1, drums: 0, bass: 0.55, guitars: 0, choir: 0 },
-  { calm: 0, pulse: 0.8, drums: 1, bass: 1, guitars: 1, choir: 0 },
+  { calm: 1.6, pulse: 0, drums: 0, bass: 0, guitars: 0, choir: 0 },
+  { calm: 0.7, pulse: 1, drums: 0, bass: 0.55, guitars: 0, choir: 0 },
+  { calm: 0, pulse: 0.8, drums: 0.9, bass: 0.9, guitars: 0.9, choir: 0 },
   { calm: 0, pulse: 0.7, drums: 1.1, bass: 1, guitars: 1.1, choir: 1 },
 ];
 export type Mood = "play" | "paused" | "dead";

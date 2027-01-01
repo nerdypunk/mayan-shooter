@@ -244,6 +244,10 @@ export const SOUNDS = {
     tone(o, { len: 0.2, freq: [420, 105], wave: "square", gain: 0.3, decay: 0.05 });
     chime(o, 0.035, 1318, 0.4, 0.07);
   } },
+  "hit.weak": { db: -15, len: 0.35, takes: 2, make: (o, r) => {
+    noise(o, { len: 0.08, rand: r, freq: [6000, 900], gain: 0.8, decay: 0.018 });
+    chime(o, 0, 1760, 0.5, 0.06);
+  } },
   "hit.world": { db: -26, len: 0.12, takes: 4, make: (o, r) => {
     clack(o, r, 0, 900 + r() * 1100, 0.6);
     noise(o, { len: 0.1, rand: r, type: "band", freq: [3200, 900], q: 0.8, gain: 0.5, decay: 0.022 });

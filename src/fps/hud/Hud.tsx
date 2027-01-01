@@ -1,5 +1,5 @@
 // What you read while fighting. Reads useView and the event bus; never changes the game.
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Vector3 } from "three";
 import { useL10n } from "../../i18n";
 import { useGame } from "../../state/useGame";
@@ -10,7 +10,7 @@ import { getPhase, useSession, useView } from "../core/session";
 import { useSettings } from "../core/settings";
 import { player } from "../player/player";
 import { WEAPONS, weaponById } from "../weapons/registry";
-import { edgeImage, Icon, isIcon, Num } from "./art";
+import { Carved, Icon, isIcon, Num } from "./art";
 import { Menus } from "./Menus";
 import { canFinish, LOW_HEALTH, useHud, useTick } from "./state";
 import { PICKUP_TEXT, TEXT } from "./text";
@@ -58,7 +58,7 @@ function Crosshair() {
       <div ref={hit} className="fps-hit" />
       <div ref={kill} className="fps-hit kill" />
       <div ref={prompt} className="fps-finish">
-        <kbd>F</kbd> {l(TEXT.finish)}
+        <kbd>F</kbd> <Carved text={l(TEXT.finish)} px={3} />
       </div>
       {empty && weapon && <div className="fps-empty">{l(TEXT.noAmmo)}</div>}
     </div>
@@ -80,7 +80,6 @@ function Damage() {
   const hurts = useRef<(Hurt | null)[]>(WEDGES.map(() => null));
   const last = useRef(performance.now());
   const low = useView((s) => s.health > 0 && s.health <= LOW_HEALTH);
-  const image = useMemo(edgeImage, []);
   const bearing = (v: Vector3) => Math.atan2(-(v.x - player.pos.x), -(v.z - player.pos.z));
 
   useEffect(
@@ -112,8 +111,8 @@ function Damage() {
   });
   return (
     <>
-      <div ref={edge} className="fps-edge" style={{ backgroundImage: image }} />
-      {low && <div className="fps-edge low" style={{ backgroundImage: image }} />}
+      <div ref={edge} className="fps-edge" />
+      {low && <div className="fps-edge low" />}
       {WEDGES.map((i) => (
         <div key={i} ref={(el) => void (wedges.current[i] = el)} className="fps-from"><i /></div>
       ))}
@@ -160,18 +159,15 @@ function Arsenal() {
       <Tool />
       <div className="fps-box fps-arsenal">
         <div className={`fps-ammo ${state}`}>
-          <div>
-            <strong>{l(def.name)}</strong>
-            {isIcon(weapon) && <Icon name={weapon} px={4} />}
-          </div>
-          <Num value={left} px={7} />
+          <Carved text={l(def.name)} px={2.5} />
+          <Num value={left} px={6.5} className="count" />
         </div>
         <ol>
           {[...WEAPONS].sort((a, b) => a.slot - b.slot).map((w) => (
             <li key={w.id} className={`${w.id === weapon ? "on" : ""} ${owned.includes(w.id) ? "" : "missing"}`}>
-              <b>{w.slot}</b>
-              {isIcon(w.id) && <Icon name={w.id} px={1.5} />}
-              {owned.includes(w.id) ? <Num value={ammo[w.id] ?? 0} px={2} /> : <span>–</span>}
+              {isIcon(w.id) && <Icon name={w.id} px={3} />}
+              <Num value={w.slot} px={2} className="slot" />
+              {owned.includes(w.id) && <Num value={ammo[w.id] ?? 0} px={2} />}
             </li>
           ))}
         </ol>
@@ -216,7 +212,7 @@ function Arena() {
     const def = ARENAS.find((a) => a.id === arena.id);
     return (
       <div className="fps-box fps-arena">
-        <strong>{def && l(def.name)}</strong>
+        {def && <Carved text={l(def.name)} px={2} />}
         <span className="fps-waves" role="img" aria-label={`${l(TEXT.wave)} ${arena.wave}/${arena.waves}`}>
           {Array.from({ length: arena.waves }, (_, i) => <i key={i} className={i + 1 < arena.wave ? "done" : i + 1 === arena.wave ? "on" : ""} />)}
         </span>
@@ -229,7 +225,7 @@ function Arena() {
     <div className="fps-box fps-arena">
       <i ref={arrow} className="fps-arrow" />
       <span>{l(TEXT.next)}</span>
-      <strong>{l(next.name)}</strong>
+      <Carved text={l(next.name)} px={2} />
       <span ref={metres} className="fps-metres" />
     </div>
   );
@@ -270,8 +266,8 @@ function Banner() {
   }, []);
   return text ? (
     <div key={text.key} className="fps-banner">
-      <strong>{text.big}</strong>
-      {text.small && <span>{text.small}</span>}
+      <Carved text={text.big} px={7} deep />
+      {text.small && <Carved text={text.small} px={3} className="small" />}
     </div>
   ) : null;
 }

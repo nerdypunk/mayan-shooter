@@ -1,9 +1,36 @@
-// Pixel drawings: digits, icons and the screens' backdrops, all drawn here.
+// Pixel drawings: letters, icons and the screens' backdrops, all drawn here.
 import { useMemo } from "react";
 
-const DIGITS: Record<string, string> = {
+/** Our own capitals and digits, 7 pixels tall: the text font's C, 8 and 9 are easy to misread. */
+const GLYPHS: Record<string, string> = {
+  A: "01110 11011 11011 11111 11011 11011 11011",
+  B: "11110 11011 11011 11110 11011 11011 11110",
+  C: "01111 11000 11000 11000 11000 11000 01111",
+  D: "11110 11011 11011 11011 11011 11011 11110",
+  E: "11111 11000 11000 11110 11000 11000 11111",
+  F: "11111 11000 11000 11110 11000 11000 11000",
+  G: "01111 11000 11000 11011 11011 11011 01111",
+  H: "11011 11011 11011 11111 11011 11011 11011",
+  I: "11 11 11 11 11 11 11",
+  J: "00011 00011 00011 00011 11011 11011 01110",
+  K: "11011 11011 11110 11100 11110 11011 11011",
+  L: "11000 11000 11000 11000 11000 11000 11111",
+  M: "1100011 1110111 1111111 1101011 1100011 1100011 1100011",
+  N: "110011 111011 111011 111111 110111 110111 110011",
+  O: "01110 11011 11011 11011 11011 11011 01110",
+  P: "11110 11011 11011 11110 11000 11000 11000",
+  Q: "01110 11011 11011 11011 11011 11010 01101",
+  R: "11110 11011 11011 11110 11110 11011 11011",
+  S: "01111 11000 11000 01110 00011 00011 11110",
+  T: "111111 001100 001100 001100 001100 001100 001100",
+  U: "11011 11011 11011 11011 11011 11011 01110",
+  V: "11011 11011 11011 11011 11011 01110 00100",
+  W: "1100011 1100011 1100011 1101011 1111111 1110111 1100011",
+  X: "11011 11011 01110 00100 01110 11011 11011",
+  Y: "110011 110011 011110 001100 001100 001100 001100",
+  Z: "11111 00011 00110 01100 11000 11000 11111",
   "0": "01110 11011 11011 11011 11011 11011 01110",
-  "1": "00110 01110 00110 00110 00110 00110 01111",
+  "1": "0110 1110 0110 0110 0110 0110 1111",
   "2": "01110 11011 00011 00110 01100 11000 11111",
   "3": "11110 00011 00011 01110 00011 00011 11110",
   "4": "00011 00111 01111 11011 11111 00011 00011",
@@ -12,25 +39,57 @@ const DIGITS: Record<string, string> = {
   "7": "11111 00011 00011 00110 00110 01100 01100",
   "8": "01110 11011 11011 01110 11011 11011 01110",
   "9": "01110 11011 11011 11011 01111 00011 01110",
-  "/": "00001 00011 00010 00110 00100 01100 01000",
+  "/": "0001 0011 0010 0110 0100 1100 1000",
+  ":": "00 11 11 00 11 11 00",
+  " ": "000 000 000 000 000 000 000",
 };
+const ACUTE = "\u0301";
+const TILDE = "\u0303";
 
-function digitPath(text: string) {
+function draw(text: string) {
   let d = "";
-  [...text].forEach((c, i) =>
-    DIGITS[c]?.split(" ").forEach((row, y) => [...row].forEach((on, x) => void (on === "1" && (d += `M${i * 6 + x} ${y}h1v1h-1z`)))),
-  );
-  return d;
+  let x = 0;
+  const pixel = (px: number, py: number) => void (d += `M${px} ${py}h1v1h-1z`);
+  for (const c of text.toUpperCase().normalize("NFD")) {
+    // Accents belong to the letter just drawn.
+    if (c === ACUTE) [[-4, -2], [-3, -2], [-3, -3], [-2, -3]].forEach(([a, b]) => pixel(x + a, b));
+    else if (c === TILDE) [-6, -5, -4, -3, -2].forEach((a) => pixel(x + a, -2));
+    const rows = GLYPHS[c]?.split(" ");
+    if (c === " ") x += 3;
+    if (!rows || c === " ") continue;
+    rows.forEach((row, y) => [...row].forEach((on, i) => void (on === "1" && pixel(x + i, y))));
+    x += rows[0].length + 1;
+  }
+  return { d, width: Math.max(1, x - 1) };
 }
 
-/** Numbers in their own 5×7 face: the text font's 8 and 9 look like an S at a glance. `px` = one pixel, in HUD units. */
-export function Num({ value, px, className = "" }: { value: number | string; px: number; className?: string }) {
-  const text = String(value);
-  const w = text.length * 6 - 1;
+interface PixelProps {
+  /** One pixel, in HUD units. */
+  px: number;
+  className?: string;
+}
+
+/** Numbers. */
+export function Num({ value, px, className = "" }: PixelProps & { value: number | string }) {
+  const { d, width } = useMemo(() => draw(String(value)), [value]);
   return (
-    <svg className={`fps-num ${className}`} viewBox={`0 0 ${w} 8`} style={{ width: `calc(${w * px} * var(--u))`, height: `calc(${8 * px} * var(--u))` }} role="img" aria-label={text}>
-      <path d={digitPath(text)} transform="translate(0 1)" className="shade" />
-      <path d={digitPath(text)} />
+    <svg className={`fps-num ${className}`} viewBox={`0 0 ${width} 8`} style={{ width: `calc(${width * px} * var(--u))`, height: `calc(${8 * px} * var(--u))` }} role="img" aria-label={String(value)}>
+      <path d={d} transform="translate(0 1)" className="shade" />
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** One line of carved capitals. `deep` adds the thick lower edge of the big headings. */
+export function Carved({ text, px, deep = false, className = "" }: PixelProps & { text: string; deep?: boolean }) {
+  const { d, width } = useMemo(() => draw(text), [text]);
+  const top = text.normalize("NFD").match(/[\u0301\u0303]/) ? 3 : 0;
+  const height = 7 + top + (deep ? 1 : 0);
+  return (
+    <svg className={`fps-num ${className}`} viewBox={`0 ${-top} ${width} ${height}`} style={{ width: `calc(${width * px} * var(--u))`, height: `calc(${height * px} * var(--u))`, marginTop: `calc(${-top * px} * var(--u))` }} role="img" aria-label={text}>
+      {deep && <path d={d} transform="translate(0 1)" className="deep" />}
+      {deep && <path d={d} transform="translate(0 .5)" className="edge" />}
+      <path d={d} />
     </svg>
   );
 }
@@ -106,14 +165,6 @@ function paint(w: number, h: number, pixel: (x: number, y: number) => [number, n
   g.putImageData(img, 0, 0);
   return `url(${c.toDataURL()})`;
 }
-
-/** Red creeping in from the edges in steps, dithered. */
-export const edgeImage = () =>
-  paint(160, 90, (x, y) => {
-    const d = Math.hypot((x / 159 - 0.5) * 1.9, (y / 89 - 0.5) * 1.9) - 0.62;
-    const a = Math.floor(Math.max(0, d) * 9 + dither(x, y)) / 5;
-    return [196, 30, 14, Math.min(1, a) * 215];
-  });
 
 /** The loading screen: a black sun over a stepped temple. */
 export function sceneImage() {

@@ -1,5 +1,5 @@
 // Title, pause, death and victory screens, with settings and controls.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useL10n } from "../../i18n";
 import type { L10n, Lang } from "../../i18n";
 import { IS_TOUCH } from "../../config";
@@ -8,7 +8,7 @@ import { useSession, useView, type Phase } from "../core/session";
 import { setSettings, useSettings } from "../core/settings";
 import { restart } from "../core/systems";
 import { play } from "../player/input";
-import { Icon, sceneImage } from "./art";
+import { Carved, Icon, Num, sceneImage } from "./art";
 import { runTime, useHud } from "./state";
 import { CONTROLS, TEXT } from "./text";
 
@@ -81,13 +81,13 @@ function Tally() {
   const l = useL10n();
   const kills = useView((s) => s.kills);
   const finishers = useHud((s) => s.finishers);
-  const rows: [L10n, ReactNode][] = [[TEXT.kills, kills], [TEXT.finishers, finishers], [TEXT.time, runTime()]];
+  const rows: [L10n, string | number][] = [[TEXT.kills, kills], [TEXT.finishers, finishers], [TEXT.time, runTime()]];
   return (
     <dl className="fps-tally">
       {rows.map(([label, value]) => (
         <div key={label.en}>
           <dt>{l(label)}</dt>
-          <dd>{value}</dd>
+          <dd><Num value={value} px={5} /></dd>
         </div>
       ))}
     </dl>
@@ -139,7 +139,7 @@ function Menu({ phase, ready, progress }: { phase: Exclude<Phase, "playing">; re
       <section>
         <header>
           {phase !== "title" && <p className="fps-brand"><Icon name="mark" px={2} /> {l(TEXT.title)}</p>}
-          <h1>{l(page === "main" ? head : TEXT[page])}</h1>
+          <h1><Carved text={l(page === "main" ? head : TEXT[page])} px={page === "main" && phase === "title" ? 9.5 : 7} deep /></h1>
           {page === "main" && line && <p className="fps-line">{l(line)}</p>}
         </header>
         {page === "settings" && <Settings />}
@@ -154,12 +154,12 @@ function Menu({ phase, ready, progress }: { phase: Exclude<Phase, "playing">; re
         <nav ref={nav} inert={!armed}>
           {page === "main" ? (
             <>
-              {!loading && ACTIONS[phase].map(([text, act]) => <button key={text.en} onClick={act}>{l(text)}</button>)}
-              <button onClick={() => setPage("settings")}>{l(TEXT.settings)}</button>
-              <button onClick={() => setPage("controls")}>{l(TEXT.controls)}</button>
+              {!loading && ACTIONS[phase].map(([text, act]) => <button key={text.en} onClick={act}><Carved text={l(text)} px={2.5} /></button>)}
+              <button onClick={() => setPage("settings")}><Carved text={l(TEXT.settings)} px={2.5} /></button>
+              <button onClick={() => setPage("controls")}><Carved text={l(TEXT.controls)} px={2.5} /></button>
             </>
           ) : (
-            <button onClick={() => setPage("main")}>{l(TEXT.back)}</button>
+            <button onClick={() => setPage("main")}><Carved text={l(TEXT.back)} px={2.5} /></button>
           )}
         </nav>
         {IS_TOUCH && phase === "title" && <p className="fps-line">{l(TEXT.desktop)}</p>}

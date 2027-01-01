@@ -7,11 +7,12 @@ import { clock } from "../core/system";
 import { enemies } from "../enemies/enemies";
 import { LOW_HEALTH, useHud } from "../hud/state";
 import { player } from "../player/player";
-import { bakeAudio, getMusic, hasSound, playSound, unlockAudio } from "./live";
-import type { PlayOptions } from "./mixer";
+import { isBoss } from "../hud/bosses";
+import { bakeAudio, emitters, getMusic, playFirst, playSound, unlockAudio, type Emitter } from "./live";
+import type { PlayOptions, Voice } from "./mixer";
 
 /** Left or right of where the player looks, and how far. */
-function from(pos: Vector3, o: PlayOptions = {}): PlayOptions {
+function from(pos: Emitter["pos"], o: PlayOptions = {}): PlayOptions {
   const dx = pos.x - player.pos.x;
   const dz = pos.z - player.pos.z;
   const distance = Math.hypot(dx, dz, pos.y - player.pos.y);
@@ -26,32 +27,70 @@ function fightLevel() {
   const alive = enemies.filter((e) => e.arena === arena.id && e.state !== "dying");
   if (!alive.length && arena.wave === 1) return 1;
   const last = arena.wave >= arena.waves && arena.waves > 1;
-  return last || alive.length >= 6 || alive.some((e) => e.def.kind === "caldera") ? 3 : 2;
+  return last || alive.length >= 10 || alive.some((e) => e.def.kind === "caldera" || isBoss(e.def.kind)) ? 3 : 2;
 }
 
 const TICK = 0.05;
 
+const EMITTERS_HEARD = 3;
+const EMITTER_RANGE = 32;
+/** Keeps the nearest emitters playing and follows the player's head. */
+function makeSurroundings() {
+  const on = new Map<Emitter, Voice>();
+  let wind: Voice | null = null;
+  return (playing: boolean) => {
+    if (!playing) {
+      for (const v of on.values()) v.stop(0.3);
+      on.clear();
+      wind?.stop(0.3);
+      wind = null;
+      return;
+    }
+    wind ??= playSound("ambient.night");
+    const far = (e: Emitter) => Math.hypot(e.pos.x - player.pos.x, e.pos.y - player.pos.y, e.pos.z - player.pos.z);
+    const near = [...emitters].filter((e) => far(e) < EMITTER_RANGE).sort((a, b) => far(a) - far(b)).slice(0, EMITTERS_HEARD);
+    for (const [e, v] of on)
+      if (!near.includes(e)) {
+        v.stop(0.4);
+        on.delete(e);
+      }
+    for (const e of near) {
+      const v = on.get(e);
+      if (v) v.move(from(e.pos));
+      else {
+        const started = playSound(e.sound, from(e.pos));
+        if (started) on.set(e, started);
+      }
+    }
+  };
+}
+
 /** Things no event announces: wind-ups, idle growls, the heartbeat and the music. */
 function makeWatcher() {
   const action = new Map<number, string>();
+  const surroundings = makeSurroundings();
   let idleAt = 0;
   let beatAt = 0;
   let calmAt = 0;
   return () => {
+    surroundings(getPhase() === "playing");
     if (getPhase() !== "playing") return;
     const seen = new Set<number>();
     const idle = [];
     for (const e of enemies) {
       seen.add(e.id);
       if (e.action === "windup" && action.get(e.id) !== "windup") playSound(`${e.def.kind}.windup`, from(e.pos));
-      action.set(e.id, e.action);
+      // Arriving is over: it has seen you.
+      if (action.get(e.id) === "spawning" && e.state === "active") playSound(`${e.def.kind}.alert`, from(e.pos));
+      action.set(e.id, e.state === "spawning" ? "spawning" : e.action);
       if (e.state === "active" && !e.passive && e.action !== "windup" && e.action !== "attack") idle.push(e);
     }
     for (const id of action.keys()) if (!seen.has(id)) action.delete(id);
 
     if (clock.time < idleAt - 5) idleAt = beatAt = calmAt = 0; // a new run started the clock again
     if (idle.length && clock.time >= idleAt) {
-      idleAt = clock.time + 0.5 + Math.random() * 1.4;
+      // A crowd growls more often, but not as often as it is bigger.
+      idleAt = clock.time + (0.5 + Math.random() * 1.4) / Math.sqrt(1 + idle.length / 6);
       const e = idle[Math.floor(Math.random() * idle.length)];
       playSound(`${e.def.kind}.idle`, from(e.pos));
     }
@@ -88,23 +127,38 @@ export function GameAudio() {
     document.addEventListener("click", press);
     const timer = setInterval(makeWatcher(), TICK * 1000);
 
+    let firing = "";
+    let firedAt = 0;
+    /** Spin-up before the first shot of a burst, wind-down after the last. */
+    const burst = setInterval(() => {
+      if (!firing || performance.now() - firedAt < 220) return;
+      playSound(`${firing}.stop`);
+      firing = "";
+    }, 60);
     const hurtAt = new Map<number, number>();
     const say = (kind: string, what: string, pos: Vector3, o?: PlayOptions) => playSound(`${kind}.${what}`, from(pos, o));
     const off = [
-      on("weapon:fired", ({ weapon }) => playSound(hasSound(`${weapon}.fire`) ? `${weapon}.fire` : "other.fire", { duck: weapon === "serpiente" ? 0.12 : 0.35 })),
+      on("weapon:fired", ({ weapon }) => {
+        if (firing !== weapon) playSound(`${weapon}.start`);
+        firing = weapon;
+        firedAt = performance.now();
+        playFirst([`${weapon}.fire`, "other.fire"], { duck: weapon === "serpiente" ? 0.12 : 0.35 });
+      }),
       on("weapon:dry", () => playSound("dry")),
       on("weapon:switched", ({ weapon }) => playSound(`${weapon}.switch`)),
       on("hit:enemy", ({ enemy, kind, point, killed }) => {
         playSound(killed ? "hit.kill" : "hit.enemy");
+        playSound(`${kind}.impact`, from(point));
         if (killed || clock.time - (hurtAt.get(enemy) ?? -9) < 0.25) return;
         hurtAt.set(enemy, clock.time);
         say(kind, "hurt", point);
       }),
+      on("enemy:weakspot", () => playSound("hit.weak")),
       on("hit:world", ({ point }) => playSound("hit.world", from(point))),
       on("explosion", ({ point, radius }) => playSound("explosion", from(point, { volume: Math.min(1, 0.5 + radius * 0.1), duck: 0.4 }))),
 
       on("enemy:spawned", ({ kind, pos }) => say(kind, "spawn", pos)),
-      on("enemy:attack", ({ kind, pos }) => say(kind, "attack", pos)),
+      on("enemy:attack", ({ kind, pos, attack }) => playFirst([`${kind}.attack.${attack}`, `${kind}.attack`], from(pos))),
       on("enemy:staggered", ({ kind, pos }) => say(kind, "stagger", pos)),
       on("enemy:died", ({ enemy, kind, pos, cause }) => {
         hurtAt.delete(enemy);
@@ -143,6 +197,7 @@ export function GameAudio() {
     return () => {
       off.forEach((f) => f());
       clearInterval(timer);
+      clearInterval(burst);
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       document.removeEventListener("pointerover", over);

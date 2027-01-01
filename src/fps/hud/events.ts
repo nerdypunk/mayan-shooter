@@ -1,4 +1,6 @@
-// Events the interface and sound listen to, emitted by the movement and weapons lane.
+// Events the interface and sound listen to, emitted by other lanes.
+import type { Vector3 } from "three";
+
 declare module "../core/events" {
   interface GameEvents {
     /** The ammo tool (G). Emit on reset, when used, and as it refills. `progress` (0..1) is the next charge. */
@@ -9,7 +11,8 @@ declare module "../core/events" {
     "finisher:started": { enemy: number };
     /** F with nobody to finish. */
     "melee:swing": Record<string, never>;
+    /** A shot found a weak point. Same declaration as in enemies/enemies.ts. */
+    "enemy:weakspot": { enemy: number; kind: string; point: Vector3 };
     "player:mantle": Record<string, never>;
   }
 }
-export {};

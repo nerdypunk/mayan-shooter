@@ -30,7 +30,7 @@ export const TEXT = {
   cleared: t("Despejado", "Cleared"),
   newWeapon: t("Arma nueva", "New weapon"),
   finish: t("Rematar", "Finish"),
-  lowHealth: t("Vida baja: rematá para curarte", "Low health: finish enemies to heal"),
+  lowHealth: t("Vida baja: rematá enemigos", "Low health: finish enemies"),
   kills: t("Derrotados", "Kills"),
   finishers: t("Remates", "Finishers"),
   time: t("Tiempo", "Time"),

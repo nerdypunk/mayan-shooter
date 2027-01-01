@@ -1,7 +1,11 @@
-// Where every sound meets: effects, music and interface go through one limiter and a hard ceiling,
-// so a loud fight gets dense, never clipped. Works on a live or an offline context, so the same
-// code that plays can be measured.
+// Where every sound meets. Works on a live or an offline context, so the code that plays can be measured.
+//
+//   weapons, player ───────────────► sum ─► limiter ─► ceiling ─► volume ─► out
+//   enemies, world ─► glue ─► bed ───┘ │
+//   music ──────────────────► bed ─────┘   `duck` pushes both beds down for a moment
+//   ui ────────────────────────────────┘
 import { RATE, type Samples } from "./dsp";
+import type { Bus, SoundDef } from "./types";
 
 export interface PlayOptions {
   /** 0..1 on top of the sound's own level. */
@@ -10,21 +14,51 @@ export interface PlayOptions {
   pan?: number;
   /** Metres from the ear: quieter and duller. */
   distance?: number;
-  /** 1 = as baked. */
+  /** 1 = as recorded. */
   rate?: number;
-  /** Push the music down for a moment: 0..1. */
+  /** Push enemies, world and music down for a moment: 0..1. */
   duck?: number;
 }
+/** A sound that is playing. */
+export interface Voice {
+  move(o: { volume?: number; pan?: number; distance?: number }): void;
+  stop(fade?: number): void;
+}
 
-const MAX_VOICES = 36;
-/** The same sound can't start twice within this (s): shotgun pellets and crowds become one hit. */
-const GAP: [RegExp, number][] = [
-  [/^hit\.(enemy|world)$/, 0.045],
-  [/\.fire$/, 0.03],
-  [/\.(hurt|idle)$/, 0.12],
-  [/^(arena|victory|pickup\.weapon)/, 0.5],
-];
-const DEFAULT_GAP = 0.06;
+type Meta = Omit<SoundDef, "files">;
+interface Entry {
+  takes: AudioBuffer[];
+  meta: Meta;
+  recorded: boolean;
+}
+interface Playing {
+  name: string;
+  bus: Bus;
+  /** How much it would be missed. */
+  score: number;
+  stop(fade?: number): void;
+}
+
+/** Most voices at once, in all and per bus: 40 enemies can't bury the gun or the browser. */
+const MAX_VOICES = 48;
+const BUS_VOICES: Record<Bus, number> = { weapons: 12, player: 8, enemies: 16, world: 12, ui: 4 };
+const WEAPON = /^(jaguar|serpiente|eclipse|other)\.|^(dry|hit\.enemy|hit\.kill|hit\.weak|finisher\.|melee\.|tool\.)/;
+export function busOf(name: string): Bus {
+  if (name.startsWith("ui.")) return "ui";
+  if (WEAPON.test(name)) return "weapons";
+  if (/^(player|pickup)\./.test(name)) return "player";
+  return /^(hit|explosion|arena|victory|ambient)/.test(name) ? "world" : "enemies";
+}
+/** Defaults for what the registry doesn't say. */
+function metaOf(name: string): Meta {
+  if (/\.fire$/.test(name)) return { gap: 0.03, priority: 3, max: 6 };
+  if (/^hit\.(enemy|world)/.test(name)) return { gap: 0.045, priority: 0 };
+  if (/\.(idle|hurt|impact)$/.test(name)) return { gap: 0.1, priority: 0, max: 3 };
+  if (/\.(windup|stagger|death|alert)$/.test(name)) return { priority: 2 };
+  if (/^(arena|victory|pickup\.weapon|boss|coloso)/.test(name)) return { gap: 0.3, priority: 3, reach: 60 };
+  if (/^(finisher|player\.(hurt|death|heart)|explosion)/.test(name)) return { priority: 2 };
+  return {};
+}
 
 /** tanh above the knee: nothing can leave above 0.97. */
 function ceiling() {
@@ -37,6 +71,7 @@ function ceiling() {
   }
   return c;
 }
+const dull = (d: number) => (d > 8 ? Math.max(900, 18000 * Math.exp(-(d - 8) / 24)) : 18000);
 
 export class Mixer {
   readonly ctx: BaseAudioContext;
@@ -44,54 +79,79 @@ export class Mixer {
   readonly music: GainNode;
   /** Everything, after the ceiling: the player's volume setting. */
   readonly volume: GainNode;
-  private sfx: GainNode;
-  private ui: GainNode;
-  private duckGain: GainNode;
-  private bank = new Map<string, AudioBuffer[]>();
+  readonly buses: Record<Bus, GainNode>;
+  private beds: { node: GainNode; depth: number }[];
+  private bank = new Map<string, Entry>();
   private lastAt = new Map<string, number>();
   private lastTake = new Map<string, number>();
-  private voices = 0;
+  private playing = new Set<Playing>();
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
     const gain = (v: number) => new GainNode(ctx, { gain: v });
-    this.sfx = gain(1);
-    this.ui = gain(1);
+    this.buses = { weapons: gain(1), player: gain(1), enemies: gain(1), world: gain(1), ui: gain(1) };
     this.music = gain(1);
-    this.duckGain = gain(1);
     this.volume = gain(1);
-    const glue = new DynamicsCompressorNode(ctx, { threshold: -16, knee: 10, ratio: 3, attack: 0.003, release: 0.14 });
+    const sum = gain(0.9);
+    const musicBed = gain(1);
+    const fxBed = gain(1);
+    this.beds = [{ node: musicBed, depth: 1 }, { node: fxBed, depth: 0.5 }];
+    const glue = new DynamicsCompressorNode(ctx, { threshold: -20, knee: 10, ratio: 3, attack: 0.004, release: 0.16 });
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -5, knee: 2, ratio: 20, attack: 0.001, release: 0.09 });
-    // Chrome's compressors add their own make-up gain; this takes it back out.
-    const trim = gain(0.62);
     const clip = new WaveShaperNode(ctx, { curve: ceiling() });
-    this.sfx.connect(glue).connect(trim).connect(limiter);
-    this.ui.connect(limiter);
-    this.music.connect(this.duckGain).connect(limiter);
-    limiter.connect(gain(0.8)).connect(clip).connect(this.volume).connect(ctx.destination);
+    for (const b of ["weapons", "player", "ui"] as const) this.buses[b].connect(sum);
+    for (const b of ["enemies", "world"] as const) this.buses[b].connect(glue);
+    // Chrome's compressors add their own make-up gain; these gains take it back out.
+    glue.connect(gain(0.55)).connect(fxBed).connect(sum);
+    this.music.connect(musicBed).connect(sum);
+    sum.connect(limiter).connect(gain(0.8)).connect(clip).connect(this.volume).connect(ctx.destination);
   }
 
+  get voices() {
+    return this.playing.size;
+  }
   buffer(channels: Samples[]) {
     const b = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: RATE });
     channels.forEach((c, i) => b.copyToChannel(c, i));
     return b;
   }
+  /** A synthesized sound: only used while there is no recorded one. */
   addSound(name: string, takes: Samples[]) {
-    this.bank.set(name, takes.map((t) => this.buffer([t])));
+    if (this.bank.get(name)?.recorded) return;
+    this.bank.set(name, { takes: takes.map((t) => this.buffer([t])), meta: metaOf(name), recorded: false });
+  }
+  addRecording(name: string, takes: AudioBuffer[], meta: Meta) {
+    this.bank.set(name, { takes, meta: { ...metaOf(name), ...meta }, recorded: true });
   }
   has(name: string) {
     return this.bank.has(name);
   }
 
-  play(name: string, o: PlayOptions = {}, at = this.ctx.currentTime) {
-    const takes = this.bank.get(name);
-    if (!takes) return;
-    const gap = GAP.find(([re]) => re.test(name))?.[1] ?? DEFAULT_GAP;
-    if (at - (this.lastAt.get(name) ?? -9) < gap) return;
-    const d = o.distance ?? 0;
-    const g = (o.volume ?? 1) / (1 + (Math.max(0, d - 4) / 14) ** 1.3);
-    // When it is crowded, what is far away goes first.
-    if (g < 0.02 || this.voices >= MAX_VOICES || (this.voices > MAX_VOICES * 0.7 && g < 0.3)) return;
+  /** Makes room for a newcomer by stopping whatever matters least. False if that is the newcomer. */
+  private room(name: string, bus: Bus, score: number, max: number) {
+    const tooMany = (list: Playing[], limit: number) => {
+      if (list.length < limit) return true;
+      const least = list.reduce((a, b) => (b.score < a.score ? b : a));
+      if (least.score > score) return false;
+      least.stop(0.02);
+      return true;
+    };
+    const all = [...this.playing];
+    return tooMany(all.filter((v) => v.name === name), max) && tooMany(all.filter((v) => v.bus === bus), BUS_VOICES[bus]) && tooMany(all, MAX_VOICES);
+  }
+
+  play(name: string, o: PlayOptions = {}, at = this.ctx.currentTime): Voice | null {
+    const entry = this.bank.get(name);
+    if (!entry) return null;
+    const { takes, meta } = entry;
+    if (at - (this.lastAt.get(name) ?? -9) < (meta.gap ?? 0.06)) return null;
+    const base = 10 ** ((meta.db ?? 0) / 20);
+    const loud = (v = 1, d = 0) => (v * base) / (1 + (Math.max(0, d - 4) / (meta.reach ?? 14)) ** 1.3);
+    const g = loud(o.volume, o.distance);
+    if (g < 0.015 * base && !meta.loop) return null;
+    const bus = meta.bus ?? busOf(name);
+    const score = g * 4 ** (meta.priority ?? 1);
+    if (!this.room(name, bus, score, meta.max ?? 4)) return null;
     this.lastAt.set(name, at);
 
     // Never the same take twice in a row.
@@ -100,22 +160,49 @@ export class Mixer {
     this.lastTake.set(name, take);
 
     const { ctx } = this;
-    const src = new AudioBufferSourceNode(ctx, { buffer: takes[take], playbackRate: (o.rate ?? 1) * (0.97 + Math.random() * 0.06) });
-    let end: AudioNode = src.connect(new GainNode(ctx, { gain: g }));
-    if (d > 8) end = end.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: Math.max(900, 16000 * Math.exp(-(d - 8) / 22)), Q: 0.3 }));
-    if (o.pan) end = end.connect(new StereoPannerNode(ctx, { pan: o.pan }));
-    end.connect(name.startsWith("ui.") ? this.ui : this.sfx);
-    this.voices++;
+    const vary = meta.vary ?? 0.03;
+    const src = new AudioBufferSourceNode(ctx, { buffer: takes[take], loop: meta.loop, playbackRate: (o.rate ?? 1) * (1 - vary + Math.random() * vary * 2) });
+    const level = new GainNode(ctx, { gain: g });
+    const spatial = o.distance !== undefined || o.pan !== undefined || meta.loop;
+    const air = spatial ? new BiquadFilterNode(ctx, { type: "lowpass", frequency: dull(o.distance ?? 0), Q: 0.3 }) : null;
+    const pan = spatial ? new StereoPannerNode(ctx, { pan: o.pan ?? 0 }) : null;
+    if (air && pan) src.connect(air).connect(level).connect(pan).connect(this.buses[bus]);
+    else src.connect(level).connect(this.buses[bus]);
+
+    const voice: Playing = {
+      name,
+      bus,
+      score,
+      stop: (fade = 0.05) => {
+        this.playing.delete(voice);
+        level.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+        src.stop(ctx.currentTime + fade * 1.5);
+      },
+    };
+    this.playing.add(voice);
     src.onended = () => {
-      this.voices--;
-      end.disconnect();
+      this.playing.delete(voice);
+      (pan ?? level).disconnect();
     };
     src.start(at);
-    if (o.duck) {
-      const p = this.duckGain.gain;
-      p.cancelScheduledValues(at);
-      p.setTargetAtTime(1 - o.duck, at, 0.012);
-      p.setTargetAtTime(1, at + 0.16, 0.22);
+    if (o.duck) this.duck(o.duck, at);
+    return {
+      stop: voice.stop,
+      move: (m) => {
+        const t = ctx.currentTime;
+        level.gain.setTargetAtTime(loud(m.volume, m.distance), t, 0.05);
+        voice.score = loud(m.volume, m.distance) * 4 ** (meta.priority ?? 1);
+        air?.frequency.setTargetAtTime(dull(m.distance ?? 0), t, 0.05);
+        pan?.pan.setTargetAtTime(m.pan ?? 0, t, 0.05);
+      },
+    };
+  }
+
+  private duck(amount: number, at: number) {
+    for (const { node, depth } of this.beds) {
+      node.gain.cancelScheduledValues(at);
+      node.gain.setTargetAtTime(1 - amount * depth, at, 0.012);
+      node.gain.setTargetAtTime(1, at + 0.16, 0.22);
     }
   }
 }
