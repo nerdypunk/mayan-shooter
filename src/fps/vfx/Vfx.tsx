@@ -77,7 +77,7 @@ export function Vfx() {
     };
     const off = [
       on("hit:world", ({ point, normal }) =>
-        burst(point, normal, 9, 3.4, 0.045, ["#8a6a4c", "#5b4a42", "#2c2422"], 0.4, false),
+        burst(point, normal, 9, 3.4, 0.03, ["#4a3a2c", "#332a25", "#1c1716"], 0.4, false),
       ),
       on("explosion", ({ point, radius }) => {
         burst(point, null, 30, radius * 2.6, 0.06, ["#2b1a14", "#120c0b", "#4a2413"], 0.8, false);

@@ -76,13 +76,13 @@ export function Gore() {
   const [, redraw] = useState(0);
   useEffect(() => {
     bodies.onPool = () => redraw((n) => n + 1);
-    Object.assign(window, { __gore: meter, __dry: DRY });
+    Object.assign(window, { __gore: meter });
     const off = [
       on("weapon:fired", ({ origin, dir }) => {
         shot.origin.copy(origin);
         shot.dir.copy(dir);
       }),
-      on("enemy:spawned", ({ kind }) => void prepare(kind)),
+      on("enemy:spawned", ({ kind }) => prepare(kind).forEach((shape) => bodies.warm(shape))),
       on("explosion", ({ point }) => {
         blast.at.copy(point);
         blast.time = clock.time;
@@ -141,12 +141,12 @@ export function Gore() {
   }, []);
 
   useFrame((_, delta) => {
-    const start = performance.mark("g").startTime;
+    const start = performance.now();
     scraps.begin();
     bodies.begin();
     for (const e of enemies) if (e.state === "dying" && !torn.has(e)) tear(e);
     simulate(delta);
-    meter.ms = performance.mark("g").startTime - start;
+    meter.ms = performance.now() - start;
     meter.live = bodies.live;
     meter.scraps = scraps.count;
     meter.drops = spray.count;

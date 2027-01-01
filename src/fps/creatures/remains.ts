@@ -13,16 +13,26 @@ export function remember(enemy: Enemy, pose: Motion) {
   if (enemy.state !== "dying") poses.set(enemy, pose);
 }
 
-/** Made when the first of its kind arrives, so the first death doesn't stutter. */
-export function prepare(kind: string) {
+function rigOf(kind: string) {
   let rig = rigs.get(kind);
   if (!rig && kind in profiles) rigs.set(kind, (rig = createCreature(kind as Kind)));
   return rig;
 }
 
+/** When the first of a kind arrives: the shapes its blocks are drawn with, near and far. */
+export function prepare(kind: string) {
+  if (rigs.has(kind)) return [];
+  const rig = rigOf(kind);
+  if (!rig) return [];
+  return [0, 40].map((distance) => {
+    rig.update({ state: "idle", time: 0, velocity: 0, facing: Math.PI, distance });
+    return rig.mesh.geometry;
+  });
+}
+
 /** Its blocks as they were last seen and where they go in the world, or null if nothing like it is drawn from blocks. */
 export function layOut(enemy: Enemy): { mesh: InstancedMesh; placement: Matrix4 } | null {
-  const rig = prepare(enemy.def.kind);
+  const rig = rigOf(enemy.def.kind);
   if (!rig) return null;
   const last = poses.get(enemy) ?? { state: "idle", time: 0, velocity: 0, facing: Math.PI };
   // Without the flash of the last hit.

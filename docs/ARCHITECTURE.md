@@ -133,7 +133,15 @@ can pay with a power (`powers.ts`): it lasts until `ActivePower.until` and is li
 - `RenderPipeline.tsx`: draws background, world, then viewmodel. Nothing else renders. Post-processing goes here.
 
 ### Effects: `vfx/`
-Listens to hits, deaths, tracers and explosions. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
+Listens to hits, deaths, tracers and explosions.
+
+`vfx/gore/` is what a death leaves. Creatures stop being drawn when they die; `creatures/remains.ts` keeps their last
+pose and `bodies.ts` cuts it into parts with real physics bodies, whose joints hold or tear by `Damage.cause`: the shotgun
+up close, the launcher, the finisher and the machine gun each break a body their own way. Kinds in `DRY` (`bodies.ts`) are
+only bones: a new skeleton needs its line there. `scraps.ts` is loose meat and bone, `spray.ts` blood in the air, `stains.ts`
+blood on surfaces. All of them are rings with a fixed size: when one is full, the oldest piece goes.
+
+Projectiles look as `PROJECTILE_LOOKS[kind]` says.
 
 ### HUD: `hud/`
 Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`; the

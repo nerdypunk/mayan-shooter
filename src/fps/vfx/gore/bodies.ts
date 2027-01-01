@@ -110,6 +110,11 @@ export class Bodies {
     return pool;
   }
 
+  /** Makes room ahead of time, so the first death doesn't stutter. */
+  warm(shape: BufferGeometry) {
+    this.poolFor(shape);
+  }
+
   get live() {
     let n = 0;
     for (const c of this.corpses) if (c.settledAt < 0) n += c.parts.length;
@@ -157,7 +162,8 @@ export class Bodies {
     }
 
     const busy = this.live;
-    const wanted = dry ? 20 : burst ? 9 : close ? 10 : 8;
+    // A big one breaks into more pieces, not into bigger ones.
+    const wanted = Math.round((dry ? 20 : burst ? 9 : close ? 10 : 8) * Math.min(1.7, Math.max(1, scale * 1.1)));
     const k = Math.min(blocks.length, busy > MAX_LIVE ? 2 : busy > MAX_LIVE / 2 ? Math.ceil(wanted / 2) : wanted);
     let groups = cluster(blocks, heart, k);
     const links = tree(groups);
@@ -209,7 +215,7 @@ export class Bodies {
       }
 
     // The push.
-    const push = burst ? 9 : close ? 6.5 : cause === "jaguar" ? 4.2 : cause === "finisher" ? 5 : cause === "serpiente" ? 2.3 : 1.2;
+    const push = burst ? 9 : close ? 5.6 : cause === "jaguar" ? 4.2 : cause === "finisher" ? 5 : cause === "serpiente" ? 2.3 : 1.2;
     const loose = burst ? 6 : close ? 5 : dry ? 2.6 : cause === "finisher" ? 2.4 : 0.8;
     const weight = Math.min(1, 1.5 / scale);
     for (const p of corpse.parts) {
@@ -221,7 +227,8 @@ export class Bodies {
       else {
         // Hit high, it goes over backwards.
         const high = 0.55 + (0.9 * Math.max(0, p.pos.y - heart.y + 0.5 * scale)) / scale;
-        vel.addScaledVector(dir, push * weight * (close ? 0.5 + near * 0.8 : Math.min(1.4, high)));
+        // Some of it goes far, some drops where it stood.
+        vel.addScaledVector(dir, push * weight * (close ? 0.15 + near * 1.1 * Math.random() : Math.min(1.4, high)));
         vel.addScaledVector(away, loose * weight * (0.4 + Math.random() * 0.9));
         vel.y += close ? 1.2 + Math.random() * 2.4 : dry ? Math.random() * 1.8 : cause === "jaguar" ? 1.3 : 0.3;
       }
@@ -269,7 +276,7 @@ export class Bodies {
         const to = pool.mesh.geometry.getAttribute("finish") as InstancedBufferAttribute;
         lit = finish.getY(b.i) > 0.9;
         // Negative is blood soaked into it.
-        to.setXYZW(at, to.getX(at), lit ? 0.1 : corpse.dry ? Math.min(-0.15, to.getY(at)) : burnt ? -0.2 : -0.45 - Math.random() * 0.4, row, 0);
+        to.setXYZW(at, to.getX(at), lit ? 0.1 : corpse.dry ? Math.min(-0.15, to.getY(at)) : burnt ? -0.2 : -0.25 - Math.random() * 0.4, row, 0);
       }
       const tint = burnt ? 0.16 : lit ? 0.07 : 0.8;
       const src = mesh.instanceColor!;
@@ -310,7 +317,8 @@ export class Bodies {
       if (size.x > size.y && size.x > size.z) q.multiply(tempQ.setFromAxisAngle(v.set(0, 1, 0), Math.PI / 2)), size.set(size.z, size.y, size.x);
       else if (size.y > size.z) q.multiply(tempQ.setFromAxisAngle(v.set(1, 0, 0), Math.PI / 2)), size.set(size.x, size.z, size.y);
       const thick = 0.12 * scale;
-      size.set(Math.max(thick, size.x), Math.max(thick, size.y), size.z);
+      const most = 0.34 * scale;
+      size.set(Math.min(most, Math.max(thick, size.x)), Math.min(most, Math.max(thick, size.y)), Math.min(most * 2, size.z));
       const meat = this.scraps.attach("lump", p, burnt ? CHAR : MEAT, p.row, 1);
       p.stumps.push({ ...meat, local: new Matrix4().compose(at, q, size.multiply(v.set(1.5, 1.7, 0.88))) });
     }
@@ -341,16 +349,16 @@ export class Bodies {
       const out = new Vector3().randomDirection().multiplyScalar(spread);
       if (o.burst) out.add(w.copy(from).sub(d.blast ?? heart).normalize()).setY(Math.abs(out.y) + 0.5);
       else out.add(d.dir).setY(out.y + 0.35);
-      return out.normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.8));
+      return out.normalize().multiplyScalar(speed * (0.12 + Math.random() ** 1.5));
     };
     const around = () => new Vector3().randomDirection().multiplyScalar(0.3 * scale).add(heart);
 
     if (o.dry) {
       // Bones: long ones and ribs on top of its own, splinters, and the old dark stuff that held them.
-      const n = o.close || o.burst ? 9 : 6;
+      const n = o.close || o.burst ? 14 : 9;
       for (let i = 0; i < n; i++) {
-        scraps.throw("rib", around(), fling(heart, o.close || o.burst ? 7 : 3.2, 0.9), (0.24 + Math.random() * 0.14) * scale, o.burst ? CHAR : BONE, 0.25);
-        if (i % 2) scraps.throw("bone", around(), fling(heart, o.close || o.burst ? 8 : 3.5, 0.9), (0.2 + Math.random() * 0.22) * scale, o.burst ? CHAR : BONE, 0.25);
+        scraps.throw("rib", around(), fling(heart, o.close || o.burst ? 6 : 3.2, 0.9), (0.24 + Math.random() * 0.14) * scale, o.burst ? CHAR : BONE, 0.25);
+        if (i % 2) scraps.throw("bone", around(), fling(heart, o.close || o.burst ? 7 : 3.5, 0.9), (0.2 + Math.random() * 0.22) * scale, o.burst ? CHAR : BONE, 0.25);
       }
       for (const b of o.bitten.slice(0, 6)) scraps.throw("bone", b, fling(b, 6, 0.7), 0.12 * scale, BONE, 0.2);
       spray.burst(at, d.dir, 0.7, 10, 4, 0.016, 3, 0.2);
@@ -379,7 +387,7 @@ export class Bodies {
     }
     // What goes straight through it onto whatever stands behind.
     if (!o.burst) {
-      const behind = raycast(at, d.dir, o.close ? 6.5 : 3.5);
+      const behind = raycast(at, d.dir, o.close ? 5.6 : 3.5);
       if (behind && Math.abs(behind.normal.y) < 0.5) stains.add("drip", behind.point, behind.normal, (o.close ? 1.15 : 0.6) * wide, { spread: 7, long: 1.35 });
       else if (behind) stains.add("spray", behind.point, behind.normal, 0.7 * wide, { toward: d.dir, long: 1.9 });
     }
