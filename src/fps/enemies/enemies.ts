@@ -242,7 +242,7 @@ function remove(i: number) {
 /** Kept clear around the player, so a creature never fills the screen from the inside. */
 const PERSONAL_SPACE = 0.7;
 const gap = new Vector3();
-const shove = new Vector3();
+const apart = new Vector3();
 /** Limbs, horns and tails reach past the capsule: this is the room a creature really takes up. */
 const roomOf = (e: Live) => e.def.radius * (e.def.swarm ? 1.35 : 1.6) + 0.15;
 /** How many big ones may stand right next to the player. The others wait their turn in rings further out. */
@@ -260,7 +260,7 @@ function separate(e: Live) {
   const reach = Math.hypot(toX, toZ) || 1;
   const turnWay = e.id % 2 ? 1 : -1;
   let ahead = 0;
-  shove.set(0, 0, 0);
+  apart.set(0, 0, 0);
   for (const o of live) {
     if (o === e || o.state === "dying" || !!o.def.flying !== !!e.def.flying) continue;
     gap.copy(e.pos).sub(o.pos);
@@ -283,7 +283,7 @@ function separate(e: Live) {
       e.vel.z += gap.x * side * into * near * 0.75;
     }
     // The heavy one barely moves; the light one gets out of the way.
-    if (d < min) shove.addScaledVector(gap, (min - d) * 9 * ((2 * o.def.radius) / (e.def.radius + o.def.radius)));
+    if (d < min) apart.addScaledVector(gap, (min - d) * 9 * ((2 * o.def.radius) / (e.def.radius + o.def.radius)));
   }
   if (!e.def.swarm && !e.def.flying && !charging && ahead >= FRONT_ROW) {
     const ring = 5 + 2.4 * Math.floor((ahead - FRONT_ROW) / 5);
@@ -295,10 +295,10 @@ function separate(e: Live) {
         e.vel.x += (-toZ / reach) * turnWay * inward * 0.6;
         e.vel.z += (toX / reach) * turnWay * inward * 0.6;
       }
-      if (reach < ring) shove.add(gap.set(-toX / reach, 0, -toZ / reach).multiplyScalar(Math.min(2.5, (ring - reach) * 1.5)));
+      if (reach < ring) apart.add(gap.set(-toX / reach, 0, -toZ / reach).multiplyScalar(Math.min(2.5, (ring - reach) * 1.5)));
     }
   }
-  e.vel.add(shove.clampLength(0, 7));
+  e.vel.add(apart.clampLength(0, 7));
   gap.copy(e.pos).sub(player.pos).setY(0);
   const d = gap.length();
   const min = e.def.radius + PLAYER_RADIUS + PERSONAL_SPACE;
