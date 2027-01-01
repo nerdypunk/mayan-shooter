@@ -4,7 +4,7 @@ import { emit } from "../core/events";
 import { clock } from "../core/system";
 import { claimAttack } from "./director";
 import { setAction } from "./enemies";
-import { chase, face, look } from "./senses";
+import { breakAway, chase, face, look } from "./senses";
 import { embers, shock } from "./shock";
 import type { EnemyDef } from "./types";
 
@@ -44,6 +44,7 @@ export const caldera: EnemyDef = {
       return setAction(e, "idle");
     }
     if (clock.time < m.restUntil) return;
+    if (breakAway(e, SPEED, 3.5, dt)) return;
     // Point blank as soon as it can; from further off the embers do the reaching.
     const ready = e.grounded && Math.abs(rise) < 3 && (dist < 4 || (dist < 10 && clear && !(clock.time < m.nextAt)));
     if (ready && claimAttack(e, "slam")) return setAction(e, "windup");

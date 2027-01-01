@@ -4,7 +4,7 @@ import { clock } from "../core/system";
 import { hurtPlayer } from "../player/player";
 import { claimAttack } from "./director";
 import { setAction } from "./enemies";
-import { chase, face, look, touching, walk } from "./senses";
+import { breakAway, chase, face, look, touching, walk } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
 const SPEED = 5.5;
@@ -60,6 +60,7 @@ export const escudo: EnemyDef = {
       return setAction(e, "idle");
     }
     if (clock.time < m.restUntil) return;
+    if (breakAway(e, SPEED, TURN, dt)) return;
     if (!clear || dist > 5 || Math.abs(rise) > 2) return chase(e, dist > 18 ? SPEED * 1.6 : SPEED, TURN, dt);
     face(e, dir.x, dir.z, TURN, dt);
     const ahead = -Math.sin(e.yaw) * dir.x - Math.cos(e.yaw) * dir.z;

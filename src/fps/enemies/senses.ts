@@ -85,6 +85,8 @@ function approach(e: Enemy, speed: number) {
 const goal = new Vector3();
 /** Out of sight and no closer for this long: come back elsewhere. */
 const LOST_AFTER = 12;
+/** Below this share of its health, a hurt creature breaks away once. */
+const HURT_ENOUGH = 0.35;
 
 /** Jump onto something `rise` metres higher. */
 function hop(e: Enemy, to: Vector3) {
@@ -128,11 +130,36 @@ export function keepRange(e: Enemy, near: number, far: number, speed: number, dt
   face(e, dir.x, dir.z, 8, dt);
 }
 
+/**
+ * Hurting badly, a creature breaks off: backs away and around for a moment, then comes back.
+ * Returns true while it is doing that. Swarms and giants don't.
+ */
+export function breakAway(e: Enemy, speed: number, turn: number, dt: number) {
+  const m = e.memory;
+  if (e.def.swarm || e.def.rooted) return false;
+  if (!(clock.time < m.fleeUntil) && !(clock.time < m.fleeTried) && e.health < e.def.maxHealth * HURT_ENOUGH && clock.time - e.hurtAt < 0.8) {
+    m.fleeUntil = clock.time + 0.9 + Math.random() * 0.6;
+    m.fleeTried = clock.time + 7;
+    m.fleeSide = e.id % 2 ? 1 : -1;
+  }
+  if (!(clock.time < m.fleeUntil)) return false;
+  const { dir } = seen;
+  const x = -dir.x - dir.z * m.fleeSide * 0.5;
+  const z = -dir.z + dir.x * m.fleeSide * 0.5;
+  if (!walk(e, x, z, speed * 1.05)) {
+    m.fleeUntil = 0;
+    return false;
+  }
+  face(e, x, z, turn, dt);
+  return true;
+}
+
 /** Go to the player: straight if nothing is in the way, else along the flow field. */
 export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   if (e.airborne) return;
   const m = e.memory;
   setAction(e, "move");
+  if (breakAway(e, speed, turn, dt)) return;
   goal.copy(player.pos);
   let way: "walk" | "hop" | null = "walk";
   const straight = Math.abs(seen.rise) < 1.5 && seen.dist < 25 && seen.clear && clearWalk(e.pos, player.pos.x, player.pos.z);
