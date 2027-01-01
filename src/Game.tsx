@@ -9,6 +9,8 @@ import "./fps/core/devtools";
 import { useSession } from "./fps/core/session";
 import { STEP } from "./fps/core/system";
 import { EnemyVisuals } from "./fps/creatures/EnemyVisuals";
+import { SurvivalHud } from "./fps/encounters/SurvivalHud";
+import { SurvivalVisuals } from "./fps/encounters/SurvivalVisuals";
 import { Hud } from "./fps/hud/Hud";
 import { LightingRig } from "./fps/lighting/LightingRig";
 import { RenderPipeline } from "./fps/lighting/RenderPipeline";
@@ -98,6 +100,7 @@ export default function Game() {
           <ArenaVisuals />
           <EnemyVisuals />
           <PickupVisuals />
+          <SurvivalVisuals />
           <Vfx />
           <ViewmodelRig />
           <WorldReady ready={ready} onVisible={() => setVisible(true)} />
@@ -106,6 +109,7 @@ export default function Game() {
         <PerfProbe />
       </Canvas>
       <Hud ready={visible} progress={progress} />
+      <SurvivalHud />
       <GameAudio />
     </>
   );

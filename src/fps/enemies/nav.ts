@@ -394,11 +394,13 @@ function roomy(c: number) {
   return true;
 }
 
-/** A random place in the open, this many steps of walking from the player, that leads to them, or null. */
+/** A random place, in the open or under the player's own roof, this many steps of walking from the player, that leads to them, or null. */
 export function reachablePoint(out: Vector3, min = 12, max = 28) {
   if (!hunt.usable) return null;
+  const indoors = isCovered(player.pos);
   for (let i = 0; i < 300; i++) {
-    const c = cellAt(player.pos.x + (Math.random() * 2 - 1) * max, player.pos.z + (Math.random() * 2 - 1) * max);
+    const column = cellAt(player.pos.x + (Math.random() * 2 - 1) * max, player.pos.z + (Math.random() * 2 - 1) * max);
+    const c = column >= 0 && indoors && heights[column + w * d] !== VOID ? column + w * d : column;
     if (c < 0 || hunt.front.cost[c] < min || hunt.front.cost[c] > max || !roomy(c)) continue;
     return pointOf(c, out);
   }

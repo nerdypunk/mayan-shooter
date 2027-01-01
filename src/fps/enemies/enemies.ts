@@ -95,10 +95,11 @@ export function dismiss(e: Enemy) {
 }
 
 const spot = new Vector3();
-/** Lost for good (fell out, or stuck): arrives again somewhere that leads to the player. */
-export function relocate(e: Enemy) {
+/** Lost (fell out, stuck or left behind): arrives again at `to`, or somewhere that leads to the player. */
+export function relocate(e: Enemy, to?: Vector3) {
   const l = e as Live;
-  if (!reachablePoint(spot)) return;
+  if (to) spot.copy(to);
+  else if (!reachablePoint(spot)) return;
   if (l.def.flying) spot.y += 5;
   l.pos.copy(spot);
   l.prev.copy(spot);
