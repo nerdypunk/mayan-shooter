@@ -2,8 +2,9 @@ import {
   BoxGeometry, Color, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4,
   Object3D, Sphere, Vector3,
 } from "three";
-import { roughness, skin } from "./skin";
-export { bone, shade, pit, gold } from "./skin";
+import { glass, skin } from "./skin";
+export const bone = 0xc7a07b, shade = 0x794b3e, pit = 0x0e0a10, gold = 0x5e4136;
+export const muscle = 0x57151b, clot = 0x270c12, raw = 0x9b1421;
 
 export type Pose = "idle" | "move" | "windup" | "attack" | "hit" | "stagger" | "death";
 export type Motion = {
@@ -27,6 +28,12 @@ const temp = new Object3D();
 const world = new Matrix4();
 const tint = new Color();
 const amber = new Color(0xff9b15), white = new Color(0xfff9ca), red = new Color(0xff3821);
+const viscera = [new Color(clot), new Color(raw), new Color(muscle), new Color(0x390511)];
+const spark = new Color(0xff3e08);
+
+export function twitch(t: number) {
+  return Math.sin(t * 43) * Math.pow(Math.max(0, Math.sin(t * 3.6 + .92 * Math.sin(t * 1.7))), 14);
+}
 
 export function joint(parent: Object3D, x: number, y: number, z: number) {
   const part = new Object3D();
@@ -39,6 +46,7 @@ export class Sculpture {
   root = new Object3D();
   weakPoint!: Object3D;
   secondPoint?: Object3D;
+  vents: { part: Object3D; x: number; y: number; z: number; smoke: boolean; travel: number }[] = [];
   blocks: { part: Object3D; matrix: Matrix4; color: Color; glow: boolean; finish: number; size: number }[] = [];
 
   box(part: Object3D, color: number, x: number, y: number, z: number,
@@ -48,7 +56,34 @@ export class Sculpture {
     temp.scale.set(w, h, d);
     temp.updateMatrix();
     const size = Math.sqrt(Math.max(w * h, w * d, d * h));
-    this.blocks.push({ part, matrix: temp.matrix.clone(), color: new Color(color), glow, finish: roughness(color), size });
+    const finish = color === bone || color === shade ? .63 : color === glass || color === pit ? .18 : color === gold ? .31 : .28;
+    this.blocks.push({ part, matrix: temp.matrix.clone(), color: new Color(color), glow, finish, size });
+  }
+
+  leak(parent: Object3D, x: number, y: number, z: number, travel: number, smoke = false) {
+    for (let i = 0; i < (smoke ? 4 : 2); i++) {
+      const part = joint(parent, x, y, z);
+      this.vents.push({ part, x, y, z, smoke, travel });
+      if (smoke) this.box(part, 0x423334, 0, 0, 0, 1.3, 1.2, 1.6);
+      else this.box(part, raw, 0, 0, 0, .32, 1.4, .31);
+    }
+  }
+
+  exhaust(t: number, distance: number) {
+    for (let i = 0; i < this.vents.length; i++) {
+      const { part, x, y, z, smoke, travel } = this.vents[i];
+      const u = (t * (smoke ? .64 : 1.43) + i * .618) % 1;
+      part.visible = distance < 15;
+      if (smoke) {
+        part.position.set(x + Math.sin(t * 4 + i) * u, y + u * travel, z - 2 * u);
+        part.rotation.set(u, t + i, u * 4);
+        part.scale.setScalar(.38 + u * 1.22);
+        part.userData.dissolve = .63 + .37 * u;
+      } else {
+        part.position.set(x + .26 * Math.sin(i * 13), y - u * u * travel, z + .42 * u);
+        part.scale.set(.78, .52 + u * .82, .78);
+      }
+    }
   }
 }
 
@@ -92,7 +127,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
     const hitAge = state === "hit" ? t : input.hitAge ?? Infinity;
     const run = state === "move" ? Math.min(1, Math.abs(input.velocity) * .45) : 0;
     const stride = t * (6 + Math.min(12, Math.abs(input.velocity)));
-    const breathe = Math.sin(t * 3.1);
+    const breathe = .77 * Math.sin(t * 3.1) + .18 * Math.sin(t * 6.2) + .4 * twitch(t);
     const release = smooth(0, .07, t);
     const load = state === "windup" ? smooth(0, charge * .8, t) : state === "attack" ? 1 - release : 0;
     const strike = state === "attack" ? release * (1 - smooth(.1, .41, t)) : 0;
@@ -103,6 +138,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
     model.root.rotation.y = input.facing;
     animate({ t, stride, run, breathe, load, strike, flinch, stun, phase: input.phase ?? 1,
       exposed: input.exposed, move: input.move });
+    model.exhaust(t, input.distance ?? 0);
     model.root.updateMatrixWorld();
     weakPoint.setFromMatrixPosition(model.weakPoint.matrixWorld);
     if (model.secondPoint) secondPoint.setFromMatrixPosition(model.secondPoint.matrixWorld);
@@ -128,13 +164,14 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
       if (burst || (hitAge < .38 && broken)) {
         const age = burst || hitAge * 2.6;
         const angle = i * 2.39996;
-        const radius = Math.min(age, .68) * (1 + i % 9 * .25) * (burst ? 1 : .48);
+        const radius = (1 - (1 - age) ** 5) * (.23 + i % 11 * .18) * (burst ? 1 : .48);
         const size = 1 - smooth(.32 + (i % 5) * .08, 1, age);
         const v = world.elements;
-        const y = Math.max(.055 * size, v[13] + age * (1 + i % 6 - age * 12));
+        const y = Math.max(.033 * size, v[13] + age * (1 + i % 9 - age * 15));
         temp.position.set(v[12] + radius * Math.sin(angle), y, v[14] + radius * Math.cos(angle));
         temp.rotation.set(y * angle, age * 8, angle);
-        temp.scale.setScalar(size * scale * (.6 + i % 7 * .35) * (burst ? 1 : .46));
+        const fragment = size * scale * (.35 + i % 7 * .31) * (burst ? 1 : .46);
+        temp.scale.set(fragment, fragment * (i % 3 ? 1.38 : 3.1), fragment * .72);
         temp.updateMatrix();
         world.copy(temp.matrix);
       }
@@ -142,13 +179,15 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, capacit
       const index = mesh.count++;
       mesh.setMatrixAt(index, world);
       tint.copy(b.color);
-      if (b.glow) tint.lerp(white, load * .035).multiplyScalar(1.36 + load * 1.36 + strike);
+      if (b.glow) tint.lerp(white, load * .025).multiplyScalar(.89 + load * 1.36 + strike);
+      if (burst && !b.glow && i % 5) tint.copy(i % 13 ? viscera[i % 4] : spark);
       if (stun) tint.lerp(b.glow ? white : amber, pulse * (b.glow ? 1 : .68)).multiplyScalar(1 + pulse);
       if (flinch) tint.lerp(red, flinch * .68);
-      if (flash) tint.lerp(white, flash);
+      if (flash) tint.lerp(white, flash * (state === "death" ? .24 : .74));
       mesh.setColorAt(index, tint);
       const row = (input.probeRow ?? 0) + (world.elements[13] > (input.center ?? 0) ? 1 : 0);
-      finish.setXYZW(index, b.finish, b.glow ? 1.65 : .19, row, (input.fade ?? 0) * (b.glow ? .32 : 1));
+      const fade = Math.max(b.part.userData.dissolve ?? 0, (input.fade ?? 0) * (b.glow ? .32 : 1));
+      finish.setXYZW(index, b.finish, b.glow || (burst && i % 13 === 0) ? 1.42 : .12, row, fade);
     }
   }
   function begin() { mesh.count = 0; }

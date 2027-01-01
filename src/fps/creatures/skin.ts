@@ -64,6 +64,7 @@ skin.onBeforeCompile = shader => {
       vec2 border = min(cells, vTile.zw - cells);
       float wear = 1. - smoothstep(.22, 1.4, min(border.x, border.y));
       float lit = step(.9, vFinish.y);
+      float beast = 1. - step(.15, vFinish.y);
       float ivory = step(.6, vFinish.x);
       float volcanic = 1. - step(.22, vFinish.x);
       float pigment = .42 + texel.r * .72 + (texel.b - .5) * .14;
@@ -71,10 +72,19 @@ skin.onBeforeCompile = shader => {
       diffuseColor.rgb *= mix(vec3(1.), vec3(1.,.82,.61), ivory * texel.b * texel.b);
       diffuseColor.rgb *= mix(pigment, 1., lit * .57);
       diffuseColor.rgb += wear * texel.g * (diffuseColor.rgb * .48 + .032) * (1. - lit);
+      if (beast > .5) {
+        float rind = smoothstep(.44, .88, texel.b + .12 * texel.g);
+        float tear = step(.82, texel.r + .18 * texel.b) * step(.52, texel.g);
+        diffuseColor.rgb *= .53 + .57 * rind;
+        diffuseColor.rgb += (1. - volcanic) * vec3(.038, .001, .002) * tear;
+        diffuseColor.rgb *= 1. - ivory * .51 * step(.64, texel.g);
+      }
       totalEmissiveRadiance = diffuseColor.rgb * vFinish.y;`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       vec3 bevel = vec3(texel.g - .5, texel.r - .67, texel.b - .5);
-      normal = normalize(normal + bevel * (.12 + .11 * volcanic) * (1. - lit));`)
+      normal = normalize(normal + bevel * (.12 + .11 * volcanic + .09 * beast) * (1. - lit));
+      float rim = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.);
+      totalEmissiveRadiance += beast * rim * vec3(.072, .03, .022);`)
     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
       roughnessFactor = clamp(vFinish.x + (texel.g - .5) * .34 + wear * .08, .12, .88);`)
     .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
