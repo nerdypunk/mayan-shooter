@@ -193,15 +193,15 @@ export const rusher: Sculpt = model => {
     // A gallop: both hind legs push, then both front legs catch it, one a little ahead of the other.
     const beat = stride * .92;
     const coil = run * Math.sin(beat + .6) * .2 + load * .34 - strike * .3;
-    body.position.y = 8 + .16 * breathe + run * (.5 * Math.cos(beat - .5) - .6) - load * 2.7 + strike * 1.3 - stun * 2.9;
+    body.position.y = 8 + .16 * breathe + run * (.5 * Math.cos(beat - .5) - .6) - load * 1.9 + strike * 1.3 - stun * 2.9;
     body.position.z = 3.2 * strike - 2 * flinch - 2.3 * load;
     body.rotation.x = .1 * load - .2 * strike - .2 * flinch + .16 * stun + run * .1 * Math.sin(beat);
     body.rotation.z = flinch * .16 + stun * .09 * Math.sin(t * 3.1);
     rump.rotation.x = coil;
     const level = body.rotation.x;
-    neck.rotation.x = .1 - level * .6 + .18 * load - .22 * strike + .34 * stun + .03 * breathe;
+    neck.rotation.x = .1 - level * .6 - .12 * load - .22 * strike + .34 * stun + .03 * breathe;
     neck.rotation.y = .12 * Math.sin(t * 1.3) * (1 - run) + .1 * twitch(t);
-    head.rotation.x = .06 - .32 * load - .1 * strike + .12 * stun;
+    head.rotation.x = .06 - .14 * load - .1 * strike + .12 * stun;
     head.rotation.y = .1 * Math.sin(t * 2.1) * (1 - run) + .16 * twitch(t);
     head.rotation.z = -.09 + .2 * twitch(t + .2) + .4 * flinch + stun * Math.sin(t * 4) * .2;
     jaw.rotation.x = .2 + .05 * breathe + .42 * load + .66 * strike + .14 * twitch(t) + .1 * run + .3 * stun;
