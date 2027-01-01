@@ -3,7 +3,6 @@
 > instructions were removed on purpose.
 
 <p align="center">
-  <img src="../branding/copanquest-logo-square-1024.png" width="220" alt="CopánQuest logo: a stepped Maya pyramid and the CopánQuest wordmark on a dark jade CRT screen">
 </p>
 
 <h1 align="center">CopánQuest</h1>

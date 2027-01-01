@@ -5,14 +5,6 @@ weapons, creatures, models, sounds, interface copy, and the code and assets impo
 CopánQuest — are covered by that licence. These files are third-party and used under their
 own terms:
 
-- src/components/PixelBlast/ — PixelBlast from React Bits, Copyright (c) 2026
-  David Haz, MIT + Commons Clause License Condition v1.0
-  (https://github.com/DavidHDev/react-bits/blob/main/LICENSE.md).
-- public/glyphs/ — Maya day signs from Wikimedia Commons, CC BY-SA 4.0 and
-  CC BY 2.5; authors and links in public/glyphs/LICENSE.txt.
-- public/music/la-muerte-del-bardo.mp3 — Manuel de Adalid y Gamero, performed
-  by the Venetian Trio (Victor, 1914); public domain, digitized by the Library
-  of Congress (National Jukebox).
 - public/terrain/ — derived from the Copernicus DEM GLO-30 (© DLR e.V.
   2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under
   COPERNICUS by the European Union and ESA).

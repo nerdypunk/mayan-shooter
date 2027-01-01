@@ -41,14 +41,7 @@ Run `npm run typecheck` before handing back a change.
   (`src/world/ruinCollider.ts`, `src/voxel/voxelWorld.ts`): change it in one place only.
 - Built voxels are cached in IndexedDB in production builds. Changes to `siteData.ts` invalidate the
   cache by themselves; changes to generation code (`decorate.ts`, `village.ts`, `mesher.ts`) need a
-  bump of `VOXEL_CODE_VERSION` in `src/voxel/voxelStream.ts`.
-- World materials share the uniforms in `src/voxel/material.ts` and ignore three.js lights: light
-  the world through `src/fps/lighting/lights.ts`.
-- Keep draw calls low; check the F3 panel before and after anything that adds geometry. Trees are
-  the costliest voxels.
-
-## Left over from CopánQuest
-
-Not mounted and not to build on: `src/npc/`, `src/vehicle/`, `src/room/`, `src/poi/`, `src/audio/`,
-`src/dev/` except `directorCam.ts`, `src/player/` except `playerState.ts`, most of `src/ui/`, and
-`src/game/` except `time.ts`, `layers.tsx`, `torches.ts` and `gameData.ts`.
+  bump of `VOXEL_CODE_VERSION` in `voxelStream.ts`.
+- World materials are custom shaders that share the uniforms in `src/voxel/material.ts`. They ignore
+  three.js lights: light the world through `src/fps/lighting/lights.ts`.
+- Keep draw calls low; check F3 before and after anything that adds geometry. Trees are the costliest voxels.
