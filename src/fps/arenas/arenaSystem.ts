@@ -7,6 +7,7 @@ import { BARRIER_GROUPS, groundY } from "../core/physics";
 import { phys, type System } from "../core/system";
 import { dropPickup } from "../pickups/pickups";
 import { ARENAS } from "./data";
+import { PLACES } from "./places";
 
 /** The locked arena, or null. */
 export const useArenaLock = create<{ locked: string | null }>(() => ({ locked: null }));
@@ -52,8 +53,8 @@ export const arenaSystem: System = {
     // Not in reset: finding the ground needs the physics to have stepped once (GameLoop's warm-up).
     if (placed) return;
     placed = true;
-    for (const a of ARENAS)
-      for (const p of a.pickups) {
+    for (const place of PLACES)
+      for (const p of place.pickups) {
         const [x, y, z] = p.at;
         dropPickup(p.kind, p.amount, new Vector3(x, groundY(x, z, y) ?? y, z));
       }
