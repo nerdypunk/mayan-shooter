@@ -11,9 +11,9 @@ import { setSettings, useSettings } from "../core/settings";
 import { restart } from "../core/systems";
 import { play } from "../player/input";
 import { GAME_TITLE } from "./brand";
-import { Fret, Icon, Numeral, Struck, Wheel } from "./glyphs";
+import { Icon } from "./glyphs";
 import { framed } from "./mouse";
-import { runTime, survived, timeParts, useHud, useTick, type Screen } from "./state";
+import { runTime, survived, timeParts, useHud, type Screen } from "./state";
 import { CONTROLS, TEXT } from "./text";
 import { xp, xpText } from "./xp";
 
@@ -26,69 +26,16 @@ const again = () => {
 };
 const ownTab = () => location.href.replace(/([?&])hud(=[^&]*)?&?/, "$1").replace(/[?&]$/, "");
 
-/** The name as a struck piece of hot metal: first word large with a blade cut through it, the rest on the bar below. */
+/** The name, set plain: first word large, the rest on one line under it. */
 function Logo() {
   const [head, ...rest] = GAME_TITLE.split(" ");
   const tail = rest.join(" ");
-  const letters = (word: string) => [...word].map((c, i) => <span key={i} style={{ "--i": i } as CSSProperties}>{c === " " ? "\u00a0" : c}</span>);
   return (
-    <h1 className="fps-logo" aria-label={GAME_TITLE} style={{ "--n": Math.max(4, head.length) } as CSSProperties}>
-      <span className="word" aria-hidden>
-        <span className="cut"><b>{letters(head)}</b></span>
-        <i className="glint" />
-      </span>
-      {tail && <em aria-hidden><Fret />{tail}</em>}
+    <h1 className="fps-logo" aria-label={GAME_TITLE}>
+      <span aria-hidden>{head}</span>
+      {tail && <em aria-hidden>{tail}</em>}
     </h1>
   );
-}
-
-const TONES = { ember: ["255,122,31", "255,196,107"], ash: ["215,20,42", "120,100,100"], jade: ["47,224,168", "255,196,107"] };
-interface Spark { x: number; y: number; z: number; p: number; c: number }
-/** Sparks off the braziers: small squares, like everything else in this world. Ash falls; the rest rises. */
-function Embers({ tone }: { tone: keyof typeof TONES }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const sparks = useRef<Spark[]>([]);
-  const time = useRef(0);
-  const drawn = useRef(false);
-  useTick((dt) => {
-    const el = ref.current;
-    const ctx = el?.getContext("2d");
-    if (!el || !ctx) return;
-    const still = useSettings.getState().reducedMotion;
-    if (still && drawn.current) return;
-    const w = Math.round(el.clientWidth / 2);
-    const h = Math.round(el.clientHeight / 2);
-    if (el.width !== w || el.height !== h) {
-      el.width = w;
-      el.height = h;
-    }
-    const list = sparks.current;
-    if (!list.length) for (let i = 0; i < 80; i++) list.push({ x: Math.random(), y: Math.random(), z: 0.25 + Math.random() ** 2 * 0.75, p: Math.random() * 6.3, c: +(Math.random() < 0.3) });
-    time.current += dt;
-    const t = time.current;
-    const dir = tone === "ash" ? 1 : -1;
-    ctx.clearRect(0, 0, w, h);
-    ctx.globalCompositeOperation = "lighter";
-    for (const s of list) {
-      s.y += dir * dt * (0.025 + s.z * 0.075);
-      s.x += dt * (Math.sin(t * 0.7 + s.p) * 0.02 + 0.006) * s.z;
-      if (s.y < -0.05 || s.y > 1.05) {
-        s.y = dir < 0 ? 1.05 : -0.05;
-        s.x = Math.random();
-      }
-      const fade = dir < 0 ? Math.min(1, s.y * 1.6) : Math.min(1, (1 - s.y) * 1.6);
-      const a = fade * (0.55 + 0.45 * Math.sin(t * 5 * s.z + s.p * 3)) * (0.35 + s.z * 0.65);
-      const size = Math.max(1, Math.round(s.z * 2.6 * (w / 640)));
-      const x = Math.round(s.x * w);
-      const y = Math.round(s.y * h);
-      ctx.fillStyle = `rgba(${TONES[tone][s.c]},${(a * 0.1).toFixed(3)})`;
-      ctx.fillRect(x - size, y - size, size * 3, size * 3);
-      ctx.fillStyle = `rgba(${TONES[tone][s.c]},${a.toFixed(3)})`;
-      ctx.fillRect(x, y, size, size);
-    }
-    drawn.current = true;
-  });
-  return <canvas ref={ref} className="fps-embers" aria-hidden />;
 }
 
 function Slider({ label, value, min, max, step, show, onChange }: { label: string; value: number; min: number; max: number; step: number; show: string; onChange: (v: number) => void }) {
@@ -117,7 +64,7 @@ function Choice<T>({ label, hint, value, options, onChange }: { label: string; h
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset>
-      <legend>{title}<Fret /></legend>
+      <legend>{title}</legend>
       {children}
     </fieldset>
   );
@@ -179,7 +126,7 @@ function Lasted() {
     <div className={`fps-lasted ${record ? "record" : ""}`}>
       <p>{l(TEXT.survived)}</p>
       <b>{time}<small>.{tenth}</small></b>
-      {record ? <p className="best"><Fret />{l(TEXT.newBest)}<Fret className="flip" /></p> : best > 0 && <p className="best">{l(TEXT.best)} {bm}.{bd}</p>}
+      {record ? <p className="best">{l(TEXT.newBest)}</p> : best > 0 && <p className="best">{l(TEXT.best)} {bm}.{bd}</p>}
     </div>
   );
 }
@@ -204,7 +151,7 @@ function Tally({ dead }: { dead: boolean }) {
   ];
   return (
     <div className="fps-tally">
-      {!dead && <p><Fret />{l(TEXT.report)}<Fret className="flip" /></p>}
+      {!dead && <p>{l(TEXT.report)}</p>}
       <dl>
         {rows.map(([label, value], i) => (
           <div key={label.en} className={label.en === "XP" ? "xp" : ""} style={{ "--i": i } as CSSProperties}>
@@ -227,9 +174,9 @@ function MouseNotice({ onClose }: { onClose: () => void }) {
         <h2>{l(TEXT.mouseTitle)}</h2>
         <p>{l(TEXT.mouseBody)}</p>
         <nav className="fps-plates">
-          <a className="go" href={ownTab()} target="_blank" rel="noopener"><span>{l(TEXT.ownTab)}<Icon name="out" /></span></a>
-          <button onClick={play}><span>{l(TEXT.mouseRetry)}</span></button>
-          <button onClick={onClose}><span>{l(TEXT.back)}</span></button>
+          <a className="go" href={ownTab()} target="_blank" rel="noopener">{l(TEXT.ownTab)}<Icon name="out" /></a>
+          <button onClick={play}>{l(TEXT.mouseRetry)}</button>
+          <button onClick={onClose}>{l(TEXT.back)}</button>
         </nav>
       </div>
     </div>
@@ -297,8 +244,6 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
   return (
     <main className={`fps-menu ${screen} ${centred ? "centred" : ""} page-${page}`} onKeyDown={keys}>
       <div className="fps-grade" />
-      {screen === "title" && <Wheel />}
-      <Embers tone={screen === "dead" ? "ash" : screen === "won" ? "jade" : "ember"} />
       <div className="fps-lang" role="group" aria-label={l(TEXT.language)}>
         {(["es", "en"] as Lang[]).map((v) => <button key={v} aria-pressed={lang === v} onClick={() => setLang(v)}>{v}</button>)}
       </div>
@@ -310,14 +255,14 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
           <header>
             {screen === "title" && page === "main" ? (
               <>
-                <p className="fps-place"><Fret />{l(TEXT.place)}</p>
+                <p className="fps-place">{l(TEXT.place)}</p>
                 <Logo />
                 <p className="fps-line">{l(TEXT.tagline)}</p>
               </>
             ) : (
               <>
-                <p className="fps-wordmark"><Fret />{GAME_TITLE}<Fret className="flip" /></p>
-                <h1 className="fps-head"><Struck text={l(page === "main" ? head : TEXT[page])} /></h1>
+                <p className="fps-wordmark">{GAME_TITLE}</p>
+                <h1 className="fps-head">{l(page === "main" ? head : TEXT[page])}</h1>
                 {page === "main" && line && <p className="fps-line">{l(line)}</p>}
               </>
             )}
@@ -335,13 +280,12 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
           <nav className={centred || page !== "main" ? "fps-plates" : "fps-list"} inert={!armed}>
             {page === "main" ? (
               items.map(([key, text, act], i) => (
-                <button key={key} className={i === 0 && !loading ? "go" : ""} style={{ "--i": i } as CSSProperties} onClick={act} onMouseEnter={lit}>
-                  <i><Numeral n={i + 1} /></i>
-                  <span>{text}{screen === "dead" && i === 0 && <kbd>R</kbd>}</span>
+                <button key={key} className={i === 0 && !loading ? "go" : ""} onClick={act} onMouseEnter={lit}>
+                  {text}{screen === "dead" && i === 0 && <kbd>R</kbd>}
                 </button>
               ))
             ) : (
-              <button className="go" onClick={() => setPage("main")}><span>{l(TEXT.back)}</span></button>
+              <button className="go" onClick={() => setPage("main")}>{l(TEXT.back)}</button>
             )}
           </nav>
           {IS_TOUCH && screen === "title" && <p className="fps-line">{l(TEXT.desktop)}</p>}
@@ -349,7 +293,7 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
       )}
 
       <footer>
-        {framed && screen === "title" ? <a href={ownTab()} target="_blank" rel="noopener">{l(TEXT.framed)}<Icon name="out" /></a> : <span />}
+        {framed && screen === "title" ? <a href={ownTab()} target="_blank" rel="noopener">{l(TEXT.framed)}</a> : <span />}
         <span>{l(TEXT.hint)}</span>
       </footer>
     </main>
