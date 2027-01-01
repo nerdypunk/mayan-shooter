@@ -44,12 +44,14 @@ const grain = patina();
 skin.onBeforeCompile = shader => {
   shader.uniforms.grain = { value: grain };
   const varyings = `
-    varying vec4 vFinish;
+    flat varying vec4 vFinish;
     varying vec4 vTile;
+    flat varying vec2 vSeed;
   `;
   shader.vertexShader = varyings + "attribute vec4 finish;\n" + shader.vertexShader.replace(
     "#include <begin_vertex>", `#include <begin_vertex>
     vFinish = finish;
+    vSeed = fract(float(gl_InstanceID) * vec2(.2847, .1833));
     vec3 dim = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
     vec2 face = abs(normal.x) > .5 ? dim.zy : abs(normal.y) > .5 ? dim.xz : dim.xy;
     vTile = vec4(uv, max(vec2(3.), floor(face * 86. + .5)));`,
@@ -58,7 +60,7 @@ skin.onBeforeCompile = shader => {
     .replace("#include <color_fragment>", `#include <color_fragment>
       if (vFinish.w > 0. && fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) < vFinish.w) discard;
       vec2 cells = vTile.xy * vTile.zw;
-      vec3 texel = texture2D(grain, cells / 128. + vec2(.73, .47) * vFinish.z).rgb;
+      vec3 texel = texture2D(grain, cells / 128. + vSeed).rgb;
       vec2 border = min(cells, vTile.zw - cells);
       float wear = 1. - smoothstep(.22, 1.4, min(border.x, border.y));
       float lit = step(.9, vFinish.y);
