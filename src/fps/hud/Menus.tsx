@@ -12,7 +12,7 @@ import { play } from "../player/input";
 import { GAME_TITLE } from "./brand";
 import { Fret, Icon, Struck, Wheel } from "./glyphs";
 import { framed } from "./mouse";
-import { runTime, useHud, useTick, type Screen } from "./state";
+import { runTime, survived, timeParts, useHud, useTick, type Screen } from "./state";
 import { CONTROLS, TEXT } from "./text";
 
 type Page = "main" | "settings" | "controls";
@@ -165,22 +165,40 @@ function Controls() {
   );
 }
 
-function Tally() {
+/** The death screen's one question: how long did you last? */
+function Lasted() {
+  const l = useL10n();
+  const best = useHud((s) => s.best);
+  const record = useHud((s) => s.record);
+  const [time, tenth] = timeParts(survived());
+  const [bm, bd] = timeParts(best);
+  return (
+    <div className={`fps-lasted ${record ? "record" : ""}`}>
+      <p>{l(TEXT.survived)}</p>
+      <b>{time}<small>.{tenth}</small></b>
+      {record ? <p className="best"><Fret />{l(TEXT.newBest)}<Fret className="flip" /></p> : best > 0 && <p className="best">{l(TEXT.best)} {bm}.{bd}</p>}
+    </div>
+  );
+}
+
+function Tally({ dead }: { dead: boolean }) {
   const l = useL10n();
   const kills = useView((s) => s.kills);
   const finishers = useHud((s) => s.finishers);
   const cleared = useHud((s) => s.cleared.length);
   const hurt = useHud((s) => s.hurt);
+  const wave = useHud((s) => s.survival?.wave);
   const rows: [L10n, ReactNode][] = [
+    ...(wave !== undefined ? [[TEXT.wave, wave] as [L10n, ReactNode]] : []),
     [TEXT.kills, kills],
     [TEXT.finishers, finishers],
-    [TEXT.arenas, <>{cleared}<small>/{Math.max(ARENAS.length, cleared)}</small></>],
+    ...(wave === undefined ? [[TEXT.arenas, <>{cleared}<small>/{Math.max(ARENAS.length, cleared)}</small></>] as [L10n, ReactNode]] : []),
     [TEXT.damageTaken, Math.round(hurt)],
-    [TEXT.time, runTime()],
+    ...(dead ? [] : [[TEXT.time, runTime()] as [L10n, ReactNode]]),
   ];
   return (
     <div className="fps-tally">
-      <p><Fret />{l(TEXT.report)}<Fret className="flip" /></p>
+      {!dead && <p><Fret />{l(TEXT.report)}<Fret className="flip" /></p>}
       <dl>
         {rows.map(([label, value], i) => (
           <div key={label.en} style={{ "--i": i } as CSSProperties}>
@@ -224,8 +242,8 @@ const ACTIONS: Record<MenuScreen, [L10n, () => void][]> = {
   dead: [[TEXT.retry, again]],
   won: [[TEXT.retry, again], [TEXT.explore, play]],
 };
-/** You die and win with the fire button down: ignore clicks for a moment. */
-const GRACE = 700;
+/** You die and win with the fire button down: ignore clicks for a moment. Short after dying, so the next run starts fast. */
+const GRACE = { dead: 450, won: 700 };
 
 function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean; progress: number }) {
   const l = useL10n();
@@ -240,9 +258,16 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
 
   useEffect(() => {
     if (armed) return;
-    const t = setTimeout(() => setArmed(true), GRACE);
+    const t = setTimeout(() => setArmed(true), GRACE[screen === "won" ? "won" : "dead"]);
     return () => clearTimeout(t);
-  }, [armed]);
+  }, [armed, screen]);
+  // R starts the next run from the death screen, whatever has the focus.
+  useEffect(() => {
+    if (screen !== "dead" || !armed) return;
+    const key = (e: KeyboardEvent) => e.code === "KeyR" && !e.repeat && again();
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [screen, armed]);
   // Enter and the arrows work without touching the mouse: whatever has the focus is the lit one.
   useEffect(() => body.current?.querySelector<HTMLElement>("nav button, nav a")?.focus({ preventScroll: true }), [page, armed, loading, refused]);
   const keys = (e: React.KeyboardEvent) => {
@@ -293,7 +318,8 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
           </header>
           {page === "settings" && <Settings />}
           {page === "controls" && <Controls />}
-          {page === "main" && centred && <Tally />}
+          {page === "main" && screen === "dead" && <Lasted />}
+          {page === "main" && centred && <Tally dead={screen === "dead"} />}
           {loading && page === "main" && (
             <div className="fps-load" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
               <p>{l(TEXT.loading)}<b>{Math.round(progress * 100)}</b></p>
@@ -305,7 +331,7 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
               items.map(([key, text, act], i) => (
                 <button key={key} className={i === 0 && !loading ? "go" : ""} style={{ "--i": i } as CSSProperties} onClick={act} onMouseEnter={lit}>
                   <i>{String(i + 1).padStart(2, "0")}</i>
-                  <span>{text}</span>
+                  <span>{text}{screen === "dead" && i === 0 && <kbd>R</kbd>}</span>
                 </button>
               ))
             ) : (

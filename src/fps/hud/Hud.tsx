@@ -10,6 +10,7 @@ import { ARENAS } from "../arenas/data";
 import { on } from "../core/events";
 import { useView } from "../core/session";
 import { useSettings } from "../core/settings";
+import { clock } from "../core/system";
 import { player } from "../player/player";
 import { WEAPONS } from "../weapons/registry";
 import { BOSSES } from "./bosses";
@@ -18,7 +19,7 @@ import { Crosshair, pop } from "./Crosshair";
 import { Fret, Icon, Numeral, Struck, WeaponMark, type IconName } from "./glyphs";
 import { Menus } from "./Menus";
 import "./mouse";
-import { bossNow, fighting, lab, LOW_HEALTH, unit, useHud, useScreen, useTick } from "./state";
+import { bossNow, fighting, lab, LOW_HEALTH, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
 import { ARENA_NAMES, PICKUP_TEXT, TEXT } from "./text";
 import { hudWeapon } from "./weapons";
 import "./fonts/fonts.css";
@@ -51,8 +52,9 @@ function Vitals() {
   const num = useRef<HTMLElement>(null);
   const was = useRef(health);
   useEffect(() => {
-    const up = health > was.current;
-    if (health !== was.current) pop(num.current, [{ scale: up ? 1.12 : 1.22, color: up ? "#8dffd6" : "#ff2038" }, { scale: 1 }], up ? 420 : 300);
+    // Healing swells green. A hit splits the number like a struck screen.
+    if (health > was.current) pop(num.current, [{ scale: 1.12, color: "#8dffd6" }, { scale: 1 }], 420);
+    if (health < was.current) pop(num.current, [{ scale: 1.3, color: "#ff2038", textShadow: "-0.09em 0 #ff2038, 0.09em 0 #2fe0ff", translate: "-0.04em 0.03em" }, { scale: 0.96, color: "#fff", textShadow: "0.05em 0 #ff2038, -0.05em 0 #2fe0ff", translate: "0.03em 0", offset: 0.35 }, { scale: 1 }], 340);
     was.current = health;
   }, [health]);
   return (
@@ -170,6 +172,7 @@ function Tracker() {
   const cleared = useHud((s) => s.cleared);
   const arrow = useRef<HTMLElement>(null);
   const metres = useRef<HTMLElement>(null);
+  const survival = useHud((s) => !!s.survival);
   const next = ARENAS.find((a) => !cleared.includes(a.id));
   const shown = useRef("");
   useTick(() => {
@@ -182,6 +185,7 @@ function Tracker() {
     const text = `${Math.round(Math.hypot(x, z))} m`;
     if (text !== shown.current) metres.current.textContent = shown.current = text;
   });
+  if (survival) return <Survival />;
   if (arena) {
     return (
       <div className="fps-tracker fight">
@@ -204,6 +208,156 @@ function Tracker() {
       <span className="name">{l(next.name)}</span>
       <span className="left"><b ref={metres} /></span>
     </div>
+  );
+}
+
+/** Survival: the time you have lasted is the number that matters. Wave on one side, kills on the other. */
+function Survival() {
+  const l = useL10n();
+  const wave = useHud((s) => s.survival?.wave ?? 0);
+  const best = useHud((s) => s.best);
+  const kills = useView((s) => s.kills);
+  const main = useRef<HTMLElement>(null);
+  const tenth = useRef<HTMLElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const shown = useRef({ main: "", tenth: "", ahead: false });
+  const killNum = useRef<HTMLElement>(null);
+  const was = useRef(kills);
+  useEffect(() => {
+    if (kills > was.current) pop(killNum.current, [{ scale: 1.5, color: "#ff2a3c" }, { scale: 1 }], 260);
+    was.current = kills;
+  }, [kills]);
+  useTick(() => {
+    const t = survived();
+    const [m, d] = timeParts(t);
+    const s = shown.current;
+    if (m !== s.main && main.current) main.current.textContent = s.main = m;
+    if (d !== s.tenth && tenth.current) tenth.current.textContent = s.tenth = d;
+    const ahead = best > 0 && t > best;
+    if (ahead !== s.ahead) box.current?.classList.toggle("ahead", (s.ahead = ahead));
+  });
+  const [bm, bd] = timeParts(best);
+  return (
+    <div ref={box} className="fps-survival">
+      <span className="side wave"><em>{l(TEXT.wave)}</em><Numeral n={wave} /><b>{wave}</b></span>
+      <span className="clock">
+        <b><span ref={main} /><small>.<span ref={tenth} /></small></b>
+        <i>{best > 0 ? <>{l(TEXT.best)} {bm}.{bd}</> : l(TEXT.time)}<u>{l(TEXT.newBest)}</u></i>
+      </span>
+      <span className="side kills"><b ref={killNum}>{kills}</b><em>{l(TEXT.kills)}</em></span>
+    </div>
+  );
+}
+
+/**
+ * Leads to the objective: a marker pinned to the place in the world while it is in view, and sliding along the edge
+ * of the screen, pointing, when it is not. Distance always; height when the climb is worth knowing about.
+ */
+function Goal() {
+  const l = useL10n();
+  const goal = useHud((s) => s.survival?.objective ?? null);
+  const box = useRef<HTMLDivElement>(null);
+  const dist = useRef<HTMLElement>(null);
+  const rise = useRef<HTMLElement>(null);
+  const shown = useRef({ dist: "", rise: "", off: false, up: 0 });
+  const say = useRef(l);
+  say.current = l;
+  useTick(() => {
+    const el = box.current;
+    if (!goal || !el) return;
+    const dx = goal.pos.x - player.eye.x;
+    const dy = goal.pos.y - player.eye.y;
+    const dz = goal.pos.z - player.eye.z;
+    const sy = Math.sin(player.yaw);
+    const cy = Math.cos(player.yaw);
+    const sp = Math.sin(player.pitch);
+    const cp = Math.cos(player.pitch);
+    const side = dx * cy - dz * sy;
+    const ahead = -dx * sy - dz * cy;
+    const depth = ahead * cp + dy * sp;
+    const up = dy * cp - ahead * sp;
+    const w = innerWidth;
+    const ht = innerHeight;
+    const u = Math.min(w / 1280, ht / 720);
+    const f = 1 / Math.tan((useSettings.getState().fov * Math.PI) / 360);
+    let x = 0;
+    let y = 0;
+    const mx = w / 2 - 70 * u;
+    const my = ht / 2 - 96 * u;
+    let off = depth < 0.5;
+    if (!off) {
+      x = ((side / depth) * f * ht) / 2;
+      y = ((-up / depth) * f * ht) / 2;
+      off = Math.abs(x) > mx || Math.abs(y) > my;
+    }
+    let turn = 0;
+    if (off) {
+      // Behind or out of view: slide along the edge, on the side to turn to.
+      let vx = side;
+      let vy = -up;
+      if (depth < 0.5 && Math.abs(vx) < 1e-3 && Math.abs(vy) < 1e-3) vx = 1;
+      const k = Math.min(mx / Math.max(1e-3, Math.abs(vx)), my / Math.max(1e-3, Math.abs(vy)));
+      x = vx * k;
+      y = vy * k;
+      turn = Math.atan2(vx, -vy);
+    }
+    el.style.transform = `translate3d(${(w / 2 + x).toFixed(1)}px,${(ht / 2 + y).toFixed(1)}px,0)`;
+    const s = shown.current;
+    if (off !== s.off) el.classList.toggle("off", (s.off = off));
+    if (off) el.style.setProperty("--turn", `${turn.toFixed(2)}rad`);
+    // Near the sight it steps back, so it never hides what you are shooting at.
+    el.style.opacity = !off && Math.hypot(x, y) < 90 * u ? "0.45" : "1";
+    const metres = `${Math.round(Math.hypot(dx, dy, dz))} m`;
+    if (metres !== s.dist && dist.current) dist.current.textContent = s.dist = metres;
+    const climb = Math.abs(dy) > 2.5 ? Math.round(dy) : 0;
+    if (climb !== s.up && rise.current) {
+      s.up = climb;
+      rise.current.textContent = climb ? `${Math.abs(climb)} m ${say.current(climb > 0 ? TEXT.above : TEXT.below)}` : "";
+      rise.current.className = climb > 0 ? "up" : climb < 0 ? "down" : "";
+    }
+  });
+  if (!goal) return null;
+  return (
+    <div ref={box} className="fps-goal">
+      <i className="pin" />
+      <i className="way" />
+      <p>
+        <span>{l(goal.label)}</span>
+        <b ref={dist} />
+        <em ref={rise} />
+      </p>
+    </div>
+  );
+}
+
+/** Power-ups in effect, each draining its own blade. */
+function Powers() {
+  const l = useL10n();
+  const list = useHud((s) => s.survival?.powerups);
+  const rows = useRef<(HTMLLIElement | null)[]>([]);
+  useTick(() => {
+    list?.forEach((p, i) => {
+      const el = rows.current[i];
+      if (!el) return;
+      const left = Math.max(0, p.until - (lab.time ?? clock.time));
+      el.style.setProperty("--v", Math.min(1, left / p.duration).toFixed(3));
+      const text = left.toFixed(left < 10 ? 1 : 0);
+      const num = el.lastElementChild!;
+      if (num.textContent !== text) num.textContent = text;
+      el.classList.toggle("ending", left < 3);
+    });
+  });
+  if (!list?.length) return null;
+  return (
+    <ul className="fps-powers">
+      {list.map((p, i) => (
+        <li key={p.id} ref={(el) => void (rows.current[i] = el)} className={p.id}>
+          <Icon name="tool" />
+          <span>{l(p.name)}</span>
+          <b />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -354,11 +508,16 @@ function Damage() {
   const hurts = useRef<(Hurt | null)[]>(WEDGES.map(() => null));
   const low = useView((s) => s.health > 0 && s.health <= LOW_HEALTH);
 
+  const sides = useRef<(HTMLDivElement | null)[]>([]);
   useEffect(
     () =>
       on("player:hurt", ({ from, amount }) => {
         pop(edge.current, [{ opacity: Math.min(1, 0.5 + amount * 0.02) }, { opacity: 0 }], 520, "ease-out");
         if (!from) return;
+        // The side of the glass the blow came through tears open for a moment.
+        const a = Math.atan2(Math.sin(player.yaw - bearing(from)), Math.cos(player.yaw - bearing(from)));
+        const side = Math.abs(a) < 0.79 ? 0 : Math.abs(a) > 2.36 ? 2 : a > 0 ? 1 : 3;
+        pop(sides.current[side], [{ opacity: Math.min(1, 0.55 + amount * 0.025), scale: 1.08 }, { opacity: 0, scale: 1 }], 480, "ease-out");
         const list = hurts.current;
         // The same attacker keeps its arc; otherwise take a free one, or the oldest.
         const near = (h: Hurt | null) => !!h && Math.abs(Math.sin((bearing(h.from) - bearing(from)) / 2)) < 0.15;
@@ -384,6 +543,8 @@ function Damage() {
     <>
       <div ref={edge} className="fps-edge" />
       {low && <div className="fps-edge low" />}
+      {low && <div className="fps-cracks" />}
+      {["t", "r", "b", "l"].map((s, i) => <div key={s} ref={(el) => void (sides.current[i] = el)} className={`fps-torn ${s}`} />)}
       {WEDGES.map((i) => (
         <div key={i} ref={(el) => void (wedges.current[i] = el)} className="fps-from">
           <svg viewBox="-110 -200 220 80">
@@ -462,6 +623,8 @@ function Fight({ live }: { live: boolean }) {
   return (
     <div className={`fps-fight ${live ? "" : "away"}`}>
       <Pickups />
+      <Goal />
+      <Powers />
       <div ref={sway.top} className="fps-top">
         <Tracker />
         <Boss />

@@ -74,6 +74,12 @@ export const TEXT = {
     "To aim, the game has to capture the mouse, and the page around it doesn't allow that. Open it in its own tab and it plays as it should.",
   ),
   mouseRetry: t("Probar de nuevo aquí", "Try again here"),
+  survived: t("Aguantaste", "You lasted"),
+  best: t("Mejor", "Best"),
+  newBest: t("Nuevo récord", "New best"),
+  goal: t("Objetivo", "Objective"),
+  above: t("arriba", "up"),
+  below: t("abajo", "down"),
   framed: t("¿El mouse no responde? Abrí el juego en su propia pestaña", "Mouse not responding? Open the game in its own tab"),
 };
 

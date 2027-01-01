@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import "./events";
-import { on } from "../core/events";
+import { on, type GameEvents } from "../core/events";
 import { useSession, type Phase } from "../core/session";
 import { clock } from "../core/system";
 import { enemies } from "../enemies/enemies";
@@ -27,8 +27,21 @@ interface HudState {
   mouseRefused: boolean;
   /** Set by the HUD lab to show a screen without the game being in that phase. */
   screen: Screen | null;
+  /** Survival mode, once its director has spoken. */
+  survival: GameEvents["survival:state"] | null;
+  /** Longest run on this device, in seconds, and whether the run that just ended beat it. */
+  best: number;
+  record: boolean;
 }
-export const useHud = create<HudState>(() => ({ tool: null, finishers: 0, cleared: [], hurt: 0, mouseRefused: false, screen: null }));
+const BEST = "mayan-shooter-best";
+const savedBest = () => {
+  try {
+    return Number(localStorage.getItem(BEST)) || 0;
+  } catch {
+    return 0;
+  }
+};
+export const useHud = create<HudState>(() => ({ tool: null, finishers: 0, cleared: [], hurt: 0, mouseRefused: false, screen: null, survival: null, best: savedBest(), record: false }));
 
 /** The screen to draw: the game's phase, unless the lab asked for another. */
 export const useScreen = (): Screen => {
@@ -48,7 +61,17 @@ on("enemy:died", ({ cause }) => {
 });
 on("arena:cleared", ({ arena }) => useHud.setState((s) => ({ cleared: s.cleared.includes(arena) ? s.cleared : [...s.cleared, arena] })));
 on("player:hurt", ({ amount }) => useHud.setState((s) => ({ hurt: s.hurt + amount })));
-on("session:reset", () => useHud.setState({ finishers: 0, cleared: [], hurt: 0 }));
+on("session:reset", () => useHud.setState({ finishers: 0, cleared: [], hurt: 0, record: false }));
+on("survival:state", (survival) => useHud.setState({ survival: { ...survival, powerups: survival.powerups.map((p) => ({ ...p })) } }));
+on("player:died", () => {
+  if (clock.time <= useHud.getState().best) return;
+  useHud.setState({ best: clock.time, record: true });
+  try {
+    localStorage.setItem(BEST, clock.time.toFixed(1));
+  } catch {
+    /* private mode */
+  }
+});
 
 let told: number | null | undefined;
 on("finisher:target", ({ enemy }) => void (told = enemy));
@@ -59,6 +82,8 @@ export const lab = {
   finish: false,
   /** Timed pieces stay up and pops stop part-way, so a still picture can be taken. */
   hold: false,
+  /** Stands in for the run's clock. */
+  time: null as number | null,
   boss: null as { kind: string; health: number; max: number } | null,
 };
 
@@ -91,10 +116,15 @@ export function bossNow() {
   return null;
 }
 
-export const runTime = () => {
-  const s = Math.floor(clock.time);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+/** "4:37" and the tenth after it. */
+export const timeParts = (seconds: number): [string, string] => {
+  const t = Math.max(0, Math.floor(seconds * 10));
+  const s = Math.floor(t / 10);
+  return [`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, String(t % 10)];
 };
+export const runTime = () => timeParts(lab.time ?? clock.time)[0];
+/** Seconds survived this run. */
+export const survived = () => lab.time ?? clock.time;
 
 /** One HUD pixel: the layout is drawn for 1280×720 and scales with the window. */
 export const unit = () => Math.min(innerWidth / 1280, innerHeight / 720);

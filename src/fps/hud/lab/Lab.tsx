@@ -3,6 +3,7 @@
 //   ?hud=fight,hurt,boss      start with those scenes applied, in order
 //   &bg=target|dark|fire      draw over the approved concept image, black, or flat firelight instead of the game
 //   &hold                     banners, toasts and marks stay up instead of fading (for still pictures)
+//   &lang=es|en  &bare        pick the language; start with the panel folded away (Shift+H opens it)
 // Nothing here ships to players: this file is only downloaded when ?hud is there.
 import { useEffect, useState } from "react";
 import { Vector3 } from "three";
@@ -17,11 +18,17 @@ import "./lab.css";
 
 const params = new URLSearchParams(location.search);
 lab.hold = params.has("hold");
+const asLang = params.get("lang");
+if (asLang === "es" || asLang === "en") useGame.getState().setLang(asLang);
 
 /** A point `metres` away at `deg` clockwise from where the player looks. */
 const around = (deg: number, metres = 8) => {
   const a = player.yaw - (deg * Math.PI) / 180;
   return new Vector3(player.pos.x - Math.sin(a) * metres, player.pos.y, player.pos.z - Math.cos(a) * metres);
+};
+const goalAt = (deg: number, metres: number, up: number) => {
+  const p = around(deg, metres);
+  return { x: p.x, y: player.eye.y + up, z: p.z };
 };
 const P = new Vector3();
 const N = new Vector3(0, 1, 0);
@@ -32,6 +39,8 @@ function fight() {
   screen("hud");
   lab.finish = false;
   lab.boss = null;
+  // Empty first, so the HUD doesn't take the three weapons for a new find.
+  setView({ weapons: [] });
   setView({ health: 100, maxHealth: 100, armor: 50, maxArmor: 100, weapon: "jaguar", weapons: ["jaguar", "serpiente", "eclipse"], ammo: { jaguar: 24, serpiente: 212, eclipse: 6 }, kills: 37, arena: { id: "great-plaza", wave: 3, waves: 6, remaining: 12 } });
   useHud.setState({ tool: { charges: 0, max: 2, progress: 0.62 }, finishers: 9, cleared: ["great-plaza"], hurt: 214 });
 }
@@ -86,6 +95,26 @@ const GROUPS: [string, Record<string, Action>][] = [
     finisher: () => ((lab.finish = false), emit("enemy:died", { enemy: 1, kind: "ascua", pos: P, cause: "finisher" })),
     "tool-charging": () => emit("tool:charge", { charges: 0, max: 2, progress: 0.35 }),
     "tool-ready": () => emit("tool:charge", { charges: 2, max: 2, progress: 0 }),
+  }],
+  ["Survival", {
+    survival: () => {
+      fight();
+      setView({ arena: null, kills: 214 });
+      lab.time = 277.4;
+      emit("survival:state", {
+        wave: 9,
+        objective: { pos: goalAt(-28, 46, 14), label: { es: "Munición en la Acrópolis", en: "Ammo on the Acropolis" }, kind: "ammo" },
+        powerups: [
+          { id: "fury", name: { es: "Furia", en: "Fury" }, until: 277.4 + 11.2, duration: 15 },
+          { id: "haste", name: { es: "Prisa", en: "Haste" }, until: 277.4 + 2.1, duration: 10 },
+        ],
+      });
+    },
+    "goal-behind": () => emit("survival:state", { ...useHud.getState().survival!, objective: { pos: goalAt(150, 60, -6), label: { es: "Rosalila", en: "Rosalila" } } }),
+    "goal-near": () => emit("survival:state", { ...useHud.getState().survival!, objective: { pos: goalAt(8, 12, 1), label: { es: "Armadura", en: "Armor" } } }),
+    "record-run": () => useHud.setState({ best: 251.3, record: true }),
+    "best-was": () => useHud.setState({ best: 372.8, record: false }),
+    "arena-mode": () => (useHud.setState({ survival: null }), void (lab.time = null)),
   }],
   ["Arena", {
     lock: () => (setView({ arena: { id: "great-plaza", wave: 1, waves: 6, remaining: 8 } }), emit("arena:locked", { arena: "great-plaza" })),
