@@ -37,9 +37,3 @@ synthesized in `src/fps/audio/`.
 - World materials are custom shaders that share the uniforms in `src/voxel/material.ts`. They ignore
   three.js lights: light the world through `src/fps/lighting/lights.ts`.
 - Keep draw calls low; check F3 before and after anything that adds geometry. Trees are the costliest voxels.
-
-## Left over from CopánQuest
-
-Not mounted, kept only until someone decides to delete them: `src/npc/`, `src/vehicle/`, `src/room/`,
-`src/poi/`, `src/dev/` except `directorCam.ts`, `src/audio/`, `src/player/` except `playerState.ts`, most of `src/ui/`, and
-`src/game/` except `time.ts`, `layers.tsx`, `torches.ts` and `gameData.ts`. Don't build on them.
