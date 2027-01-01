@@ -3,6 +3,7 @@ from acoustics import (
     RATE,
     add,
     air,
+    band,
     blank,
     bolt,
     burst,
@@ -11,9 +12,11 @@ from acoustics import (
     grit,
     phase,
     piston,
+    rng,
     room,
     shape,
     strike,
+    tau,
     throat,
     u,
     wander,
@@ -34,6 +37,7 @@ LEVELS = {
     "ambient.fire": -29,
     "ambient.wind": -35,
     "ambient.night": -32,
+    "ambient.thunder": -15,
 }
 
 
@@ -85,7 +89,34 @@ def night(t):
     return x
 
 
+def thunder():
+    """A bolt about a kilometre away: every stretch of its channel arrives at its own time, then the valley answers."""
+    out = blank(9.5)
+    claps = np.sort(np.r_[0.05, 0.05 + np.cumsum(u(0.25, 1.15, 5))])
+    weight = u(0.35, 1, 6) * np.exp(-claps / 2.6)
+    weight[int(u(0, 3))] = 1.25
+    for at, w in zip(claps, weight):
+        # Bent pieces of the channel that face the listener arrive together: the clap inside the roll.
+        for _ in range(int(u(16, 30))):
+            f = np.exp(u(np.log(34), np.log(95)))
+            s = clock(5 / f)
+            wave = np.sin(tau * f * s) * np.exp(-s * f * 0.9) * -np.expm1(-s * f * 5)
+            add(out, at + abs(rng.normal(0, 0.16)), wave, w * u(0.25, 1))
+        s = clock(1.5)
+        tear = air(s, 90, 420) + 0.24 * air(s, 420, 1500) * np.exp(-s / 0.14)
+        add(out, at, tear * np.clip(0.6 + 0.4 * wander(s, 19), 0.05, 1.5) * env(s, 0.035, u(0.16, 0.34)), 0.5 * w)
+    t = clock(9.5)
+    swell = np.clip(0.55 + 0.42 * wander(t, 2.3), 0.06, 1.5) * np.clip(0.8 + 0.3 * wander(t, 11), 0.2, 1.5)
+    roll = air(t, 31, 92) + 0.62 * air(t, 75, 240) + 0.16 * air(t, 240, 620) * np.exp(-t / 1.4)
+    add(out, 0, roll * swell * env(t, 0.22, 2.1), 0.85)
+    for delay, loss in [(0.61, 0.42), (1.37, 0.3), (2.2, 0.2)]:
+        add(out, delay * u(0.85, 1.15), band(out, 30, 260)[: -RATE * 3], loss)
+    return out * np.clip((9.5 - t) / 3, 0, 1) ** 1.6
+
+
 def ambience(action):
+    if action == "thunder":
+        return thunder()
     seconds = {"fire": 7, "wind": 10, "night": 14}[action]
     t = clock(seconds + 1)
     return {"fire": fire, "wind": wind, "night": night}[action](t)

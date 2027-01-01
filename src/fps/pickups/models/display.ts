@@ -1,5 +1,5 @@
 import { type Camera, Frustum, Matrix4, Sphere, Vector3 } from "three";
-import { Batch, bone, gold, honey, mint } from "./batch";
+import { Batch, honey, mint } from "./batch";
 import { armor, belt, captive, heart, shells } from "./supplies";
 import { hourglass, jaguar, sacrifice, singularity, thorns } from "./relics";
 
@@ -88,8 +88,8 @@ export class PickupDisplay {
         const f = (t * (.39 + .08 * (i % 3)) + i * .372) % 1;
         const angle = i * 2.4 + f * 1.5;
         const r = 3.61 + i % 5;
-        const w = .08 + .24 * Math.sin(f * Math.PI);
-        m.box(color, Math.sin(angle) * r, 1 + f * 22, Math.cos(angle) * r, w, w * 2.3, w, .24, 0, 0, 3.5);
+        const w = .1 + .2 * ((i * .37) % 1);
+        m.ember(color, Math.sin(angle) * r, 1 + f * 22, Math.cos(angle) * r, w, 2.6 * Math.sin(f * Math.PI), (i * .29) % 1, 0, w * 2, 0);
       }
     }
     for (let i = this.bursts.length - 1; i >= 0; i--) {
@@ -104,9 +104,10 @@ export class PickupDisplay {
         const angle = j * 2.39996;
         const r = (1 - (1 - f) ** 4) * (7 + (j % 9) * 2);
         const y = Math.max(.12, 9 + f * (13 + j % 13 * 3 - 49 * f));
-        const w = (.42 + j % 5 * .24) * (1 - f);
-        m.box(j % 4 ? b.color : j % 8 ? bone : gold, r * Math.cos(angle), y, r * Math.sin(angle),
-          w, w * (1 + j % 4), w, angle + f * 7, f * 11, angle, j % 4 ? 3 : 0);
+        const w = (.16 + j % 5 * .07) * (1 - f * .6);
+        const fast = 2.6 * (1 - f) ** 3;
+        m.ember(j % 4 ? b.color : 0xff6a1c, r * Math.cos(angle), y, r * Math.sin(angle), w, 3.4 * (1 - f) ** 1.5, (j * .13) % 1,
+          fast * Math.cos(angle), 1.3 * (.27 + j % 13 * .06 - 2 * f), fast * Math.sin(angle));
       }
     }
     m.end();

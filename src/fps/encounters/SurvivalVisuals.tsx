@@ -37,7 +37,9 @@ const beamMaterial = () =>
       void main() {
         float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
         float core = smoothstep(0.55, 1.0, across);
-        float steps = 0.75 + 0.25 * step(0.5, fract(vUv.y * 60.0 - time * 1.5));
+        // Dust and heat climbing it.
+        float y = vUv.y * 60.0 - time * 1.1;
+        float steps = 0.8 + 0.12 * sin(y * 2.3 + sin(y * 0.7 + vUv.x * 5.0) * 2.0) + 0.08 * sin(y * 5.9 + vUv.x * 9.0);
         float fade = pow(1.0 - vUv.y, 1.4);
         gl_FragColor = vec4(mix(color, vec3(1.0), core * 0.5), (across * across * 0.35 + core * 0.55) * steps * fade);
       }`,
@@ -112,15 +114,15 @@ function BlackSun() {
   return (
     <group ref={ref}>
       <mesh>
-        <icosahedronGeometry args={[1.5, 1]} />
+        <icosahedronGeometry args={[1.5, 4]} />
         <meshBasicMaterial color="#050205" />
       </mesh>
       <mesh ref={ring}>
-        <torusGeometry args={[2.3, 0.16, 4, 20]} />
+        <torusGeometry args={[2.3, 0.14, 10, 72]} />
         <meshBasicMaterial color={[3, 0.5, 0.25]} />
       </mesh>
       <mesh rotation-x={1.3}>
-        <torusGeometry args={[3, 0.09, 4, 24]} />
+        <torusGeometry args={[3, 0.08, 10, 84]} />
         <meshBasicMaterial color={[2.4, 1.1, 0.3]} />
       </mesh>
     </group>

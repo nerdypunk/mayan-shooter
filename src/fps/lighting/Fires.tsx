@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { shared } from "../../voxel/material";
+import { createFlames } from "./flames";
 
 export type FireSite = [number, number, number, ("jade" | "torch")?];
 const sites: FireSite[] = [
@@ -132,79 +133,23 @@ function stands(fixtures: Fixtures) {
   return mesh;
 }
 
-function flames(fixtures: Fixtures) {
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: { time: shared.time },
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 tint;
-      varying float seed;
-      void main(){
-        vUv=uv;
-        tint=instanceColor;
-        seed=float(gl_InstanceID);
-        vec4 p=viewMatrix*instanceMatrix[3];
-        p.xy+=position.xy*instanceMatrix[0].x;
-        gl_Position=projectionMatrix*p;
-      }
-    `,
-    fragmentShader: `
-      varying vec2 vUv;
-      varying vec3 tint;
-      varying float seed;
-      uniform float time;
-      float hash(float p){return fract(sin(p*541.37)*345.91);}
-      void main(){
-        vec2 uv = (vUv-.5)*5.;
-        float t=floor(time*15.)/15.+seed;
-        vec2 p=floor(uv*25.)/25.;
-        float h=p.y+.19;
-        float halo = max(0.,1.-length(uv-vec2(0.,.24))*.43);
-        float s = sin(t*9.+p.y*6.);
-        float width = abs(p.x+.092*h*s+.027*sin(t*17.+p.y*8.));
-        float fire = h*.94+width*2.62-.071*s-.124*sin(t*11.+p.x*29.);
-        vec3 col=tint*pow(halo,4.)*.28;
-        float noise=hash(dot(p,vec2(11.,47.))+floor(t*14.));
-        fire+=.36*(noise-.5);
-        if(h>=-.02 && fire<.94) col+=tint*(.74+5.*(1.-fire))+mix(vec3(7.,4.,1.6),vec3(1.,6.,5.),step(tint.r,tint.g))*(1.-smoothstep(.21,.68,fire));
-        float k=floor(uv.x*36.);
-        float y=fract(hash(k+seed)*15.+t*.64)*1.88;
-        if(abs(uv.y-y)<.019 && abs(uv.x)<.43 && y>.27 && hash(k+seed)>.47) col+=tint*2.1;
-        gl_FragColor=vec4(col,1.);
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, fixtures.length);
-  fixtures.forEach(({ position, color, torch }, i) => {
-    const s = torch ? 3.4 : 5;
-    mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(s, s, s).setPosition(position));
-    mesh.setColorAt(i, color);
-  });
-  return mesh;
-}
-
 export function Fires({ low, locations = sites }: { low: boolean; locations?: FireSite[] }) {
   const fixtures = useMemo(() => place(locations), [locations]);
   const bases = useMemo(() => stands(fixtures), [fixtures]);
-  const fire = useMemo(() => flames(fixtures), [fixtures]);
+  const fire = useMemo(() => createFlames(fixtures, low), [fixtures, low]);
   const pool = useMemo(() => Array.from({ length: low ? 0 : 2 }, () => new THREE.PointLight(0xffffff, 0, 10)), [low]);
+  useLayoutEffect(() => () => fire.dispose(), [fire]);
   useLayoutEffect(() => {
     const volume = fireVolume(fixtures);
     shared.fireVolume.value = volume;
     return () => {
       shared.fireVolume.value = null;
       volume.dispose();
-      for (const m of [bases, fire]) {
-        m.dispose();
-        m.geometry.dispose();
-        m.material.dispose();
-      }
+      bases.dispose();
+      bases.geometry.dispose();
+      bases.material.dispose();
     };
-  }, [bases, fire, fixtures]);
+  }, [bases, fixtures]);
   const nearby = useMemo(() => fixtures.map((f, i) => ({ ...f, i, d: Infinity })), [fixtures]);
   useFrame(({ camera, clock }) => {
     if (low) return;
@@ -224,7 +169,7 @@ export function Fires({ low, locations = sites }: { low: boolean; locations?: Fi
   return (
     <>
       {locations === sites && <primitive object={bases} />}
-      <primitive object={fire} />
+      <primitive object={fire.group} />
       {pool.map((l) => (
         <primitive key={l.uuid} object={l} />
       ))}
