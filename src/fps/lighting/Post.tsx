@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+import { MAX_LIGHTS, shared } from "../../voxel/material";
+import { noiseTile } from "./Sky";
+import { bolt, look } from "./waveMood";
 
 const vertexShader = `
   varying vec2 vUv;
@@ -12,21 +15,206 @@ const vertexShader = `
 function pass(source: THREE.Texture, fragment: string, glow?: THREE.Texture) {
   return new FullScreenQuad(
     new THREE.ShaderMaterial({
-      uniforms: { image: { value: source }, glow: { value: glow } },
+      uniforms: { image: { value: source }, glow: { value: glow }, gun: { value: look.gun } },
       depthWrite: false,
       depthTest: false,
       vertexShader,
       fragmentShader: `
       varying vec2 vUv;
       uniform sampler2D image, glow;
+      uniform vec3 gun;
       ${fragment}
     `,
     }),
   );
 }
 
+/** The air of a wave's mood, drawn over the finished world by the hook in LightingRig. */
+export const airPass = {
+  /** Drawn after the air, so the fog behind a flake doesn't cover it. */
+  weather: new THREE.Scene(),
+  draw: null as ((gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) => void) | null,
+  /** xyz and strength, negative for the jade ones. */
+  fires: [] as THREE.Vector4[],
+};
+const FIRES = 8;
+
+/** Without post-processing there is no air: a mood only colours the world (not the sky, which has its own). */
+export const lowTint = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  new THREE.ShaderMaterial({
+    uniforms: { tint: { value: look.ambient } },
+    vertexShader: "void main(){gl_Position=vec4(position.xy,.99999,1.);}",
+    fragmentShader: "uniform vec3 tint; void main(){gl_FragColor=vec4(pow(tint,vec3(.45)),1.);}",
+    transparent: true,
+    depthWrite: false,
+    depthFunc: THREE.GreaterDepth,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcColorFactor,
+  }),
+);
+lowTint.frustumCulled = false;
+lowTint.renderOrder = -1;
+
+function createAir(source: THREE.WebGLRenderTarget) {
+  const uniforms = {
+    image: { value: source.texture },
+    depth: { value: source.depthTexture },
+    noise: { value: noiseTile() },
+    time: shared.time,
+    sunDirection: shared.sunDirection,
+    dynPos: shared.dynPos,
+    dynColor: shared.dynColor,
+    dynCount: shared.dynCount,
+    fires: { value: Array.from({ length: FIRES }, () => new THREE.Vector4(0, -999, 0, 0)) },
+    lens: { value: new THREE.Vector4() },
+    eye: { value: new THREE.Vector3() },
+    turn: { value: new THREE.Matrix3() },
+    floorY: { value: 0 },
+    ambient: { value: look.ambient },
+    air: { value: look.air },
+    sunHaze: { value: look.sunHaze },
+    fill: { value: 0 },
+    fire: { value: 1 },
+    drain: { value: 0 },
+    haze: { value: 0 },
+    ground: { value: 0 },
+    fogHeight: { value: 1 },
+    glow: { value: 0 },
+    flash: { value: 0 },
+    boltDir: { value: bolt.dir },
+  };
+  const quad = new FullScreenQuad(
+    new THREE.ShaderMaterial({
+      uniforms,
+      defines: { FIRES, MAX_DYNAMIC: MAX_LIGHTS },
+      depthFunc: THREE.AlwaysDepth,
+      vertexShader,
+      fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform sampler2D image, noise;
+      uniform highp sampler2D depth;
+      uniform vec4 fires[FIRES], dynPos[MAX_DYNAMIC], lens;
+      uniform vec3 dynColor[MAX_DYNAMIC], eye, ambient, air, sunHaze, sunDirection, boltDir;
+      uniform mat3 turn;
+      uniform int dynCount;
+      uniform float time, floorY, fill, fire, drain, haze, ground, fogHeight, glow, flash;
+      float sat(float x){return clamp(x,0.,1.);}
+      float sq(float x){return x*x;}
+      float billow(vec3 p){
+        vec2 q=p.xz*.0011+p.y*vec2(.0017,-.0013);
+        vec2 wind=vec2(time*.0011,time*.0004);
+        return texture2D(noise,q+wind).r*.62+texture2D(noise,q*2.7-wind*1.6+.37).r*.38;
+      }
+      void main(){
+        vec3 c=max(texture2D(image,vUv).rgb,vec3(0.));
+        float z=texture2D(depth,vUv).r;
+        bool sky=z>=1.;
+        vec3 ray=turn*vec3((vUv*2.-1.)*lens.xy,-1.);
+        vec3 V=normalize(ray);
+        float range=sky?700.:length(ray)*lens.z*lens.w/(lens.w-z*(lens.w-lens.z));
+        vec3 P=eye+V*range;
+        // Flames, shots, embers and eyes already shine by themselves.
+        float hot=smoothstep(sky?1.6:.5,sky?3.5:1.5,max(c.r,max(c.g,c.b)));
+        vec3 lit=vec3(0.);
+        for(int i=0;i<FIRES;i++){
+          float power=abs(fires[i].w);
+          vec3 tone=fires[i].w<0.?vec3(.05,.75,.62):vec3(1.,.36,.09);
+          vec3 to=fires[i].xyz-eye;
+          // Its light scattered along the line of sight, as far as the surface.
+          float b=dot(to,V);
+          float h=sqrt(max(dot(to,to)-b*b,0.)+.5);
+          lit+=tone*power*(atan((range-b)/h)+atan(b/h))/h*sq(sat(1.-h/13.));
+        }
+        if(!sky){
+          float fires1=0.;
+          for(int i=0;i<FIRES;i++){
+            vec3 to=fires[i].xyz-P;
+            float d2=dot(to,to);
+            if(d2<196.)fires1+=abs(fires[i].w)*sq(1.-d2/196.)*(.57/(.89+d2)+.155/(3.9+d2));
+          }
+          float shots=0.;
+          for(int i=0;i<MAX_DYNAMIC;i++){
+            if(i>=dynCount)break;
+            shots+=dot(dynColor[i],vec3(.5))*sq(sat(1.-distance(dynPos[i].xyz,P)/dynPos[i].w));
+          }
+          // The world came lit by the plain eclipse: swap that light for the mood's and keep the rest.
+          const float plain=.23;
+          float was=plain+fires1+shots;
+          vec3 light=plain*ambient+fires1*fire+shots+fill*sq(sat(1.-range/38.));
+          if(flash>0.){
+            vec3 n=cross(dFdx(P),dFdy(P));
+            n/=max(length(n),1e-9);
+            light+=vec3(.62,.74,1.)*flash*(.1+.85*max(0.,dot(n,boltDir)));
+          }
+          c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),drain*plain/was*(1.-hot));
+          c*=mix(light/was,vec3(1.),hot);
+        }
+        float drop=clamp(V.y/fogHeight,-4.,4.);
+        drop=abs(drop)<1e-4?1e-4:drop;
+        float reach=max(0.,range-2.5);
+        float low=exp(-max(eye.y+V.y*2.5-floorY,0.)/fogHeight)*(1.-exp(-clamp(drop*reach,-9.,30.)))/drop;
+        float step1=min(range,48.);
+        float bank=(billow(eye+V*step1*.3)+billow(eye+V*step1*.62)+billow(eye+V*step1))/3.;
+        bank=smoothstep(.3,.68,bank);
+        float thick=ground*low*(.3+1.25*bank)+haze*(sky?170.*exp(-max(V.y,0.)*5.5):reach);
+        float fog=min(1.-exp(-thick),.95);
+        vec3 mist=air*(.72+.5*bank);
+        mist+=sunHaze*.16*pow(max(dot(V,sunDirection),0.),7.);
+        mist+=vec3(.3,.36,.5)*flash*(.12+.6*pow(max(dot(V,normalize(vec3(boltDir.x,.1,boltDir.z))),0.),5.));
+        c=mix(c,mist,fog*(1.-.8*hot));
+        c+=lit*glow*(.0011+.0035*min(haze*12.+ground*exp(-max(eye.y-floorY,0.)/fogHeight)*2.,1.));
+        // Alpha stays empty here, so the gun that comes next can be told apart.
+        gl_FragColor=vec4(c,0.);
+        gl_FragDepth=z;
+      }`,
+    }),
+  );
+  const sites = airPass.fires.map((fire) => ({ fire, d: 0 }));
+  let floor = 0;
+  return {
+    render(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
+      if (sites.length !== airPass.fires.length) sites.splice(0, Infinity, ...airPass.fires.map((fire) => ({ fire, d: 0 })));
+      const u = uniforms;
+      const p = camera.projectionMatrix.elements;
+      u.lens.value.set(1 / p[0], 1 / p[5], camera.near, camera.far);
+      u.eye.value.setFromMatrixPosition(camera.matrixWorld);
+      u.turn.value.setFromMatrix4(camera.matrixWorld);
+      const { x, y, z } = u.eye.value;
+      // The fog lies on the plaza, or on the acropolis when up there.
+      const level = z > 215 && y > 12.8 ? 12 : 0;
+      floor += (level - floor) * 0.03;
+      u.floorY.value = floor;
+      for (const site of sites) site.d = (site.fire.x - x) ** 2 + (site.fire.y - y) ** 2 + (site.fire.z - z) ** 2;
+      sites.sort((a, b) => a.d - b.d);
+      for (let i = 0; i < FIRES; i++) if (sites[i]) u.fires.value[i].copy(sites[i].fire);
+      for (const key of ["fill", "fire", "drain", "haze", "ground", "fogHeight", "glow"] as const) u[key].value = look[key];
+      u.flash.value = bolt.flash;
+      quad.render(gl);
+    },
+    dispose() {
+      uniforms.noise.value.dispose();
+      quad.material.dispose();
+      quad.dispose();
+    },
+  };
+}
+
 export function pipeline() {
-  const scene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const scene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) });
+  const airy = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const air = createAir(scene);
+  let drawn = false;
+  function draw(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
+    if (!look.active || gl.getRenderTarget() !== scene) return;
+    airy.setSize(scene.width, scene.height);
+    gl.setRenderTarget(airy);
+    air.render(gl, camera);
+    gl.render(airPass.weather, camera);
+    drawn = true;
+  }
+  airPass.draw = draw;
   const bright = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const blur = bright.clone();
   const extract = pass(
@@ -58,7 +246,8 @@ export function pipeline() {
     scene.texture,
     `
     void main(){
-      vec3 c = max(texture2D(image,vUv).rgb,vec3(0.))+.44*texture2D(glow,vUv).rgb;
+      vec4 world = max(texture2D(image,vUv),vec4(0.));
+      vec3 c = world.rgb*mix(vec3(1.),gun,min(1.,world.a)*(1.-.7*smoothstep(2.,4.,max(world.r,max(world.g,world.b)))))+.44*texture2D(glow,vUv).rgb;
       vec2 p = vUv-.5;
       c *= 1.06-.81*dot(p,p);
       c = c*(1.+.17*c)/(1.+c);
@@ -79,8 +268,12 @@ export function pipeline() {
       bright.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
       blur.setSize(bright.width, bright.height);
       gl.setRenderTarget(scene);
+      drawn = false;
     },
     finish(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget | null) {
+      const image = drawn ? airy.texture : scene.texture;
+      (extract.material as THREE.ShaderMaterial).uniforms.image.value = image;
+      (grade.material as THREE.ShaderMaterial).uniforms.image.value = image;
       gl.setRenderTarget(bright);
       extract.render(gl);
       gl.setRenderTarget(blur);
@@ -89,7 +282,10 @@ export function pipeline() {
       grade.render(gl);
     },
     dispose() {
-      for (const target of [scene, bright, blur]) target.dispose();
+      if (airPass.draw === draw) airPass.draw = null;
+      air.dispose();
+      scene.depthTexture?.dispose();
+      for (const target of [scene, airy, bright, blur]) target.dispose();
       for (const quad of [extract, spread, grade]) {
         quad.material.dispose();
         quad.dispose();
