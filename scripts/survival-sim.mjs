@@ -80,10 +80,19 @@ function buildWorld() {
   for (const [x, z, w, d] of site.EXTRA_WALLS) add(C.cuboid(w / 2, 60, d / 2), [x, 0, z], BARRIER_GROUPS);
   return world;
 }
-phys.world = buildWorld();
 phys.rapier = RAPIER;
-for (const s of SYSTEMS) s.attach?.();
-phys.world.step();
+/** A new world for every run, already measured: nothing left over from the one before. */
+function freshWorld() {
+  if (phys.world) {
+    for (const s of [...SYSTEMS].reverse()) s.detach?.();
+    phys.world.free();
+  }
+  phys.world = buildWorld();
+  for (const s of SYSTEMS) s.attach?.();
+  phys.world.step();
+  resetGame();
+  for (let i = 0; i < 6000; i++) nav.stepNav();
+}
 
 const wish = { x: 0, z: 0 };
 Object.defineProperty(input, "moveX", { get: () => wish.x });
@@ -101,6 +110,7 @@ function tick() {
 function begin(s) {
   seed = s;
   fake = 0;
+  freshWorld();
   resetGame();
   setPhase("playing");
 }
@@ -211,6 +221,7 @@ function play(name, s, minutes) {
       const by = from && [...enemies].sort((a, b) => a.pos.distanceTo(from) - b.pos.distanceTo(from))[0];
       const kind = by?.def.kind ?? "other";
       log.hurt[kind] = Math.round((log.hurt[kind] ?? 0) + amount);
+      if (process.env.LAST) (log.last = (log.last ?? []).concat(`${clock.time.toFixed(1)} ${kind} ${amount.toFixed(0)} h${Math.round(useView.getState().health)} @${player.pos.toArray().map(Math.round)}`)).splice(0, log.last.length - 24);
     }),
     on("enemy:spawned", ({ kind, pos }) => {
       log.kinds[kind] = (log.kinds[kind] ?? 0) + 1;
@@ -224,6 +235,8 @@ function play(name, s, minutes) {
     on("power:started", ({ power }) => void (log.powers[power] = (log.powers[power] ?? 0) + 1)),
     on("survival:boss", ({ risen }) => void (log.boss += +risen)),
   ];
+  const mark = { at: player.pos.clone(), since: 0 };
+  log.stay = { seconds: 0 };
   let foe = null;
   let foeAt = 0;
   let side = 1;
@@ -285,6 +298,8 @@ function play(name, s, minutes) {
       sideAt = clock.time + 0.7 + Math.random();
       side = Math.random() < 0.5 ? -1 : 1;
     }
+    const [ox, oz] = [mx, mz];
+    mx = mz = 0;
     for (const e of live) {
       const d = e.pos.distanceTo(player.pos);
       if (d > 11 || (e.action !== "windup" && e.action !== "attack")) continue;
@@ -314,6 +329,10 @@ function play(name, s, minutes) {
       mz += (p.vel.x / l) * side * 1.5;
       if (p.pos.y < player.pos.y - 0.2 && player.grounded && d < 3.5) input.pressed.jump = true;
     }
+    // Never at the cost of getting anywhere.
+    const much = Math.max(1, Math.hypot(mx, mz) / 0.9);
+    mx = ox + mx / much;
+    mz = oz + mz / much;
     // Something useful close by is worth a few steps.
     if (k.seek) {
       const useful = pickups.find((p) => p.pos.distanceTo(player.pos) < 12 && Math.abs(p.pos.y + 0.9 - player.pos.y) < 1.5 && ((p.kind === "health" && v.health < 70) || (p.kind === "armor" && v.armor < 60) || (p.kind === "ammo" && (v.ammo.serpiente ?? 0) < 160) || !["health", "armor", "ammo"].includes(p.kind)));
@@ -334,6 +353,9 @@ function play(name, s, minutes) {
 
     const n = enemies.filter((e) => e.state !== "dying").length;
     log.peak = Math.max(log.peak, n);
+    // The longest it stayed within 12 m, and how much that hurt.
+    if (player.pos.distanceTo(mark.at) > 12) Object.assign(mark, { at: player.pos.clone(), since: clock.time, hurt: 0 });
+    if (clock.time - mark.since > log.stay.seconds) log.stay = { seconds: Math.round(clock.time - mark.since), at: player.pos.toArray().map(Math.round).join(), near: enemies.filter((e) => e.pos.distanceTo(player.pos) < 15).length };
     const minute = Math.floor(clock.time / 60);
     (log.crowd[minute] ??= [0, 0])[0] += n;
     log.crowd[minute][1]++;

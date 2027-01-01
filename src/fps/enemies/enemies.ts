@@ -298,6 +298,7 @@ export const enemySystem: System = {
   },
   reset() {
     while (live.length) remove(live.length - 1);
+    nextId = 1;
     Object.assign(enemyRules, { damage: 1, time: 1, pace: 1 });
     setView({ kills: 0 });
   },

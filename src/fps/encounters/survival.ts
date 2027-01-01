@@ -35,6 +35,7 @@ export interface RunResult {
   kills: number;
   /** Objectives taken. */
   shards: number;
+  xp: number;
 }
 
 export interface Survival {
@@ -50,6 +51,11 @@ export interface Survival {
   camping: boolean;
   powers: ActivePower[];
   shards: number;
+  /** Total of the run (score.ts). */
+  xp: number;
+  /** Kills in a row, 0 when there is no chain, and the clock.time it breaks at. */
+  chain: number;
+  chainUntil: number;
   /** Enemy id of the coloso while it is out. */
   boss: number | null;
   /** Best run so far on this computer. */
@@ -62,13 +68,13 @@ const KEY = "mayan-shooter.best-run";
 function loadBest(): RunResult | null {
   try {
     const r = JSON.parse(localStorage.getItem(KEY) ?? "null") as RunResult | null;
-    return r && [r.time, r.wave, r.kills, r.shards].every(Number.isFinite) ? r : null;
+    return r && [r.time, r.wave, r.kills, r.shards, r.xp].every(Number.isFinite) ? r : null;
   } catch {
     return null;
   }
 }
 
-const FRESH = { wave: 0, waveName: null, pace: "breather", objective: null, eclipse: 0, camping: false, powers: [], shards: 0, boss: null, result: null } satisfies Partial<Survival>;
+const FRESH = { wave: 0, waveName: null, pace: "breather", objective: null, eclipse: 0, camping: false, powers: [], shards: 0, xp: 0, chain: 0, chainUntil: 0, boss: null, result: null } satisfies Partial<Survival>;
 export const useSurvival = create<Survival>(() => ({ ...FRESH, best: loadBest() }));
 export const setSurvival = (s: Partial<Survival>) => useSurvival.setState(s);
 export const resetSurvival = () => setSurvival({ ...FRESH, powers: [] });

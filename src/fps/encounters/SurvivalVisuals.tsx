@@ -10,6 +10,7 @@ import { on } from "../core/events";
 import { clock, FRAME } from "../core/system";
 import { addLight, flashLight, removeLight } from "../lighting/lights";
 import { guidePath } from "../enemies/nav";
+import { ObjectiveModel } from "../pickups/PickupVisuals";
 import { blackSun, POWERS } from "../pickups/powers";
 import { player } from "../player/player";
 import { useSurvival, type Objective } from "./survival";

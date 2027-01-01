@@ -58,6 +58,6 @@ on("enemy:died", ({ enemy, pos, cause }) => {
   owed += 1 - scarcity * 0.85;
   if (owed < 1) return;
   owed--;
-  const health = useView.getState().health < LOW_HEALTH || ++kills % 2 === 0;
+  const health = useView.getState().health < LOW_HEALTH || ++kills % 5 < 3;
   scatter(health ? "health" : "ammo", health ? HEALTH_ORB : AMMO_ORB, 1, pos, 0);
 });
