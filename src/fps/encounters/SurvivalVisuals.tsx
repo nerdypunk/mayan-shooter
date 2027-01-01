@@ -17,8 +17,6 @@ import { useSurvival, type Objective } from "./survival";
 const REWARD_COLORS = { ammo: "#ffb02e", health: "#ff4a5c", armor: "#3cc7ff", calm: "#fff2b8", power: "#2ff0a0" };
 export const objectiveColor = (o: Objective) => (o.power ? POWERS[o.power].color : REWARD_COLORS[o.reward]);
 
-const PIXEL = 0.11;
-/** A pixel sun: a face inside a disc, and stepped rays. White, so the colour comes from the material. */
 const BEAM_HEIGHT = 120;
 const beamMaterial = () =>
   new THREE.ShaderMaterial({
