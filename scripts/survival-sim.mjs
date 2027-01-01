@@ -406,7 +406,7 @@ async function packFights() {
   begin(1);
   const { step } = encounterSystem;
   encounterSystem.step = undefined;
-  const packs = { "6 ascua": Array(6).fill("ascua"), "4 escudo": Array(4).fill("escudo"), "3 ascua 2 astilla 1 escudo": ["ascua", "ascua", "ascua", "astilla", "astilla", "escudo"] };
+  const packs = { "6 ascua": Array(6).fill("ascua"), "4 escudo": Array(4).fill("escudo"), "5 descarnado 2 guerrero": [...Array(5).fill("descarnado"), "guerrero", "guerrero"], "3 ascua 2 astilla 1 escudo": ["ascua", "ascua", "ascua", "astilla", "astilla", "escudo"] };
   const rows = [];
   for (const [place, at] of [["plaza", [-3, 2, 27]], ["ball court", PLACES.find((p) => p.id === "ballcourt").objectives[0]], ["acropolis", PLACES.find((p) => p.id === "acropolis").objectives[0]]])
     for (const [pack, kinds] of Object.entries(packs))

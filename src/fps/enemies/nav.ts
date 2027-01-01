@@ -44,6 +44,8 @@ const SIGHT_RADIUS = 46;
 const SIGHT_RAYS = 288;
 /** How high a creature sticks out of the ground, more or less. */
 const BODY = 1.1;
+/** Ground this far over somebody's feet is a roof. */
+const OVERHEAD = 4;
 const VOID = -1000;
 const DOWN = new Vector3(0, -1, 0);
 
@@ -137,7 +139,8 @@ class Flow {
     for (let dz = -around; dz <= around; dz++)
       for (let dx = -around; dx <= around; dx++) {
         const c = layerAt(cellAt(x + dx, z + dz), feet);
-        if (c < 0 || heights[c] === VOID) continue;
+        // Never from the roof over their head: the crowd would gather up there.
+        if (c < 0 || heights[c] === VOID || heights[c] - feet > OVERHEAD) continue;
         const cost = Math.fround(dx || dz ? Math.hypot(dx, dz) * 6 + Math.abs(heights[c] - feet) * 6 : 0);
         this.back.cost[c] = cost;
         this.push(cost, c);
@@ -321,7 +324,25 @@ const layerAt = (column: number, y: number) => {
   const under = column + w * d;
   return heights[under] !== VOID && Math.abs(heights[under] - y) < Math.abs(heights[column] - y) ? under : column;
 };
-const cellOf = (p: Vector3) => layerAt(cellAt(p.x, p.z), p.y);
+/** Against the walls of a roofed room the floor isn't known, only the roof: then it is the floor beside it. */
+function cellOf(p: Vector3) {
+  const column = cellAt(p.x, p.z);
+  const c = layerAt(column, p.y);
+  if (c < 0 || heights[c] === VOID || heights[c] - p.y < OVERHEAD) return c;
+  let best = c;
+  let top = Infinity;
+  for (let dz = -2; dz <= 2; dz++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const o = cellAt(p.x + dx, p.z + dz);
+      if (o < 0) continue;
+      const under = o + w * d;
+      const far = Math.hypot(dx, dz);
+      if (heights[under] === VOID || Math.abs(heights[under] - p.y) > 2 || far >= top) continue;
+      best = under;
+      top = far;
+    }
+  return best;
+}
 /** From one layer to the other only on the level: nobody drops through a roof. */
 const joined = (a: number, b: number) => a >= w * d === b >= w * d || Math.abs(heights[a] - heights[b]) < 1;
 /** Can it walk from cell a to some layer of this column? */

@@ -87,6 +87,11 @@ States: `spawning → active ⇄ staggered → dying`. Hurt the player with `hur
 enemy-owned projectile. `enemy.state === "staggered"` is the window for a finisher; `Damage.cause`
 reaches `enemy:died`, so drops can depend on how it died.
 
+`enemies/squad.ts` makes them a pack: each gets a side of the player to come from, and the whole pack pushes (player hurt
+or out of ammo) or breaks and regroups (half of it fell at once). `chase`, `keepRange`, `breakAway` and `claimAttack`
+follow it by themselves; `memory.nextAt` (ready again) and `memory.side` (which way round) are read by it.
+`node scripts/survival-sim.mjs groups` measures how well packs surround.
+
 ### Creatures: `creatures/types.ts`
 `CreatureDef` with the same kind: a component inside a group that is already at the enemy's feet and facing
 its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `hurtAt`. Never write to it.

@@ -107,6 +107,8 @@ function approach(e: Enemy, speed: number) {
 const goal = new Vector3();
 /** Out of sight and no closer for this long: come back elsewhere. */
 const LOST_AFTER = 12;
+/** The same when there is no way to the player at all. */
+const NO_WAY_AFTER = 1;
 /** Below this share of its health, a hurt creature breaks away once. */
 const HURT_ENOUGH = 0.35;
 
@@ -281,7 +283,7 @@ export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   if (seen.clear || cost < (m.best ?? Infinity) - 3) {
     m.best = cost;
     m.bestAt = clock.time;
-  } else if (clock.time - m.bestAt > LOST_AFTER) {
+  } else if (clock.time - m.bestAt > (cost === Infinity ? NO_WAY_AFTER : LOST_AFTER)) {
     m.best = Infinity;
     m.bestAt = clock.time;
     return relocate(e);
