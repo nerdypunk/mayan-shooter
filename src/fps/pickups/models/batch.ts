@@ -4,6 +4,7 @@ import {
 } from "three";
 import { roughness, skin } from "../../creatures/skin";
 import { contactShadows } from "../../creatures/contact";
+import { Specks } from "../../vfx/specks";
 import { createLightProbe, sampleLight } from "../../lighting/probe";
 
 export const red = 0xad101e, blood = 0x570823, coal = 0x210f1a, scar = 0xed5342;
@@ -18,12 +19,14 @@ const matrix = new Matrix4();
 const tint = new Color();
 const probe = createLightProbe();
 const at = new Vector3();
+const way = new Vector3();
 
 export class Batch {
   group = new Group();
   mesh = new InstancedMesh(new BoxGeometry(), skin, capacity);
   finish = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
   shadows = contactShadows(160);
+  specks = new Specks();
   light = new Color();
   far = false;
   glow = 1;
@@ -35,12 +38,13 @@ export class Batch {
     mesh.geometry.setAttribute("finish", finish.setUsage(DynamicDrawUsage));
     mesh.setColorAt(0, tint);
     mesh.instanceColor!.setUsage(DynamicDrawUsage);
-    this.group.add(mesh, this.shadows.mesh);
+    this.group.add(mesh, this.shadows.mesh, this.specks.mesh);
   }
 
   begin() {
     this.mesh.count = 0;
     this.shadows.begin();
+    this.specks.begin();
   }
 
   place(pos: Vector3, yaw: number, size: number, rise: number, far: boolean, glow: number, tilt = 0, pivot = 0) {
@@ -74,6 +78,13 @@ export class Batch {
     this.finish.setXYZW(i, roughness(color), emission ? emission * this.glow : .26, x * .31 + y * .19 + z, 0);
   }
 
+  /** A burning crumb in the same units as `box`; the second point is how far it smears. */
+  ember(color: number, x: number, y: number, z: number, r: number, heat: number, seed: number, dx = 0, dy = 0, dz = 0) {
+    at.set(x, y, z).applyMatrix4(origin.matrix);
+    way.set(x + dx, y + dy, z + dz).applyMatrix4(origin.matrix).sub(at);
+    this.specks.put(at, r * .055, way, tint.setHex(color), heat * this.glow, seed);
+  }
+
   ring(color: number, y: number, z: number, r: number, w: number, depth: number, count: number,
        turn = 0, emission = 0, gap = 1) {
     for (let i = 0; i < count; i++) {
@@ -91,11 +102,13 @@ export class Batch {
       attr.needsUpdate = true;
     }
     this.shadows.end();
+    this.specks.end();
   }
 
   dispose = () => {
     this.mesh.dispose();
     this.mesh.geometry.dispose();
     this.shadows.mesh.dispose();
+    this.specks.dispose();
   };
 }

@@ -1,6 +1,6 @@
 # Copán sound bank
 
-`index.ts` is the bank's connection to the game. There are 161 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire, six for the shotgun). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
+`index.ts` is the bank's connection to the game. There are 162 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire, six for the shotgun). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
 
 ## Audition
 
@@ -12,7 +12,7 @@ node src/fps/audio/sfx/serve.mjs
 
 Open port 4175. Click a cue name to cycle its takes, or click a number to play that exact render. **Esc** stops playback. Solos are the decoded files, without random detuning or spatial filtering. The 14-second combat scene renders through the actual game mixer, including take selection, panning and distance. The page and its scripts are not part of the game's production entry point.
 
-`ambient.night` already contains wind. `ambient.fire` is a positional loop: register each flame with `addEmitter({sound: "ambient.fire", pos})` from `audio/live.ts` when mounting fire fixtures; call the returned cleanup on unmount. `ambient.wind` is available separately for an exposed area.
+`ambient.night` already contains wind. `ambient.fire` is a positional loop: register each flame with `addEmitter({sound: "ambient.fire", pos})` from `audio/live.ts` when mounting fire fixtures; call the returned cleanup on unmount. `ambient.wind` is available separately for an exposed area. `ambient.thunder` is the only `ambient.` cue that isn't a loop.
 
 ## Render and test
 

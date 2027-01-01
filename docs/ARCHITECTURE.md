@@ -93,6 +93,11 @@ follow it by themselves; `memory.nextAt` (ready again) and `memory.side` (which 
 `node scripts/survival-sim.mjs groups` measures how well packs surround.
 
 ### Creatures: `creatures/types.ts`
+Kinds listed in `profiles` (`creatures/index.ts`) are drawn together by `Swarm` (`Creature.tsx`), in one draw call per
+shape of piece (`pile.ts`): adding one needs no component. One rig poses all of a kind, one after another, so a sculpt
+can't remember anything between frames; what each creature remembers is in `body.ts`. A sculpt that makes several
+bodies says how many in `bodies`. Only what is on screen is posed, and less often from 14 m on. Small pieces shrink
+away with distance and round ones get plainer, by their size on screen (`rig.ts`). Anything else needs its own look:
 `CreatureDef` with the same kind: a component inside a group that is already at the enemy's feet and facing
 its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `hurtAt`. Never write to it.
 `createMonumentMaterial(texture)` is lit like the world, including flashes, and has a `flash` uniform for hits.
@@ -135,10 +140,19 @@ can pay with a power (`powers.ts`): it lasts until `ActivePower.until` and is li
 - `mood.ts`: time of day and haze. `LightingRig.tsx` applies it to the shared uniforms every frame.
 - `lights.ts`: `flashLight` (fades out) and `addLight` (stays) put point lights on the voxel world. The
   best 8 near the camera are used. The world's shaders ignore three.js lights.
+- `Fires.tsx`: the braziers and torches and the light they give; `flames.ts` draws their flames, smoke and embers.
 - `RenderPipeline.tsx`: draws background, world, then viewmodel. Nothing else renders. Post-processing goes here.
 
 ### Effects: `vfx/`
-Listens to hits, deaths, tracers and explosions. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
+Listens to hits, deaths, tracers and explosions. `specks.ts` draws small burning crumbs, soft and in one draw call.
+
+`vfx/gore/` is what a death leaves. Creatures stop being drawn when they die; `creatures/remains.ts` keeps their last
+pose and `bodies.ts` cuts it into parts with real physics bodies, whose joints hold or tear by `Damage.cause`: the shotgun
+up close, the launcher, the finisher and the machine gun each break a body their own way. Kinds in `DRY` (`bodies.ts`) are
+only bones: a new skeleton needs its line there. `scraps.ts` is loose meat and bone, `spray.ts` blood in the air, `stains.ts`
+blood on surfaces. All of them are rings with a fixed size: when one is full, the oldest piece goes.
+
+Projectiles look as `PROJECTILE_LOOKS[kind]` says.
 
 ### HUD: `hud/`
 Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`; the
@@ -189,6 +203,7 @@ Names the game asks for (`<weapon>` = jaguar, serpiente, eclipse; `<kind>` = ene
 | `pickup.health`, `.armor`, `.ammo`, `.weapon` | |
 | `arena.lock`, `arena.wave`, `arena.clear`, `victory`, `ui.move`, `ui.press` | |
 | `player.step.<surface>`, `hit.<surface>` | stone, earth, grass, wood (`surface.ts`); without a file, `player.step` and `hit.world` |
+| `ambient.thunder` | 1 to 4 s after a flash of lightning |
 | `ambient.night` | `loop: true`, all the time while playing (optional) |
 
 Anything else from code: `playSound(name, { distance, pan, volume, duck })` in `live.ts` returns a voice that can
@@ -216,6 +231,8 @@ group, so "only enemies" can't be a filter: look the collider up instead, as `hi
 - `node scripts/check-objectives.mjs`: every objective reachable from the start.
 - `node scripts/survival-sim.mjs routes|runs|check`: scripted bots play the run on the real colliders;
   everything random comes from the seed, so a run repeats.
+- `node scripts/profile-enemies.mjs` (after `npm run build`, with Chrome): draw calls, triangles and main-thread
+  milliseconds with 0 to 40 enemies. Same seed and clock every time, so two builds can be compared, pictures too (`--shots`).
 - `node scripts/export-layout.mjs`: writes Copán's layout and the game's places as data.
 
 ## Not built yet

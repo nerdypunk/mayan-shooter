@@ -1,14 +1,15 @@
 import { useEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Matrix4, Vector3 } from "three";
+import { Frustum, MathUtils, Matrix4, Sphere, Vector3, type Camera } from "three";
 import { on } from "../core/events";
 import { clock, FRAME } from "../core/system";
 import type { Enemy } from "../enemies/types";
 import { enemies } from "../enemies/enemies";
 import { worldSkin } from "./worldSkin";
-import { createCreature, profiles, type Kind } from "./index";
-import type { createRig, Motion } from "./rig";
-import type { CreatureDef } from "./types";
+import { bodies, createCreature, profiles, type Kind } from "./index";
+import { Pile } from "./pile";
+import { remember } from "./remains";
+import type { Motion } from "./rig";
 
 type Appearance = { fade?: number; phase?: number; exposed?: readonly boolean[] };
 
@@ -17,13 +18,9 @@ function motion(enemy: Enemy & Appearance, distance: number): Motion {
   const health = enemy.health / def.maxHealth;
   const move = enemy.memory.move ?? 0;
   const phase = enemy.phase ?? (health > 2 / 3 ? 1 : health > 1 / 3 ? 2 : 3);
-  const probeRow = enemies.indexOf(enemy) * 2;
-  const center = def.height * .5 + (def.kind === "cria" ? enemy.renderPos.y : 0);
   const base = { facing: Math.PI, velocity: enemy.vel.length(), distance, health, phase, move,
-    exposed: enemy.exposed, probeRow, center, id: enemy.id, clock: clock.time, place: enemy.renderPos, yaw: enemy.yaw,
+    exposed: enemy.exposed, id: enemy.id, clock: clock.time, place: enemy.renderPos, yaw: enemy.yaw,
     airborne: !enemy.grounded && !enemy.passive };
-  if (state === "dying")
-    return { ...base, state: "death", time: stateTime / Math.max(.01, def.dyingTime) };
   if (state === "staggered") return { ...base, state: "stagger", time: stateTime };
   if (action === "stunned") return { ...base, state: "stagger", time: actionTime };
   const hitAge = clock.time - enemy.hurtAt;
@@ -36,54 +33,66 @@ function motion(enemy: Enemy & Appearance, distance: number): Motion {
   return { ...base, state: action === "move" ? "move" : "idle", time: actionTime, hitAge, fade };
 }
 
-/** Shots throw the part they land on. */
-const feelHits = (rig: ReturnType<typeof createRig>, mine: (id: number) => boolean) => {
-  const dir = new Vector3();
-  return on("hit:enemy", ({ enemy, point, normal, damage }) => {
-    if (damage > 0 && mine(enemy)) rig.strike(enemy, point, dir.copy(normal).negate(), Math.min(1.7, .3 + damage / 45));
-  });
-};
+export const inHerd = (kind: string) => kind in profiles;
 
-export function Swarm({ pack }: { pack: Enemy[] }) {
-  const capacity = Math.max(40, pack.length);
-  const rig = useMemo(() => {
-    const rig = createCreature("cria", capacity);
-    rig.mesh.material = worldSkin;
-    return rig;
-  }, [capacity]);
-  const transform = useMemo(() => new Matrix4(), []);
-  useEffect(() => rig.dispose, [rig]);
-  useEffect(() => feelHits(rig, id => pack.some(e => e.id === id)), [rig, pack]);
-  useFrame(({ camera }) => {
-    rig.begin();
-    for (const enemy of pack) {
-      transform.makeRotationY(enemy.yaw);
-      if (enemy.state === "spawning") {
-        const y = Math.max(.01, enemy.stateTime / Math.max(.01, enemy.def.spawnTime));
-        transform.elements[5] = Math.min(1, y);
-      }
-      transform.setPosition(enemy.renderPos);
-      rig.append(motion(enemy, camera.position.distanceTo(enemy.renderPos)), transform);
+/** Every creature, whatever its kind, into one pile: the rig of each kind poses them one after another. */
+function createHerd() {
+  const pile = new Pile(worldSkin, 8192);
+  const rigs = new Map(Object.keys(profiles).map(kind =>
+    [kind, Array.from({ length: bodies[kind as Kind] ?? 1 }, () => createCreature(kind as Kind, pile))]));
+  const rigOf = (kind: string, id: number) => {
+    const made = rigs.get(kind);
+    return made?.[id % made.length];
+  };
+  const view = new Matrix4(), frustum = new Frustum(), place = new Matrix4(), body = new Sphere(), dir = new Vector3();
+  const seen: { row: number; distance: number }[] = [], spare: typeof seen = [];
+
+  function draw(camera: Camera) {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    spare.push(...seen.splice(0));
+    enemies.forEach((enemy, row) => {
+      const rig = rigOf(enemy.def.kind, enemy.id);
+      // The dead are not drawn here: remains.ts keeps their last pose and vfx/gore takes it apart.
+      if (!rig || enemy.state === "dying") return;
+      body.center.copy(enemy.renderPos).y += enemy.def.height * .5;
+      // Limbs and wings reach well past the capsule.
+      body.radius = Math.max(4, enemy.def.height * 1.3);
+      if (!frustum.intersectsSphere(body)) return rig.keep(enemy.id);
+      const spot = spare.pop() ?? { row, distance: 0 };
+      spot.row = row;
+      spot.distance = camera.position.distanceTo(enemy.renderPos);
+      seen.push(spot);
+    });
+    // The nearest first: what they cover is not painted twice.
+    seen.sort((a, b) => a.distance - b.distance);
+    pile.begin();
+    for (const { row, distance } of seen) {
+      const enemy = enemies[row], { def, renderPos, state, stateTime } = enemy;
+      place.makeRotationY(enemy.yaw);
+      if (state === "spawning") place.elements[5] = MathUtils.clamp(stateTime / Math.max(.01, def.spawnTime), .01, 1);
+      place.setPosition(renderPos);
+      const pose = motion(enemy, distance);
+      remember(enemy, pose);
+      pose.probeRow = row * 2;
+      pose.center = def.height * .5 + renderPos.y;
+      rigOf(def.kind, enemy.id)!.append(pose, place);
     }
-    rig.end();
-  }, FRAME.visuals);
-  return <primitive object={rig.group} />;
+    pile.end();
+    for (const made of rigs.values()) for (const rig of made) rig.prune();
+  }
+
+  /** Shots throw the part they land on. */
+  const feelHits = () => on("hit:enemy", ({ enemy, kind, point, normal, damage }) => {
+    if (damage > 0) rigOf(kind, enemy)?.strike(enemy, point, dir.copy(normal).negate(), Math.min(1.7, .3 + damage / 45));
+  });
+  return { pile, draw, feelHits };
 }
 
-export function creatureLook(kind: Kind): CreatureDef {
-  function Creature({ enemy }: { enemy: Enemy }) {
-    const rig = useMemo(() => {
-      const rig = createCreature(kind);
-      rig.mesh.material = worldSkin;
-      return rig;
-    }, []);
-    useEffect(() => rig.dispose, [rig]);
-    useEffect(() => feelHits(rig, id => id === enemy.id), [rig, enemy]);
-    useFrame(({ camera }) => {
-      rig.update(motion(enemy, camera.position.distanceTo(enemy.renderPos)));
-      rig.group.scale.y = enemy.state === "spawning" ? Math.min(1, enemy.stateTime / Math.max(.01, enemy.def.spawnTime)) : 1;
-    }, FRAME.visuals);
-    return <primitive object={rig.group} />;
-  }
-  return { kind, Component: Creature };
+export function Swarm() {
+  const herd = useMemo(createHerd, []);
+  useEffect(() => herd.pile.dispose, [herd]);
+  useEffect(herd.feelHits, [herd]);
+  useFrame(({ camera }) => herd.draw(camera), FRAME.visuals);
+  return <primitive object={herd.pile.group} />;
 }

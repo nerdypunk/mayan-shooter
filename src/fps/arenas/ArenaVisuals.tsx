@@ -65,21 +65,8 @@ function Field({ box: [x0, y0, z0, x1, , z1] }: { box: Box }) {
 const SPACING = 3;
 const MAX_MARKS = 200;
 
-/** A stepped arrowhead lying on the ground, pointing to -z, in 0.2 m squares. */
-function arrowGeometry() {
-  const s = 0.2;
-  const position: number[] = [];
-  for (let i = -3; i <= 3; i++)
-    for (let k = 0; k < 2; k++) {
-      const x = i * s;
-      const z = (Math.abs(i) + k * 1 - 2) * s;
-      const [a, b, c, d] = [x - s / 2, x + s / 2, z - s / 2, z + s / 2];
-      position.push(a, 0, c, a, 0, d, b, 0, c, b, 0, c, a, 0, d, b, 0, d);
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-  return g;
-}
+/** A flat piece of ground for one arrowhead pointing to -z; the shader cuts its shape. */
+const arrowGeometry = () => new THREE.PlaneGeometry(1.5, 1.2).rotateX(-Math.PI / 2);
 
 /** Marks every few metres along the way, each lying on whatever is under it. */
 function marks(points: Point[]) {
@@ -120,14 +107,36 @@ function Trail({ points }: { points: Point[] }) {
         uniforms: { time: shared.time },
         vertexShader: /* glsl */ `
           uniform float time;
-          varying float vGlow;
+          varying float vGlow, vSeed;
+          varying vec2 p;
           void main() {
+            p = position.xz;
+            vSeed = float(gl_InstanceID) * 3.7;
             vGlow = pow(0.5 + 0.5 * sin(time * 4.0 - float(gl_InstanceID) * 0.7), 3.0);
             gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
           }`,
         fragmentShader: /* glsl */ `
-          varying float vGlow;
-          void main() { gl_FragColor = vec4(mix(vec3(0.1, 0.62, 0.48), vec3(0.55, 1.0, 0.82), vGlow), 0.4 + 0.55 * vGlow); }`,
+          varying float vGlow, vSeed;
+          varying vec2 p;
+          float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+          float noise(vec2 q) {
+            vec2 i = floor(q), f = fract(q);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
+          }
+          void main() {
+            // Two strokes scraped into the earth, thick at the point and thin at the ends, with light inside.
+            float worn = noise(p * 9.0 + vSeed) * 0.6 + noise(p * 23.0 + vSeed) * 0.4;
+            float across = abs(p.x);
+            float line = abs(p.y + 0.3 - across * 0.95);
+            float wide = 0.15 * (1.0 - across / 0.72);
+            float cut = 1.0 - smoothstep(wide * 0.45, wide, line + (worn - 0.5) * 0.09);
+            float halo = 1.0 - smoothstep(0.0, wide + 0.16, line);
+            float a = cut * (0.4 + 0.5 * vGlow) * smoothstep(0.15, 0.45, worn + 0.15) + halo * halo * 0.16 * (0.3 + vGlow);
+            a *= 1.0 - smoothstep(0.55, 0.72, across);
+            if (a < 0.01) discard;
+            gl_FragColor = vec4(mix(vec3(0.04, 0.36, 0.27), vec3(0.34, 0.9, 0.68), vGlow * cut), a);
+          }`,
       }),
     [],
   );

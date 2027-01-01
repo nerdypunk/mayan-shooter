@@ -26,7 +26,7 @@ def rms50(x):
 
 
 def master(x, db, name):
-    loop = name.startswith("ambient.")
+    loop = name.startswith("ambient.") and name != "ambient.thunder"
     gun = name.endswith(".fire") and not loop
     near = name.split(".")[0] in KINDS or name.endswith(".windup")
     x = band(x, 27, 11200 if gun or near else 6400)

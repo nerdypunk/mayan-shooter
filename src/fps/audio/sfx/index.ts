@@ -7,6 +7,8 @@ for (const [path, url] of Object.entries(takes)) {
   const sound = SFX[name] ??= { files: [] };
   sound.files.push(url);
   if (name.startsWith("ambient.")) Object.assign(sound, { loop: true, vary: 0, priority: 0 });
+  // One roll at a time, not a loop.
+  if (name === "ambient.thunder") Object.assign(sound, { loop: false, vary: .06, priority: 2, max: 2, gap: 2 });
   if (name.startsWith("coloso.")) Object.assign(sound, { reach: 48, priority: 3, max: 2 });
   if (name.startsWith("cria.")) Object.assign(sound, { reach: 10, max: 2, gap: .14 });
   if (name.startsWith("sacerdote.")) Object.assign(sound, { reach: 24 });

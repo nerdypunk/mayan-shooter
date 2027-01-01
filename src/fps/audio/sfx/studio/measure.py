@@ -79,7 +79,7 @@ if __name__ == "__main__":
         batch = np.stack([measurements(p) for p in paths])
         assert np.max(abs(batch[:, 3] - target)) < 3, name
         assert np.max(batch[:, 1]) < -0.5, name
-        if not name.startswith("ambient."):
+        if not name.startswith("ambient.") or name == "ambient.thunder":
             assert np.max(batch[:, -1]) < -55, name
         else:
             for path in paths:
