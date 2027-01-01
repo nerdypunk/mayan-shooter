@@ -133,6 +133,9 @@ export function GameAudio() {
       firing = "";
     }, 60);
     const hurtAt = new Map<number, number>();
+    let chain = 0;
+    let lastKill = -10;
+    let lastXp = -10;
     const say = (kind: string, what: string, pos: Vector3, o?: PlayOptions) => playSound(`${kind}.${what}`, from(pos, o));
     const off = [
       on("weapon:fired", ({ weapon }) => {
@@ -144,7 +147,7 @@ export function GameAudio() {
       on("weapon:dry", () => playSound("dry")),
       on("weapon:switched", ({ weapon }) => playSound(`${weapon}.switch`)),
       on("hit:enemy", ({ enemy, kind, point, killed }) => {
-        playSound(killed ? "hit.kill" : "hit.enemy");
+        if (!killed) playSound("hit.enemy");
         playSound(`${kind}.impact`, from(point));
         if (killed || clock.time - (hurtAt.get(enemy) ?? -9) < 0.25) return;
         hurtAt.set(enemy, clock.time);
@@ -159,6 +162,13 @@ export function GameAudio() {
       on("enemy:staggered", ({ kind, pos }) => say(kind, "stagger", pos)),
       on("enemy:died", ({ enemy, kind, pos, cause }) => {
         getMusic()?.kill(clock.time);
+        chain = clock.time - lastKill <= 3.5 ? chain + 1 : 1;
+        lastKill = clock.time;
+        playSound("hit.kill");
+        if (clock.time - lastXp >= .115) {
+          playSound(chain >= 6 ? "xp.rampage" : chain >= 3 ? "xp.chain" : "xp.crush");
+          lastXp = clock.time;
+        }
         hurtAt.delete(enemy);
         say(kind, "death", pos);
         if (cause === "finisher") playSound("finisher.hit", { duck: 0.5 });
@@ -185,7 +195,11 @@ export function GameAudio() {
       on("arena:locked", () => playSound("arena.lock", { duck: 0.3 })),
       on("arena:wave", ({ wave }) => void (wave > 1 && playSound("arena.wave", { duck: 0.3 }))),
       on("arena:cleared", () => playSound("arena.clear", { duck: 0.5 })),
-      on("session:reset", () => getMusic()?.reset()),
+      on("session:reset", () => {
+        chain = 0;
+        lastKill = lastXp = -10;
+        getMusic()?.reset();
+      }),
       useView.subscribe((v, old) => {
         if (getPhase() === "playing" && v.weapons.length > old.weapons.length && old.weapons.length) playSound("pickup.weapon", { duck: 0.4 });
       }),

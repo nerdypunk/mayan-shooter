@@ -96,21 +96,22 @@ def pickup(action):
     if action == "ammo":
         for i in range(4):
             bolt(out, 0.047 * i, 0.66, 0.74 + 0.41 * i)
-            add(out, 0.047 * i + 0.024, strike("brass", u(1300, 1900), 0.28), 0.31)
+            add(out, 0.047 * i + 0.024, strike("hide", u(121, 181), 0.72), 0.73)
     elif action == "health":
         spray(out, 0, 0.14, 22, 0.36)
-        for i, f in enumerate([574, 860, 1148]):
-            add(out, i * 0.054, strike("brass", f, 0.69), 0.63)
+        add(out, 0, burst(0.17, 81, 520, 0.046)[::-1], 0.64)
+        add(out, 0.088, piston(u(61, 73), 0.062), 1.71)
+        add(out, 0.093, strike("hide", 95, 1.31), 0.97)
     elif action == "armor":
-        for i in range(3):
-            add(out, 0.045 * i, strike("iron", 257 + 128 * i, 1.74), 0.97)
+        for i in range(2):
+            add(out, 0.041 * i, strike("iron", u(127, 176), 0.72), 0.97)
         bolt(out, 0.096, 0.53, 0.51)
     elif action == "weapon":
         add(out, 0, swipe(0.28, 1.49))
         bolt(out, 0.066, 0.92, 0.83)
         bolt(out, 0.178, 0.81, 1.26)
         add(out, 0.188, piston(68, 0.094), 1.31)
-        add(out, 0.189, strike("brass", 437, 1.58), 0.59)
+        add(out, 0.189, burst(0.16, 97, 780, 0.04), 0.66)
     return room(out, "court", 0.13)
 
 
@@ -128,22 +129,23 @@ def arena(action):
             add(out, d, strike("iron", 104, 2.18), 1.21)
             add(out, d, piston(46, 0.135), 2.55)
         if opening:
-            for d, freq in [(0.18, 286), (0.43, 430), (0.8, 574)]:
-                add(out, d, strike("brass", freq, 2.78), 0.84)
+            add(out, 0.13, burst(0.71, 80, 740, 0.25)[::-1], 0.76)
+            grit(out, 0.73, 0.67, 63, 91, 1030, 0.8)
         else:
             add(out, 0.78, burst(0.97, 37, 132, 0.27), 0.88)
-            add(out, 0.82, strike("brass", 135, 3.8), 1.14)
+            add(out, 0.82, strike("stone", 95, 2.1), 1.14)
     if action in ("wave", "victory"):
         for i, d in enumerate([0, 0.132, 0.333]):
             add(out, d, strike("hide", 82 - i * 11, 4.81), 1.12)
             add(out, d, strike("wood", 131, 1.8), 0.48)
         t = clock(1.04)
-        horn = throat(1.04, u(85, 96), 0.57, [0.79, 0.97, 1, 1.01, 0.92], [0.41, 0.78, 0.84, 0.84, 0.39], 0.18)
+        horn = throat(1.04, u(58, 72), 0.52, [0.79, 1.16, 0.88, 0.81, 0.58], [0.41, 0.78, 0.84, 0.84, 0.39], 0.91, 19)
         add(out, 0.17, horn * shape(t, 0.01, 0.74, 1, 0.87, 0.82, 0.03), 0.67)
         if action == "victory":
-            for d, f in [(0.41, 143), (0.76, 214), (1.02, 286), (1.55, 430), (1.69, 574)]:
-                add(out, d, strike("brass", f, 3.06), 0.81)
-                add(out, d, strike("wood", f, 1.9), 0.66)
+            for d in [0.31, 0.49, 0.73, 1.41]:
+                add(out, d, burst(0.43, 75, 514, 0.09), 0.81)
+                add(out, d, strike("hide", u(70, 112), 2), 0.97)
+                add(out, d, piston(46, 0.105), 1.12)
     return room(out, "chamber", 0.52)
 
 
@@ -153,9 +155,10 @@ def world(name):
     category, action = name.split(".")
     if category == "ui":
         out = blank(0.32)
-        add(out, 0, strike("wood", u(940, 1120), 0.48))
+        add(out, 0, strike("hide", u(94, 137), 0.69))
+        add(out, 0.001, burst(0.038, 179, 983, 0.006), 0.76)
         if action == "press":
-            bolt(out, 0.018, 0.81, 1.51)
-            add(out, 0.035, strike("brass", 871, 0.57), 0.41)
+            bolt(out, 0.018, 0.54, 0.61)
+            add(out, 0.031, piston(64, 0.036), 1.25)
         return out
     return {"pickup": pickup, "arena": arena, "ambient": ambience}[category](action)

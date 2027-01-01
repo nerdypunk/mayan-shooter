@@ -9,6 +9,8 @@ for (const [path, url] of Object.entries(takes)) {
   if (name.startsWith("ambient.")) Object.assign(sound, { loop: true, vary: 0, priority: 0 });
   if (name.startsWith("coloso.")) Object.assign(sound, { reach: 48, priority: 3, max: 2 });
   if (name.startsWith("cria.")) Object.assign(sound, { reach: 10, max: 2, gap: .14 });
+  if (name.startsWith("xp.")) Object.assign(sound, { bus: "player", max: 2, priority: 1, vary: .055 });
+  if (name === "hit.kill") Object.assign(sound, { gap: .04, max: 3, priority: 2, vary: .065 });
 }
 
 export const originals = Object.keys(SFX);

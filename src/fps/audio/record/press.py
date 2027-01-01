@@ -307,9 +307,10 @@ def intermission():
         lay(x, 0, drum("kick", 0), 1.2)
         lay(x, 0.003, drum("steel", 2), 0.71)
         if name == "taken":
-            for j, f in enumerate([277, 415, 554, 587]):
-                lay(x, j * 0.061, strike("brass", f, 1.54), 0.54)
-            lay(x, 0.07, choir(0.69, 138.6), 0.42)
+            for d in [.01,.045,.11]:
+                lay(x, d, strike("hide", u(79,117), 1.54), .64)
+            lay(x, .014, burst(.29, 70, 1140, .037), .49)
+            lay(x, 0.07, choir(0.53, 87), 0.39)
         else:
             lay(x, 0, grind(1.4, 73), 0.88)
             lay(x, 0.06, clay(0.81, 719, True), 0.39)

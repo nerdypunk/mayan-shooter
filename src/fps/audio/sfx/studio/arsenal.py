@@ -43,10 +43,10 @@ def jaguar():
     bolt(out, 0.105, 0.66, 0.86)
     for i in range(2):
         at = 0.135 + i * 0.011
-        add(out, at, strike("brass", u(1600, 2100), 0.34), 0.16)
+        add(out, at, burst(0.043, 410, 2400, 0.005), 0.25)
         at += u(0.27, 0.48)
         for j in range(3):
-            add(out, at, strike("brass", u(1340, 1820), 0.27), 0.076 * 0.64**j)
+            add(out, at, burst(0.042, 250, 1510, 0.007), 0.14 * 0.64**j)
             at += u(0.04, 0.1) * 0.66**j
     grit(out, 0.18, 0.073, 16, 900, 6100, 0.19)
     bolt(out, 0.255, 1.13, 0.72)
@@ -74,7 +74,7 @@ def serpiente(action):
         bolt(out, 0.024, 0.58, 1.6)
         add(out, 0.045, burst(0.053, 760, 10200, 0.009), 0.54)
         add(out, 0.041, strike("iron", 397, 0.53), 0.33)
-        add(out, 0.07, strike("brass", u(2260, 3440), 0.44), 0.087)
+        add(out, 0.07, burst(0.056, 510, 2340, 0.006), 0.15)
         return room(out, "plaza", 0.18)
     out = blank(1.22)
     if action == "start":
@@ -86,7 +86,7 @@ def serpiente(action):
         for d in [0, 0.029, 0.071, 0.122, 0.191]:
             bolt(out, d, 0.14 + d, 1.35)
         for d in [0.08, 0.152, 0.227, 0.34, 0.61, 0.8]:
-            add(out, d, strike("brass", u(1720, 3530), 0.54), 0.12 * (1 - d))
+            add(out, d, burst(0.061, 304, 1900, 0.009), 0.17 * (1 - d))
     return room(out, "plaza", 0.12)
 
 
@@ -107,7 +107,7 @@ def eclipse():
     blast(out, 0, 0.9, 0.82)
     add(out, 0.02, burst(0.065, 40, 152, 0.065, 0.017), 0.7)
     blast(out, 0.105, u(0.57, 0.65), 1.54)
-    add(out, 0.105, strike("brass", 87, 2.4), 0.59)
+    add(out, 0.105, strike("hide", 77, 2.4), 0.79)
     bolt(out, 0.175, 1, 0.53)
     add(out, 0.21, corona(0.53, False), 0.34)
     add(out, 0.24, burst(1.4, 28, 94, 0.35, 0.067), 0.49)

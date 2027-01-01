@@ -12,6 +12,7 @@ import soundfile as sf
 from acoustics import RATE, band, rng
 from arsenal import LEVELS, weapon
 from bestiary import CALLS, SPECIES, creature
+from ringing import scan
 
 import world
 
@@ -24,8 +25,13 @@ def rms50(x):
     return np.sqrt(np.max(energy[width:] - energy[:-width]) / width)
 
 
-def master(x, db, loop):
-    x = band(x, 26, 17900)
+def master(x, db, name):
+    loop = name.startswith("ambient.")
+    gun = name.endswith(".fire") and not loop
+    x = band(x, 27, 11200 if gun else 6400)
+    x += (0.35 if gun else 0.72) * band(x, 42, 736)
+    if name.startswith(("hit.", "xp.", "pickup.", "ui.", "arena.", "tool.ready")):
+        x = band(x, 31, 2180)
     if loop:
         fade = np.linspace(0, np.pi / 2, RATE)
         x[:RATE] = np.sin(fade) * x[:RATE] + np.cos(fade) * x[-RATE:]
@@ -35,9 +41,11 @@ def master(x, db, loop):
         x = x[: max(RATE // 10, last + 2200)]
         x[:14] *= np.linspace(0, 1, 14)
         x[-2000:] *= np.linspace(1, 0, 2000)
+        if name in ("hit.enemy", "hit.kill", "hit.weak") or name.startswith("xp."):
+            x[-2000:] *= np.linspace(1, 0, 2000) ** 2
     x = np.tanh(x * (0.51 if db >= -14 else 0.29) / rms50(x))
     x *= 10 ** (db / 20) / rms50(x)
-    return 0.82 * np.tanh(x / 0.82)
+    return scan(0.82 * np.tanh(x / 0.82), RATE, suppress=True)
 
 
 def render(task):
@@ -52,7 +60,7 @@ def render(task):
         x = world.world(name)
     else:
         x = creature(*name.split("."))
-    y = master(x, db, name.startswith("ambient."))
+    y = master(x, db, name)
     dest = BANK / (stem + ".ogg")
     stream = BytesIO()
     sf.write(

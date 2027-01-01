@@ -1,6 +1,6 @@
 # Copán sound bank
 
-`index.ts` is the only connection to the game. There are 129 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire). The twelve additional registry names reuse files: two defaults and ten species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
+`index.ts` is the bank's connection to the game. There are 132 distinct cues in `bank/`, with four mono 48 kHz Vorbis takes each (eight for the rotary fire). The twelve additional registry names reuse files: two defaults and ten species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
 
 ## Audition
 
@@ -24,6 +24,7 @@ python -m venv /tmp/copan-sfx
 python -m pip install numpy==2.6.0 scipy==1.18.1 soundfile==0.14.0 pyloudnorm==0.2.0
 python studio/render.py
 python studio/measure.py
+python studio/ringing.py bank
 ```
 
 Pass prefixes to rebuild just a family, e.g. `python studio/render.py jaguar. escudo.windup`. Each take has a seed based on its name. The Ogg encoder assigns stream serials, so the renderer preserves existing files if their decoded samples already match. New files named `<cue>-<take>.ogg` join the registry on the next build.
@@ -31,6 +32,8 @@ Pass prefixes to rebuild just a family, e.g. `python studio/render.py jaguar. es
 In the soundboard's browser console, run `await (await import("/studio/verify.js")).verify()` to decode every unique file, render the demo, then stress the mix with 40 enemies, 100 rotary shots, explosions, impacts, steps and Mandíbula at maximum music volume. It reports the high-water mark of the mixer's voice counter and checks shot admission and sample peaks. The optional callback `verify((name, stereo) => …)` receives interleaved 48 kHz stereo Float32 samples. Save as WAV and pass the paths to `measure.py` for the same 4× oversampled peak and loudness checks as the bank.
 
 The meter checks the loudest sliding 50 ms against the intended mix, the last 10 ms of one-shots, seam discontinuities for loops, and the 12 MB cap. LUFS uses silence padding for sub-500 ms files; it is not a substitute for matching short transients. The species check holds one take out at a time, comparing 21-band log-energy statistics against the other three takes per species for the same action. This checks separability, not human recognition.
+
+`ringing.py` flags stationary lines from 800 Hz to 15.5 kHz in nine consecutive 48 ms windows spaced 12 ms apart. A line must exceed 4.3 times its local 23-bin mean magnitude and 2.9% of the file's largest spectral magnitude. The renderer attenuates these regions, then the scanner checks the encoded files. Short non-tonal cracks are intentional. `hit.kill` pairs a damped bone break with a wet impact and pressure pulse; the XP layer adds weight at three and six kills in a 3.5 s chain. The kill pulse and XP layer have separate retrigger limits.
 
 ## Sound design
 

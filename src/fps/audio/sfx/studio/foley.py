@@ -1,5 +1,6 @@
 import numpy as np
 from acoustics import (
+    RATE,
     add,
     air,
     blank,
@@ -29,6 +30,9 @@ LEVELS = {
     "hit.enemy": -19,
     "hit.kill": -15,
     "hit.weak": -16,
+    "xp.crush": -22,
+    "xp.chain": -19,
+    "xp.rampage": -17,
     "explosion": -9,
     "player.step.stone": -31,
     "player.step.earth": -31,
@@ -91,9 +95,9 @@ def impact(material):
             add(out, d, strike("wood", u(360, 1550), 0.43), 0.46 * np.exp(-d * 18))
         grit(out, 0.021, 0.2, 21, 920, 5800, 0.32)
     elif material == "armor":
-        add(out, 0, strike("iron", u(229, 350), 1.94), 1.17)
-        add(out, 0.003, strike("brass", u(826, 1110), 1.28), 0.56)
-        add(out, 0.009, piston(710, 0.036, 5), 0.34)
+        add(out, 0, strike("iron", u(139, 202), 0.51), 1.17)
+        add(out, 0.003, burst(0.09, 230, 1800, 0.012), 0.86)
+        add(out, 0.009, piston(81, 0.032, 2), 1.14)
         grit(out, 0.007, 0.11, 19, 1300, 9300, 0.32)
     elif material == "flesh":
         add(out, 0, strike("hide", u(80, 120), 1.68), 1.29)
@@ -149,7 +153,7 @@ def player(action):
         add(out, 0, swipe(0.31, 0.8))
         add(out, 0.024, burst(0.29, 2400, 13400, 0.059, 0.011), 0.48)
         add(out, 0.017, piston(79, 0.082, 2.8), 1.2)
-        add(out, 0.038, strike("brass", 596, 0.67), 0.17)
+        add(out, 0.038, burst(0.07, 150, 960, 0.021), 0.37)
     elif action == "mantle":
         for at in [0, 0.056]:
             add(out, at, strike("hide", u(150, 230)), 0.68)
@@ -180,6 +184,43 @@ def player(action):
     return out
 
 
+def crunch(name):
+    out = blank(0.38)
+    kill = name == "hit.kill"
+    weak = name == "hit.weak"
+    add(out, 0, burst(0.12, 160, 640, 0.017), 1.15)
+    add(out, 0.001, burst(0.064, 580, 3600, 0.005), 1.06)
+    add(out, 0.002, strike("hide", u(75, 114), 1.05), 1.39)
+    add(out, 0.004, piston(u(48, 59) if kill else u(73, 93), 0.043 if kill else 0.024, 2.37), 2.14)
+    for d in u(0.004, 0.041 if kill else 0.023, 6 if kill else 3):
+        add(out, d, strike("wood", u(128, 347), 0.24), u(0.41, 0.91))
+        add(out, d, burst(0.038, 450, 2600, 0.004), 0.71)
+    if weak:
+        add(out, 0.034, burst(0.063, 280, 2170, 0.009), 0.97)
+        add(out, 0.035, strike("hide", 143, 0.61), 1.35)
+    if kill:
+        spray(out, 0.007, 0.094, 40, 0.88)
+        add(out, 0.023, burst(0.13, 72, 257, 0.035), 0.84)
+        grit(out, 0.016, 0.066, 17, 141, 1035, 0.54)
+    return room(out, "court", 0.125)[: int(RATE * (0.24 if kill else 0.155))]
+
+
+def xp(action):
+    depth = ["crush", "chain", "rampage"].index(action)
+    out = blank(0.48)
+    add(out, 0.012, piston(u(51, 61) - depth * 5, 0.044 + depth * 0.014, 1.87), 1.4)
+    add(out, 0.018, burst(0.19, 67, 382, 0.039), 0.83)
+    for i in range(1 + depth):
+        add(out, 0.023 + i * 0.027, strike("hide", u(70, 113), 1.52), 0.74)
+    if depth:
+        sec = 0.115 + 0.067 * depth
+        t = clock(sec)
+        growl = throat(sec, 65, 0.51, [1.28, 0.81, 0.55], [0.76, 0.53, 0.15], 1.1, 26)
+        add(out, 0.019, growl * shape(t, 0.1, 1, 0.56, 0.13, 0), depth * 0.46)
+        grit(out, 0.029, 0.098, 18 * depth, 180, 1190, 0.42)
+    return room(out, "court", 0.19)[: int(RATE * (0.23 + 0.087 * depth))]
+
+
 def foley(name):
     if name.startswith("player.step"):
         return room(step(name.split(".")[-1]), "plaza", 0.085)
@@ -196,22 +237,17 @@ def foley(name):
         for d in u(0.13, 1.22, 27):
             add(out, d, strike("stone", u(160, 1090)), 0.61 * np.exp(-2.2 * d))
         return room(out, "court", 0.48)
+    if name.startswith("xp."):
+        return xp(name[3:])
     if name.startswith("hit."):
-        add(out, 0, strike("wood", u(730, 925), 0.52), 0.81)
-        add(out, 0.002, burst(0.074, 1680, 11200, 0.009), 0.72)
-        if name == "hit.kill":
-            add(out, 0.021, strike("brass", 954, 0.65), 0.58)
-            add(out, 0.029, strike("hide", 156, 1.48), 1.41)
-        elif name == "hit.weak":
-            add(out, 0.012, strike("brass", 1680, 0.75), 0.66)
-            add(out, 0.047, strike("brass", 2220, 0.57), 0.41)
+        return crunch(name)
     elif name == "melee.swing":
         add(out, 0, swipe(0.23, 1.06))
         add(out, 0.054, strike("iron", 880), 0.16)
     elif name == "finisher.start":
         add(out, 0, swipe(0.175, 1.58))
         bolt(out, 0.075, 0.56, 1.63)
-        add(out, 0.083, strike("brass", 686), 0.28)
+        add(out, 0.083, burst(0.07, 240, 1700, 0.011), 0.48)
     elif name == "finisher.hit":
         add(out, 0, impact("flesh"), 1.36)
         add(out, 0.004, piston(49, 0.098, 3.68), 3.16)
@@ -235,6 +271,6 @@ def foley(name):
             bolt(out, d, 0.51, 1.3)
     elif name == "tool.ready":
         bolt(out, 0, 0.73)
-        add(out, 0.053, strike("brass", 658), 0.51)
-        add(out, 0.108, strike("brass", 987), 0.42)
+        add(out, 0.057, strike("hide", 115), 1.11)
+        add(out, 0.061, burst(0.19, 115, 823, 0.056), 0.48)
     return room(out, "court" if name.startswith(("finisher", "tool")) else "plaza", 0.14)

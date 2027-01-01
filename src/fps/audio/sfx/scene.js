@@ -13,6 +13,8 @@ export function combat() {
   play(1.46, "ascua.attack", .16, 3);
   play(1.57, "jaguar.fire", undefined, undefined, .35);
   play(1.62, "hit.flesh", .25, 4);
+  play(1.62, "hit.kill");
+  play(1.62, "xp.crush");
   play(1.65, "ascua.death", .22, 4);
   play(2.03, "astilla.alert", .73, 11);
   play(2.11, "cria.alert", -.62, 7);
@@ -25,6 +27,10 @@ export function combat() {
   }
   play(3.14, "astilla.death", .66, 9);
   play(3.42, "cria.death", .31, 6);
+  for (const at of [3.14, 3.42, 3.65, 3.88, 4.23]) {
+    play(at, "hit.kill");
+    play(at, at >= 4.2 ? "xp.rampage" : at >= 3.4 ? "xp.chain" : "xp.crush");
+  }
   play(3.85, "escudo.hurt", -.51, 6);
   play(4.6, "serpiente.stop");
   play(4.67, "escudo.stagger", -.42, 5);
