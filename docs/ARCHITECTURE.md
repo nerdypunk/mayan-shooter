@@ -109,7 +109,18 @@ pickups, and runs the route with the real player controller. `node scripts/expor
 Listens to hits, deaths, tracers and explosions. Projectiles look as `PROJECTILE_LOOKS[kind]` says.
 
 ### HUD: `hud/`
-Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`.
+Reads `useView` and `useSession`, and events for hit markers and damage direction. Text is in `hud/text.ts`; the
+game's name is in `hud/brand.ts`. React draws a piece only when its number changes: anything that moves every
+frame (sway, the sight, damage arcs, the boss bar, the objective marker, the clock) is written straight to its
+element from the one tick in `hud/state.ts`.
+
+- **HUD lab:** add `?hud` to the address for a panel that triggers every state without playing
+  (`?hud=survival,hurt,dead&bg=target&hold` starts with scenes applied, over the concept image, held still).
+- **Survival mode:** emit `survival:state` (wave, objective, power-ups; declared in `hud/events.ts`) when one of
+  them changes. The HUD takes the time survived from `clock.time`, keeps the best run on the device, and builds
+  the death screen around it.
+- **Mouse capture refused:** emit `mouse:refused` from input; until then `hud/mouse.ts` detects it by itself.
+- **Boss bar:** any live enemy whose kind is in `hud/bosses.ts` gets one, from `health / def.maxHealth`.
 
 ### Audio: `audio/`
 
