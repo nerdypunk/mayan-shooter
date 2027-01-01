@@ -8,8 +8,16 @@ import { MOVE_FILTER, PLAYER_GROUPS } from "../core/physics";
 import { setPhase, setView, useView } from "../core/session";
 import { useSettings } from "../core/settings";
 import { clock, phys, type System } from "../core/system";
-import { consume, input } from "./input";
+import { consume, input, updateLook } from "./input";
+import { findLedge } from "./mantle";
 import { MOVE } from "./tuning";
+
+declare module "../core/events" {
+  interface GameEvents {
+    /** Started climbing a ledge: `height` metres in `time` seconds. */
+    "player:mantle": { height: number; time: number };
+  }
+}
 
 export const PLAYER_RADIUS = 0.35;
 /** Half the length of the capsule's straight part. */
@@ -32,6 +40,8 @@ export const player = {
   grounded: false,
   sprinting: false,
   airJumps: 0,
+  /** Climbing a ledge. */
+  mantling: false,
   /** Camera position this frame (interpolated), and where it looks. */
   eye: new Vector3(),
   forward: new Vector3(0, 0, -1),
@@ -44,13 +54,54 @@ let controller: KinematicCharacterController | null = null;
 const UP = new Vector3(0, 1, 0);
 const wish = new Vector3();
 const flat = new Vector3();
+const look = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 let lastGrounded = 0;
 let jumpAsked = -1;
 let stride = 0;
-/** The camera eases over steps and stair edges instead of snapping. */
+/** The camera eases over single steps instead of snapping. Follows the fixed step, like the position, and is drawn interpolated like it. */
 let eyeLag = 0;
-let landDip = 0;
+let prevLag = 0;
+/** Height gained per step on the current slope. */
+let slopeRise = 0;
+/** Knees bending on landing: a critically damped spring, so it neither snaps nor bounces. */
+let dip = 0;
+let dipSpeed = 0;
+const DIP_STIFF = 18;
+let safeUntil = 0;
+
+/** View shake, 0 at rest. Only moves the camera back and tilts it around the crosshair: aim never changes. */
+const shake = { back: 0, roll: 0 };
+export function shakeView(back: number, roll: number) {
+  shake.back = Math.min(0.14, shake.back + back);
+  shake.roll = MathUtils.clamp(shake.roll + roll * (Math.random() < 0.5 ? -1 : 1), -0.035, 0.035);
+}
+
+let mantle: { from: Vector3; to: Vector3; age: number; time: number } | null = null;
+/** A scripted dash that ends at `to` after `left` seconds, looking at `look`. Started by the finisher. */
+export interface Lunge {
+  to: Vector3;
+  look: Vector3;
+  left: number;
+}
+let lunge: Lunge | null = null;
+/** The caller may keep moving `to` and `look` while it lasts. The player holds still at the end until `endLunge`. */
+export function startLunge(l: Lunge) {
+  lunge = l;
+  mantle = null;
+  player.mantling = false;
+}
+export function endLunge() {
+  if (!lunge) return;
+  lunge = null;
+  player.vel.set(0, 0, 0);
+  player.airJumps = MOVE.airJumps;
+}
+
+/** No damage for this many seconds from now. */
+export function protectPlayer(seconds: number) {
+  safeUntil = Math.max(safeUntil, clock.time + seconds);
+}
 
 export function teleportPlayer(x: number, y: number, z: number, yaw = player.yaw) {
   player.pos.set(x, y, z);
@@ -58,7 +109,9 @@ export function teleportPlayer(x: number, y: number, z: number, yaw = player.yaw
   player.vel.set(0, 0, 0);
   player.yaw = yaw;
   player.pitch = 0;
-  eyeLag = 0;
+  eyeLag = prevLag = slopeRise = dip = dipSpeed = shake.back = shake.roll = 0;
+  mantle = lunge = null;
+  player.mantling = false;
   body?.setTranslation(player.pos, true);
   body?.setNextKinematicTranslation(player.pos);
 }
@@ -66,7 +119,7 @@ export function teleportPlayer(x: number, y: number, z: number, yaw = player.yaw
 /** Armor takes the damage first. */
 export function hurtPlayer(amount: number, from: Vector3 | null = null) {
   const v = useView.getState();
-  if (v.health <= 0) return;
+  if (v.health <= 0 || clock.time < safeUntil) return;
   const absorbed = Math.min(v.armor, amount);
   const health = Math.max(0, v.health - (amount - absorbed));
   setView({ armor: v.armor - absorbed, health });
@@ -90,12 +143,17 @@ export function giveArmor(amount: number) {
   return armor - v.armor;
 }
 
-function accelerate(dt: number) {
+/** Sets `wish` to the velocity the keys ask for; false when no direction is held. */
+function readWish() {
   player.sprinting = input.sprint && input.moveZ < 0;
   wish.set(input.moveX, 0, input.moveZ);
-  const moving = wish.lengthSq() > 0;
-  const speed = player.sprinting ? MOVE.sprint : MOVE.run;
-  if (moving) wish.normalize().applyAxisAngle(UP, player.yaw).multiplyScalar(speed);
+  if (wish.lengthSq() === 0) return false;
+  wish.normalize().applyAxisAngle(UP, player.yaw).multiplyScalar(player.sprinting ? MOVE.sprint : MOVE.run);
+  return true;
+}
+
+function accelerate(dt: number) {
+  const moving = readWish();
   const rate = player.grounded ? (moving ? MOVE.groundAccel : MOVE.groundStop) : moving ? MOVE.airAccel : MOVE.airStop;
   flat.set(player.vel.x, 0, player.vel.z);
   const gap = wish.sub(flat);
@@ -115,17 +173,66 @@ function jump() {
   lastGrounded = -1;
   player.grounded = false;
   player.vel.y = fromGround ? MOVE.jump : MOVE.airJump;
+  // The air jump turns on the spot toward the keys.
+  if (!fromGround && readWish()) {
+    player.vel.x = wish.x;
+    player.vel.z = wish.z;
+  }
   emit("player:jump", { double: !fromGround });
 }
 
+/** In the air and pushing into a wall with a reachable top: climb it. */
+function tryMantle() {
+  if (player.grounded || clock.time - lastGrounded < 0.05 || !readWish()) return;
+  const to = findLedge(player.pos, wish.normalize());
+  if (!to) return;
+  const height = to.y - player.pos.y;
+  // Still rising fast enough to clear it: leave the jump alone.
+  if (player.vel.y > 0 && player.vel.y ** 2 / (2 * MOVE.gravity) > height + 0.1) return;
+  mantle = { from: player.pos.clone(), to, age: 0, time: MOVE.mantleTime + MOVE.mantleTimePerMetre * height };
+  player.mantling = true;
+  player.vel.set(0, 0, 0);
+  emit("player:mantle", { height, time: mantle.time });
+}
+
+/** Up first, then over the edge. */
+function climb(dt: number) {
+  if (!mantle || !body) return;
+  if (consume("jump")) jumpAsked = clock.time;
+  mantle.age += dt;
+  const k = Math.min(1, mantle.age / mantle.time);
+  const up = 1 - (1 - Math.min(1, k / 0.7)) ** 2;
+  player.prev.copy(player.pos);
+  player.pos.lerpVectors(mantle.from, mantle.to, MathUtils.smoothstep(k, 0.35, 1));
+  player.pos.y = MathUtils.lerp(mantle.from.y, mantle.to.y, up);
+  body.setNextKinematicTranslation(player.pos);
+  if (k < 1) return;
+  // Come out running, free to jump again.
+  mantle = null;
+  player.mantling = false;
+  if (readWish()) player.vel.copy(wish);
+  player.grounded = true;
+  player.airJumps = MOVE.airJumps;
+  lastGrounded = clock.time;
+  if (jumpAsked >= 0) jumpAsked = clock.time;
+}
+
+function dash(dt: number) {
+  if (!lunge) return;
+  player.vel.copy(lunge.to).sub(player.pos);
+  player.vel.divideScalar(Math.max(dt, lunge.left));
+  lunge.left -= dt;
+  slide(dt, false);
+}
+
 const move = new Vector3();
-function slide(dt: number) {
+function slide(dt: number, snap = player.vel.y <= 0) {
   if (!controller || !collider || !body) return;
   const wasGrounded = player.grounded;
   const fall = -player.vel.y;
   move.copy(player.vel).multiplyScalar(dt);
-  if (player.vel.y > 0) controller.disableSnapToGround();
-  else controller.enableSnapToGround(0.5);
+  if (snap) controller.enableSnapToGround(0.5);
+  else controller.disableSnapToGround();
   controller.computeColliderMovement(collider, move, phys.rapier.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_FILTER);
   const done = controller.computedMovement();
   player.grounded = controller.computedGrounded() && player.vel.y <= 0;
@@ -148,10 +255,12 @@ function slide(dt: number) {
     lastGrounded = clock.time;
     player.airJumps = MOVE.airJumps;
     // Steps up to the auto-step height move the capsule at once; the eye catches up.
-    const climb = done.y;
-    if (wasGrounded && Math.abs(climb) > 0.12) eyeLag = MathUtils.clamp(eyeLag - climb, -0.6, 0.6);
+    // Only what differs from the slope being walked counts, so a long stair doesn't drag the view down.
+    const bump = done.y - slopeRise;
+    if (wasGrounded && Math.abs(bump) > 0.06) eyeLag = MathUtils.clamp(eyeLag - bump, -0.6, 0.6);
+    slopeRise += MathUtils.clamp(bump, -0.04, 0.04);
     if (!wasGrounded && fall > 4) {
-      landDip = Math.min(0.25, fall * 0.014);
+      dipSpeed += Math.min(4, fall * 0.25);
       emit("player:land", { speed: fall });
     }
     player.vel.y = -2;
@@ -160,7 +269,7 @@ function slide(dt: number) {
       stride = 0;
       emit("player:step", { sprinting: player.sprinting });
     }
-  }
+  } else slopeRise = 0;
 }
 
 export const playerSystem: System = {
@@ -182,29 +291,47 @@ export const playerSystem: System = {
   reset() {
     teleportPlayer(...PLAYER_SPAWN, SPAWN_YAW);
     lastGrounded = jumpAsked = -1;
+    safeUntil = 0;
     setView({ health: 100, armor: 0 });
   },
   step(dt) {
+    prevLag = eyeLag;
+    eyeLag = MathUtils.damp(eyeLag, 0, 14, dt);
+    if (lunge) return dash(dt);
+    if (mantle) return climb(dt);
     accelerate(dt);
     player.vel.y = Math.max(-MOVE.maxFall, player.vel.y - MOVE.gravity * dt);
     jump();
     slide(dt);
+    tryMantle();
     if (player.pos.y < -30) teleportPlayer(...PLAYER_SPAWN, SPAWN_YAW);
   },
   frame(dt, alpha, camera) {
+    updateLook(dt);
     player.yaw -= input.lookX;
     player.pitch = MathUtils.clamp(player.pitch - input.lookY, -MAX_PITCH, MAX_PITCH);
     input.lookX = input.lookY = 0;
+    if (lunge) {
+      const to = look.copy(lunge.look).sub(player.eye);
+      const turn = Math.atan2(-to.x, -to.z) - player.yaw;
+      const ease = 1 - Math.exp(-dt * 18);
+      player.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
+      player.pitch += (Math.atan2(to.y, Math.hypot(to.x, to.z)) - player.pitch) * ease;
+    }
 
-    eyeLag = MathUtils.damp(eyeLag, 0, 14, dt);
-    landDip = MathUtils.damp(landDip, 0, 9, dt);
+    const spring = dipSpeed + DIP_STIFF * dip;
+    const decay = Math.exp(-DIP_STIFF * dt);
+    dip = (dip + spring * dt) * decay;
+    dipSpeed = spring * decay - DIP_STIFF * dip;
     player.eye.lerpVectors(player.prev, player.pos, alpha);
-    player.eye.y += EYE + eyeLag - landDip;
-    camera.position.copy(player.eye);
-    camera.quaternion.setFromEuler(euler.set(player.pitch, player.yaw, 0));
+    player.eye.y += EYE + MathUtils.lerp(prevLag, eyeLag, alpha) - dip;
+    shake.back = MathUtils.damp(shake.back, 0, 14, dt);
+    shake.roll = MathUtils.damp(shake.roll, 0, 12, dt);
+    camera.quaternion.setFromEuler(euler.set(player.pitch, player.yaw, shake.roll));
     player.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    camera.position.copy(player.eye).addScaledVector(player.forward, -shake.back);
 
-    const fov = useSettings.getState().fov + (player.sprinting && player.grounded ? 5 : 0);
+    const fov = useSettings.getState().fov + (player.sprinting ? 5 : 0);
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov = MathUtils.damp(camera.fov, fov, 10, dt);
       camera.updateProjectionMatrix();

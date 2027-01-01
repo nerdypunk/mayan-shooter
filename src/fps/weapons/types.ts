@@ -18,11 +18,17 @@ export interface WeaponDef {
   slot: number;
   /** false = one shot per click. */
   automatic: boolean;
-  /** Seconds between shots. */
+  /** Seconds between shots (the fastest, if it changes). */
   interval: number;
   /** One pool per weapon, no reloading. */
   ammo: { start: number; max: number; perShot: number };
   fire(shot: Shot): void;
+  /** View shake per shot: backwards (m) and tilt (rad). Neither moves the crosshair off the target. */
+  kick: { back: number; roll: number };
+  /** Every step, in hand or not. `trigger` = it is being fired and has ammo. Spin and heat live here. */
+  step?(s: { trigger: boolean; dt: number }): void;
+  /** For a changing rate of fire: seconds between shots right now, Infinity = not ready to shoot. Replaces `interval`. */
+  currentInterval?(): number;
   /** Right mouse button. Called every step while held. */
   altFire?(shot: Shot, dt: number): void;
 }

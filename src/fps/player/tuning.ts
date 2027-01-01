@@ -3,7 +3,7 @@ export const MOVE = {
   run: 9.5,
   sprint: 13,
   groundAccel: 95,
-  airAccel: 48,
+  airAccel: 70,
   /** Slowing down with no keys held. */
   groundStop: 80,
   airStop: 6,
@@ -15,6 +15,13 @@ export const MOVE = {
   coyote: 0.1,
   /** A jump pressed this long before landing still counts. */
   jumpBuffer: 0.12,
+  /** Highest ledge that can be grabbed, above the soles. */
+  mantleReach: 2.1,
+  /** How close the wall has to be (beyond the player's own radius). */
+  mantleGrab: 0.45,
+  /** Climbing takes mantleTime plus mantleTimePerMetre for each metre of height. */
+  mantleTime: 0.13,
+  mantleTimePerMetre: 0.07,
   maxFall: 40,
   /** Maya stairs are 45–55°; their invisible ramps must stay walkable. */
   maxSlope: (62 * Math.PI) / 180,
