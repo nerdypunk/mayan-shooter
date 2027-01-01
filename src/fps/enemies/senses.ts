@@ -1,0 +1,135 @@
+// What the four creatures share: looking at the player, turning, and getting around.
+import { Vector3 } from "three";
+import { lineOfSight } from "../core/physics";
+import { clock } from "../core/system";
+import { player, PLAYER_FEET, PLAYER_HALF, PLAYER_RADIUS } from "../player/player";
+import { leap, relocate, setAction } from "./enemies";
+import { clearWalk, nextStep, pathCost } from "./nav";
+import type { Enemy } from "./types";
+
+/** The player, as the thinking enemy sees them. Valid until the next `look`. */
+export const seen = {
+  /** Flat direction to the player, length 1. */
+  dir: new Vector3(),
+  /** Flat distance. */
+  dist: 0,
+  /** Player's feet above (+) or below (-) the enemy's. */
+  rise: 0,
+  clear: false,
+};
+
+const eye = new Vector3();
+export const eyeOf = (e: Enemy, out: Vector3) => out.copy(e.pos).setY(e.pos.y + e.def.height * 0.8);
+
+export function look(e: Enemy) {
+  seen.dir.set(player.pos.x - e.pos.x, 0, player.pos.z - e.pos.z);
+  seen.dist = seen.dir.length();
+  if (seen.dist > 0.01) seen.dir.divideScalar(seen.dist);
+  seen.rise = player.pos.y - PLAYER_FEET - e.pos.y;
+  const m = e.memory;
+  if (!(clock.time < m.lookAt)) {
+    m.lookAt = clock.time + 0.12 + Math.random() * 0.06;
+    m.clear = +lineOfSight(eyeOf(e, eye), player.pos);
+  }
+  seen.clear = !!m.clear;
+  return seen;
+}
+
+/** Turn towards a flat direction, at `rate` rad/s. */
+export function face(e: Enemy, x: number, z: number, rate: number, dt: number) {
+  if (Math.abs(x) + Math.abs(z) < 0.01) return;
+  const want = Math.atan2(-x, -z);
+  const gap = Math.atan2(Math.sin(want - e.yaw), Math.cos(want - e.yaw));
+  e.yaw += Math.max(-rate * dt, Math.min(rate * dt, gap));
+}
+
+/** Is its body touching the player's? */
+export function touching(e: Enemy, reach = 0.25) {
+  const flat = Math.hypot(player.pos.x - e.pos.x, player.pos.z - e.pos.z);
+  const feet = player.pos.y - PLAYER_FEET;
+  return (
+    flat < e.def.radius + PLAYER_RADIUS + reach &&
+    feet < e.pos.y + e.def.height + reach &&
+    feet + 2 * (PLAYER_HALF + PLAYER_RADIUS) > e.pos.y - reach
+  );
+}
+
+const goal = new Vector3();
+/** Out of sight and no closer for this long: come back elsewhere. */
+const LOST_AFTER = 12;
+
+/** Jump onto something `rise` metres higher. */
+function hop(e: Enemy, to: Vector3) {
+  const rise = Math.max(0.3, to.y - e.pos.y);
+  const up = Math.sqrt(50 * (rise + 0.8));
+  const time = (up + Math.sqrt(up * up - 50 * rise)) / 25;
+  const dx = to.x - e.pos.x;
+  const dz = to.z - e.pos.z;
+  const len = Math.hypot(dx, dz) || 1;
+  // The wall holds it back on the way up, so it needs speed left for the top.
+  const speed = Math.max(len / time, 3.5 + e.def.radius);
+  leap(e, (dx / len) * speed, up, (dz / len) * speed);
+}
+
+/** Walk in a flat direction. Returns false if there is a wall or a fall ahead. */
+export function walk(e: Enemy, x: number, z: number, speed: number) {
+  const len = Math.hypot(x, z) || 1;
+  const ahead = 1.2 + e.def.radius;
+  if (!clearWalk(e.pos, e.pos.x + (x / len) * ahead, e.pos.z + (z / len) * ahead)) return false;
+  setAction(e, "move");
+  e.vel.x = (x / len) * speed;
+  e.vel.z = (z / len) * speed;
+  return true;
+}
+
+/** Go to the player: straight if nothing is in the way, else along the flow field. */
+export function chase(e: Enemy, speed: number, turn: number, dt: number) {
+  if (e.airborne) return;
+  const m = e.memory;
+  setAction(e, "move");
+  goal.copy(player.pos);
+  let way: "walk" | "hop" | null = "walk";
+  const straight = Math.abs(seen.rise) < 1.5 && seen.dist < 25 && seen.clear && clearWalk(e.pos, player.pos.x, player.pos.z);
+  if (!straight) way = nextStep(e.pos, goal);
+  if (!way) goal.copy(player.pos);
+  const dx = goal.x - e.pos.x;
+  const dz = goal.z - e.pos.z;
+  const len = Math.hypot(dx, dz);
+  face(e, dx, dz, turn, dt);
+  if (way === "hop" && e.grounded) return hop(e, goal);
+  if (len > 0.05) {
+    e.vel.x = (dx / len) * speed;
+    e.vel.z = (dz / len) * speed;
+  }
+
+  const cost = pathCost(e.pos);
+  if (seen.clear || cost < (m.best ?? Infinity) - 3) {
+    m.best = cost;
+    m.bestAt = clock.time;
+  } else if (clock.time - (m.bestAt ??= clock.time) > LOST_AFTER) {
+    m.best = Infinity;
+    m.bestAt = clock.time;
+    return relocate(e);
+  }
+
+  // Every half second of walking: did it get anywhere? If not, jump; if that doesn't help, come back elsewhere.
+  m.walked = (m.walked ?? 0) + dt;
+  if (m.walked < 0.5) return;
+  const moved = Math.hypot(e.pos.x - (m.fromX ?? 1e9), e.pos.z - (m.fromZ ?? 1e9));
+  m.walked = 0;
+  m.fromX = e.pos.x;
+  m.fromZ = e.pos.z;
+  if (moved > speed * 0.12) {
+    m.stuck = Math.max(0, (m.stuck ?? 0) - 0.5);
+    return;
+  }
+  if (seen.dist < e.def.radius + 1.5 && Math.abs(seen.rise) < 2) return;
+  m.stuck = (m.stuck ?? 0) + 1;
+  if (m.stuck >= 7) {
+    m.stuck = 0;
+    relocate(e);
+  } else if (m.stuck >= 2 && e.grounded) {
+    goal.y = e.pos.y + 0.6 + m.stuck * 0.4;
+    hop(e, goal);
+  }
+}

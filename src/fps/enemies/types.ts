@@ -27,6 +27,8 @@ export interface Enemy {
   /** clock.time of the last hit taken, for the flash. */
   hurtAt: number;
   grounded: boolean;
+  /** In the middle of a jump or leap (see `leap` in enemies.ts). */
+  airborne: boolean;
   /** Stands still and never attacks (practice targets). */
   passive: boolean;
   /** Arena it counts toward, or null. */
@@ -43,6 +45,10 @@ export interface EnemyDef {
   radius: number;
   height: number;
   flying?: boolean;
+  /** Sphere that takes `times` the damage when shot from the front. Offset from the feet, facing -z. */
+  weak?: { at: [number, number, number]; radius: number; times: number };
+  /** Share of the push it takes from hits (default 1). */
+  knockback?: number;
   /** Below this health it is staggered once, open to a finisher. 0 = never. */
   staggerBelow: number;
   staggerTime: number;
