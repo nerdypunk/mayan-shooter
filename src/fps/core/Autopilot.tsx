@@ -70,9 +70,9 @@ export function Autopilot({ ready }: { ready: boolean }) {
           if (target && roomy) {
             // Fights at a distance: closes in on what is far, gives ground to what is near, and circles in between.
             const d = Math.hypot(target.pos.x - P.x, target.pos.z - P.z);
-            const keep = target.def.height < 1.7 ? 11 : 9;
-            fwd = target.state === "staggered" ? 1 : d > 18 ? 0.9 : d < keep ? -1 : 0;
-            side = target.state === "staggered" ? 0 : strafe || (d >= keep && d <= 18 ? 1 : 0);
+            const keep = target.def.height < 1.7 ? 8.5 : 7;
+            fwd = target.state === "staggered" ? 1 : d > 14 ? 1.1 : d < keep ? -1 : 0;
+            side = target.state === "staggered" ? 0 : strafe || (d >= keep && d <= 14 ? 1 : 0);
           }
           // What it wants, in the world; then the key combination that gets closest without running into anything.
           const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
@@ -101,7 +101,7 @@ export function Autopilot({ ready }: { ready: boolean }) {
         if (t >= reactAt) {
           let yaw = Math.atan2(-(gx - P.x), -(gz - P.z)), pitch = -0.03;
           if (target) {
-            const e = target.renderPos, d = Math.hypot(e.x - P.x, e.z - P.z);
+            const e = mid.copy(target.renderPos).addScaledVector(target.vel, 0.12).addScaledVector(player.vel, -0.12), d = Math.hypot(e.x - P.x, e.z - P.z);
             if (d > 1.5) yaw = Math.atan2(-(e.x - P.x), -(e.z - P.z));
             else yaw = player.yaw;
             pitch = MathUtils.clamp(Math.atan2(e.y + target.def.height * 0.78 - P.y, Math.max(5, d)), -0.2, 0.4);
@@ -114,11 +114,11 @@ export function Autopilot({ ready }: { ready: boolean }) {
         // Nobody holds the sight dead centre.
         const offX = 0.011 * Math.sin(t * 1.3) + 0.007 * Math.sin(t * 2.9 + 1), offY = 0.007 * Math.sin(t * 1.7 + 2);
         // A damped spring with limits: speeds up, slows down and settles, like a wrist.
-        const pull = target ? 110 : 12, drag = 2 * Math.sqrt(pull), top = target ? 2.4 : 1.1;
+        const pull = target ? 110 : 12, drag = 2 * Math.sqrt(pull), top = target ? 2.1 : 1.3;
         const push = pull * wrap(seenYaw + offX - player.yaw) - drag * yawV;
         yawV = MathUtils.clamp(yawV + MathUtils.clamp(push, -13, 13) * dt, -top, top);
         const lift = pull * 0.6 * (seenPitch + offY - player.pitch) - drag * 0.8 * pitchV;
-        pitchV = MathUtils.clamp(pitchV + MathUtils.clamp(lift, -6, 6) * dt, -0.9, 0.9);
+        pitchV = MathUtils.clamp(pitchV + MathUtils.clamp(lift, -8, 8) * dt, -0.9, 0.9);
         player.yaw += yawV * dt;
         player.pitch += pitchV * dt;
 
@@ -127,10 +127,10 @@ export function Autopilot({ ready }: { ready: boolean }) {
           // Only with the sight on its body and nothing in between.
           const off = Math.abs(wrap(Math.atan2(-(e.x - P.x), -(e.z - P.z)) - player.yaw));
           const rise = Math.abs(Math.atan2(e.y + h * 0.7 - P.y, d) - player.pitch);
-          if (off < (target.def.radius * 1.6) / d && rise < (h * 0.5) / d && visible(target)) triggerUntil = t + 0.07;
+          if (off < Math.max(0.055, (target.def.radius * 1.8) / d) && rise < Math.max(0.07, (h * 0.8) / d) && visible(target)) triggerUntil = t + 0.13;
         }
         // One on its knees is for finishing by hand: stop shooting, walk up and do it.
-        const kneeling = target?.state === "staggered" && Math.hypot(target.pos.x - P.x, target.pos.z - P.z) < 14;
+        const kneeling = target?.state === "staggered" && Math.hypot(target.pos.x - P.x, target.pos.z - P.z) < 8;
         input.fire = !!target && !kneeling && t < triggerUntil;
         if (kneeling && t > finishAt && t > reactAt) {
           const dx = target!.pos.x - P.x, dz = target!.pos.z - P.z;
@@ -138,14 +138,14 @@ export function Autopilot({ ready }: { ready: boolean }) {
         }
       },
     };
-    const mid = new Vector3(), feet = new Vector3();
+    const mid = new Vector3(), eyes = new Vector3(), feet = new Vector3();
     const sights = new Map<number, { at: number; clear: boolean; seen: number }>();
     /** Looked at ten times a second: can it be hit from here? */
     const visible = (e: Enemy) => {
       const t = clock.time;
       let v = sights.get(e.id);
       if (!v || t - v.at > 0.1 || t < v.at) {
-        const clear = (e.fade ?? 0) < 0.5 && lineOfSight(player.eye, mid.copy(e.pos).setY(e.pos.y + e.def.height * 0.6));
+        const clear = (e.fade ?? 0) < 0.5 && lineOfSight(player.eye, eyes.copy(e.pos).setY(e.pos.y + e.def.height * 0.6));
         sights.set(e.id, (v = { at: t, clear, seen: clear ? t : v && t >= v.seen ? v.seen : -9 }));
       }
       return v.clear;
@@ -156,7 +156,7 @@ export function Autopilot({ ready }: { ready: boolean }) {
       const P = player.pos;
       const cost = (e: Enemy) => {
         const dx = e.pos.x - P.x, dz = e.pos.z - P.z;
-        return Math.hypot(dx, dz) + Math.abs(wrap(Math.atan2(-dx, -dz) - player.yaw)) * 14 - (e.state === "staggered" && Math.hypot(dx, dz) < 14 ? 45 : 0) + (e.def.height < 1.7 && Math.hypot(dx, dz) > 9 ? 16 : 0);
+        return Math.hypot(dx, dz) + Math.abs(wrap(Math.atan2(-dx, -dz) - player.yaw)) * 14 - (e.state === "staggered" && Math.hypot(dx, dz) < 8 ? 45 : 0) + (e.def.height < 1.7 && Math.hypot(dx, dz) > 14 ? 8 : 0);
       };
       const all = near().filter((e) => Math.hypot(e.pos.x - P.x, e.pos.z - P.z) < 40 && (visible(e) || (e === target && clock.time - (sights.get(e.id)?.seen ?? -9) < 0.6)));
       const best = all.reduce<Enemy | null>((a, e) => (!a || cost(e) < cost(a) ? e : a), null);
@@ -166,7 +166,7 @@ export function Autopilot({ ready }: { ready: boolean }) {
       if (!best) { target = null; return; }
       target = best;
       since = t;
-      reactAt = t + 0.14 + Math.random() * 0.16;
+      reactAt = t + 0.07 + Math.random() * 0.1;
     };
     SYSTEMS.unshift(brain);
     if (params.has("debug")) Object.assign(window, { sim: { SYSTEMS, clock, phys, camera: new PerspectiveCamera() } });
