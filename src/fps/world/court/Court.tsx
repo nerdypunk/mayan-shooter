@@ -7,7 +7,7 @@ import * as T from "three";
 import { useQualityLevel } from "../../../state/useGame";
 import { buildGreybox } from "../../../world/buildGreybox";
 import { RAMP_GROUPS } from "../../../world/groups";
-import { forest } from "./forest";
+import { forest, groundCover } from "./forest";
 import { instances, masonry, visibility, sources, rubble } from "./layout";
 import { materials } from "./materials";
 import { leaves, terrainTextures } from "./textures";
@@ -31,7 +31,7 @@ function makeCourt(low: boolean) {
   function plant(tiles: T.BufferGeometry[], material: T.Material, range: number) {
     for (const geometry of tiles) {
       const mesh = new T.Mesh(geometry, material);
-      geometry.computeBoundingSphere();
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
       const { center, radius } = geometry.boundingSphere!;
       vegetation.push({ mesh, center, reach: (range + radius) ** 2 });
       group.add(mesh);
@@ -40,6 +40,10 @@ function makeCourt(low: boolean) {
   plant(trees.bark, mats.bark, low ? 125 : 185);
   plant(trees.blades, mats.grass, low ? 32 : 58);
   plant(trees.foliage, mats.crown, low ? 310 : 485);
+  const [chips, grass, ferns] = groundCover(textures.field, trees.grass, trees.fern, low);
+  plant(chips, mats.chips, low ? 14 : 26);
+  plant(grass, mats.cover, low ? 14 : 26);
+  plant(ferns, mats.cover, low ? 14 : 26);
   return {
     group,
     update(p: T.Vector3) {

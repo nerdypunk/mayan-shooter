@@ -41,8 +41,10 @@ export function Controls() {
     camera.layers.enable(LAYER_CHARACTERS);
     const home = () => {
       if (params.has("start")) teleportPlayer(...PLAYER_SPAWN, SPAWN_YAW);
-      else if (params.has("rosalila")) teleportPlayer(87, 12.93, 330, Math.PI / 2);
-      else if (params.has("plaza")) teleportPlayer(-43, 0.93, 68, -0.94);
+      else if (params.has("rosalila")) {
+        teleportPlayer(63, 12.93, 316, -2.53);
+        player.pitch = 0.26;
+      } else if (params.has("plaza")) teleportPlayer(-43, 0.93, 68, -0.94);
       else if (params.has("acropolis")) teleportPlayer(75, 12.93, 249, Math.PI);
       else if (params.has("court")) {
         teleportPlayer(axis, 0.93, 145.4, Math.PI);
