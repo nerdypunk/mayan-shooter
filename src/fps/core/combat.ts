@@ -27,6 +27,8 @@ export interface Damageable {
 const byCollider = new Map<number, Damageable>();
 export const registerDamageable = (colliderHandle: number, d: Damageable) => void byCollider.set(colliderHandle, d);
 export const unregisterDamageable = (colliderHandle: number) => void byCollider.delete(colliderHandle);
+/** The live target with this id (an enemy's id), or undefined once it is dead. */
+export const damageableById = (id: number) => [...byCollider.values()].find((d) => d.id === id);
 
 export function damage(target: Damageable, d: Damage) {
   const killed = target.hurt(d);
