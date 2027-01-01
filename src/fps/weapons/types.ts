@@ -20,6 +20,10 @@ export interface WeaponDef {
   automatic: boolean;
   /** Seconds between shots (the fastest, if it changes). */
   interval: number;
+  /** A click this long before the weapon is ready still fires (s). Long for a slow gun, so no pull is lost. */
+  clickBuffer?: number;
+  /** Pulling the trigger with nothing left changes to the next gun that has ammo. */
+  swapWhenEmpty?: boolean;
   /** One pool per weapon, no reloading. */
   ammo: { start: number; max: number; perShot: number };
   fire(shot: Shot): void;

@@ -1,0 +1,8 @@
+/* One line, same type and white as the rest (quiet.css). Steps down when the coloso's bar needs the place. */
+.fps-mission { position: absolute; top: calc(92 * var(--u)); left: 50%; translate: -50% 0; display: flex; align-items: baseline; gap: calc(10 * var(--u)); margin: 0; white-space: nowrap; color: var(--bone); font: 600 calc(17 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.02em; text-shadow: var(--soft); animation: fps-mission 0.5s ease-out both; }
+.fps-boss ~ .fps-mission { top: calc(128 * var(--u)); }
+.fps-mission b { font-weight: 600; min-width: 1.1em; text-align: right; font-variant-numeric: tabular-nums; }
+.fps-mission em { min-width: 2.4em; font-style: normal; color: var(--dim); font-variant-numeric: tabular-nums; }
+.fps-mission i { align-self: center; width: calc(8 * var(--u)); height: calc(10 * var(--u)); background: var(--bone); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
+.fps-mission.lost { color: var(--dim); }
+@keyframes fps-mission { from { opacity: 0; } }

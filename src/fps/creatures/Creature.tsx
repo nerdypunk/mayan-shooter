@@ -6,7 +6,7 @@ import { clock, FRAME } from "../core/system";
 import type { Enemy } from "../enemies/types";
 import { enemies } from "../enemies/enemies";
 import { worldSkin } from "./worldSkin";
-import { createCreature, profiles, type Kind } from "./index";
+import { bodies, createCreature, profiles, type Kind } from "./index";
 import { Pile } from "./pile";
 import type { Motion } from "./rig";
 
@@ -39,7 +39,12 @@ export const inHerd = (kind: string) => kind in profiles;
 /** Every creature, whatever its kind, into one pile: the rig of each kind poses them one after another. */
 function createHerd() {
   const pile = new Pile(worldSkin, 8192);
-  const rigs = new Map(Object.keys(profiles).map(kind => [kind, createCreature(kind as Kind, pile)]));
+  const rigs = new Map(Object.keys(profiles).map(kind =>
+    [kind, Array.from({ length: bodies[kind as Kind] ?? 1 }, () => createCreature(kind as Kind, pile))]));
+  const rigOf = (kind: string, id: number) => {
+    const made = rigs.get(kind);
+    return made?.[id % made.length];
+  };
   const view = new Matrix4(), frustum = new Frustum(), place = new Matrix4(), body = new Sphere(), dir = new Vector3();
   const seen: { row: number; distance: number }[] = [], spare: typeof seen = [];
 
@@ -48,7 +53,7 @@ function createHerd() {
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     spare.push(...seen.splice(0));
     enemies.forEach((enemy, row) => {
-      const rig = rigs.get(enemy.def.kind);
+      const rig = rigOf(enemy.def.kind, enemy.id);
       if (!rig) return;
       body.center.copy(enemy.renderPos).y += enemy.def.height * .5;
       // Limbs, wings and whatever a death throws around reach well past the capsule.
@@ -70,15 +75,15 @@ function createHerd() {
       const pose = motion(enemy, distance);
       pose.probeRow = row * 2;
       pose.center = def.height * .5 + renderPos.y;
-      rigs.get(def.kind)!.append(pose, place);
+      rigOf(def.kind, enemy.id)!.append(pose, place);
     }
     pile.end();
-    for (const rig of rigs.values()) rig.prune();
+    for (const made of rigs.values()) for (const rig of made) rig.prune();
   }
 
   /** Shots throw the part they land on. */
   const feelHits = () => on("hit:enemy", ({ enemy, kind, point, normal, damage }) => {
-    if (damage > 0) rigs.get(kind)?.strike(enemy, point, dir.copy(normal).negate(), Math.min(1.7, .3 + damage / 45));
+    if (damage > 0) rigOf(kind, enemy)?.strike(enemy, point, dir.copy(normal).negate(), Math.min(1.7, .3 + damage / 45));
   });
   return { pile, draw, feelHits };
 }

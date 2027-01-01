@@ -88,9 +88,11 @@ enemy-owned projectile. `enemy.state === "staggered"` is the window for a finish
 reaches `enemy:died`, so drops can depend on how it died.
 
 ### Creatures: `creatures/types.ts`
-Kinds listed in `profiles` (`creatures/index.ts`) are drawn together by `Swarm` (`Creature.tsx`) in one draw call:
-adding one needs no component, and only what is on screen is posed. Between levels of detail its small boxes shrink
-away; those distances (`BANDS`) must match the ones in `rig.ts`. Anything else needs its own look:
+Kinds listed in `profiles` (`creatures/index.ts`) are drawn together by `Swarm` (`Creature.tsx`), in one draw call per
+shape of piece (`pile.ts`): adding one needs no component. One rig poses all of a kind, one after another, so a sculpt
+can't remember anything between frames; what each creature remembers is in `body.ts`. A sculpt that makes several
+bodies says how many in `bodies`. Only what is on screen is posed, and less often from 14 m on. Small pieces shrink
+away with distance and round ones get plainer, by their size on screen (`rig.ts`). Anything else needs its own look:
 `CreatureDef` with the same kind: a component inside a group that is already at the enemy's feet and facing
 its way (-z). Animate from `enemy.state`, `stateTime`, `action`, `actionTime`, `hurtAt`. Never write to it.
 `createMonumentMaterial(texture)` is lit like the world, including flashes, and has a `flash` uniform for hits.
@@ -117,6 +119,13 @@ Objectives come from `encounters/objectives.ts`; the wave roster and themes are 
 and the boss is the Coloso (from wave 4, every five waves). The run's state is `useSurvival` in
 `encounters/survival.ts`, which the HUD, music and sky read; the best run is kept in `localStorage`. XP and
 kill chains are in `encounters/score.ts`.
+
+**Missions** (`encounters/missions.ts`): from wave 2 on, most waves bring one short optional mission near the player:
+hunt a marked beast, hold a brazier, break three totems, break a ritual. `mission` is the live one (changed in place),
+`useMission` what the HUD line (`hud/MissionLine.tsx`) draws, `mission:*` the events; `encounters/MissionVisuals.tsx` and
+`missionModels.ts` draw it. With `?debug`, `window.missions.start("hunt" | "brazier" | "totems" | "ritual")` starts one.
+A mission gives a creature its own behaviour by swapping its `def`, keeping the kind, so looks and sounds stay. After
+changing any of it run `node scripts/check-missions.mjs` (no browser).
 
 ### Pickups: `pickups/pickups.ts`, `pickups/powers.ts`
 `dropPickup(kind, amount, pos, life?)`. Places list theirs in `PLACES`; enemies can drop them. An objective

@@ -14,7 +14,7 @@ function fullScore(mixer, score) {
 function crowd() {
   const events = [];
   const kinds = originals.filter(name => name.endsWith(".windup")).map(name => name.split(".")[0]);
-  if (kinds.length !== 10) throw Error("Expected ten species");
+  if (kinds.length !== 13) throw Error("Expected thirteen species");
   for (let i = 0; i < 40; i++) {
     const kind = kinds[i % kinds.length];
     const options = { pan: Math.sin(i * 1.4) * .85, distance: 2 + (i * 17) % 29 };

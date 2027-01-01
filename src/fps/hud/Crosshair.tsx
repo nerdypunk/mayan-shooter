@@ -40,11 +40,11 @@ const SHAPES: Record<Sight, React.ReactNode> = {
   // Four jaws of a broken circle: wide, for a wide spread.
   jaguar: (
     <>
-      <Part d={bow(15, 0, 26)} v={[0, -1]} className="thick" />
-      <Part d={bow(15, 90, 26)} v={[1, 0]} className="thick" />
-      <Part d={bow(15, 180, 26)} v={[0, 1]} className="thick" />
-      <Part d={bow(15, 270, 26)} v={[-1, 0]} className="thick" />
-      <Part d="M-4 -24 0 -20 4 -24" v={[0, -1.6]} className="thin" />
+      <Part d={bow(25, 0, 17)} v={[0, -1]} className="thick" />
+      <Part d={bow(25, 90, 17)} v={[1, 0]} className="thick" />
+      <Part d={bow(25, 180, 17)} v={[0, 1]} className="thick" />
+      <Part d={bow(25, 270, 17)} v={[-1, 0]} className="thick" />
+      <Part d="M-4 -34 0 -30 4 -34" v={[0, -1.6]} className="thin" />
       <Part d={DOT} className="dot" />
     </>
   ),

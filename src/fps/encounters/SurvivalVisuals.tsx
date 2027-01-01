@@ -13,6 +13,7 @@ import { guidePath } from "../enemies/nav";
 import { ObjectiveModel } from "../pickups/PickupVisuals";
 import { blackSun, POWERS } from "../pickups/powers";
 import { player } from "../player/player";
+import { MissionVisuals } from "./MissionVisuals";
 import { useSurvival, type Objective } from "./survival";
 
 const REWARD_COLORS = { ammo: "#ffb02e", health: "#ff4a5c", armor: "#3cc7ff", calm: "#fff2b8", power: "#2ff0a0" };
@@ -312,6 +313,7 @@ export function SurvivalVisuals() {
       {objective && <Trail key={`trail-${objective.id}`} objective={objective} />}
       <BlackSun />
       <LandingMarks />
+      <MissionVisuals />
     </>
   );
 }

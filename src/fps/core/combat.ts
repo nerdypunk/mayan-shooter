@@ -40,9 +40,10 @@ export interface Hitscan {
   origin: Vector3;
   dir: Vector3;
   range: number;
-  damage: number;
+  /** A function gets the metres to what was hit, for shots that fade with distance. */
+  damage: number | ((distance: number) => number);
   cause: string;
-  knockback?: number;
+  knockback?: number | ((distance: number) => number);
   /** Where the visible line starts (the muzzle). Omit for no tracer. */
   traceFrom?: Vector3;
 }
@@ -54,7 +55,8 @@ export function hitscan(s: Hitscan) {
   if (s.traceFrom) emit("shot:trace", { from: s.traceFrom, to: end });
   if (!hit) return null;
   const target = byCollider.get(hit.collider.handle);
-  if (target) damage(target, { amount: s.damage, cause: s.cause, point: hit.point, normal: hit.normal, dir: s.dir, knockback: s.knockback });
+  const at = (v: Hitscan["damage"] | undefined) => (typeof v === "function" ? v(hit.distance) : v);
+  if (target) damage(target, { amount: at(s.damage) ?? 0, cause: s.cause, point: hit.point, normal: hit.normal, dir: s.dir, knockback: at(s.knockback) });
   else emit("hit:world", { point: hit.point, normal: hit.normal });
   return hit;
 }

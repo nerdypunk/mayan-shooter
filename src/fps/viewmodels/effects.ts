@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, MathUtils, Mesh, Object3D, PlaneGeometry, ShaderMaterial } from "three";
+import { CustomBlending, Group, InstancedMesh, MathUtils, Mesh, Object3D, OneFactor, OneMinusSrcAlphaFactor, PlaneGeometry, ShaderMaterial } from "three";
 import { black, Casting, glass, iron, red, seam, steel } from "./foundry";
 
 function rounds(count: number, metal: ShaderMaterial, shell: boolean, live: boolean) {
@@ -39,10 +39,10 @@ export function feed(gun: Group, metal: ShaderMaterial, rapid: boolean) {
       lastShot = 0;
     }
     const count = shots === undefined ? Number(age < lastAge) : Math.max(0, shots - lastShot);
-    if (count && age < 0.48) {
+    if (count && age < (rapid ? 0.48 : 0.4)) {
       for (let i = Math.min(8, count) - 1; i >= 0; i--) {
-        ejected.unshift(time - age - i * 0.068 + (rapid ? 0.024 : 0.135));
-        if (!rapid) ejected.unshift(time - age + 0.152);
+        ejected.unshift(time - age - i * 0.068 + (rapid ? 0.024 : 0.415));
+        if (!rapid) ejected.unshift(time - age + 0.43);
       }
       ejected.length = Math.min(ejected.length, 8);
     }
@@ -185,4 +185,68 @@ export function exhaust() {
   const smoke = new Mesh(new PlaneGeometry(32, 32), material);
   smoke.renderOrder = 1;
   return smoke;
+}
+
+/** Seconds the jaguar's blast is on screen: fire for the first tenth, torn smoke for the rest. */
+export const BLAST_TIME = 0.5;
+/** Burning powder out of two barrels: a white heart, ragged tongues of fire, then the smoke it leaves. */
+export function blast(tip: number) {
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    // Premultiplied: fire adds light and smoke covers, in the same quad.
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { age: { value: 9 }, seed: { value: 0 } },
+    vertexShader: `
+      varying vec2 p, screen;
+      void main(){
+        p=uv*2.-1.;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        screen=gl_Position.xy/gl_Position.w;
+      }`,
+    fragmentShader: `
+      varying vec2 p, screen;
+      uniform float age, seed;
+      float hash(vec2 d) { return fract(sin(dot(d,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 q){
+        vec2 i=floor(q), f=fract(q);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      float fbm(vec2 q){ return noise(q)*.53+noise(q*2.1+5.)*.28+noise(q*4.3+2.)*.19; }
+      void main(){
+        float out1=1.-exp(-age*46.);
+        float r=length(p);
+        vec2 dir=p/max(r,.001);
+        // Gas tears outwards: the noise is stretched along the radius and breaks the edge into ragged tongues.
+        float tongue=noise(dir*1.9+seed*3.7)*.6+noise(dir*4.6-seed*2.)*.4;
+        float torn=fbm(p*vec2(6.,5.)-dir*age*17.+seed*5.);
+        float fine=noise(p*19.-dir*age*40.+seed*9.);
+        float edge=(.2+.62*pow(tongue,1.8))*(.6+.4*out1);
+        float body=1.-smoothstep(0.,edge,r+((torn-.5)*.44+(fine-.5)*.16)*smoothstep(0.,.16,r)*edge*1.5);
+        float burn=1.-smoothstep(.022,.11,age);
+        float heat=clamp(body*1.3-(1.-burn)*.95,0.,1.);
+        vec3 fire=mix(vec3(.5,.035,.003),vec3(1.7,.43,.06),smoothstep(.08,.42,heat));
+        fire=mix(fire,vec3(3.2,2.1,1.1),smoothstep(.5,.95,heat))*smoothstep(0.,.22,heat)*burn;
+        fire+=vec3(.5,.13,.025)*pow(max(0.,1.-r*1.25),4.)*burn;
+        // Smoke opens up behind the fire and drifts apart.
+        float wide=.3+.55*(1.-exp(-age*7.));
+        vec2 q=p-vec2(0.,age*.5);
+        float cloud=fbm(q*(3.4-age*2.)+seed*3.+vec2(0.,-age*1.5));
+        float smoke=(1.-smoothstep(wide*.3,wide,length(q)+(cloud-.5)*.8))*smoothstep(.02,.09,age)*pow(max(0.,1.-age/${BLAST_TIME.toFixed(2)}),1.6)*.62*smoothstep(.2,.7,cloud);
+        vec3 grey=mix(vec3(.16,.085,.05),vec3(.075,.07,.072),smoothstep(.05,.2,age));
+        float clear=.3+.7*smoothstep(.0,.16,length(screen));
+        float rim=1.-smoothstep(.82,1.,r);
+        gl_FragColor=vec4((grey*smoke+fire)*clear*rim,smoke*clear*rim);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const flash = new Mesh(new PlaneGeometry(118, 118), material);
+  flash.name = "muzzle";
+  flash.renderOrder = 2;
+  flash.position.set(0, 1, tip);
+  return flash;
 }

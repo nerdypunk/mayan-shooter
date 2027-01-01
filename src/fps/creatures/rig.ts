@@ -3,7 +3,7 @@ import {
 } from "three";
 import { Pile } from "./pile";
 import { Form } from "./skin";
-import { Body, readGait, readJoints, type Anatomy } from "./body";
+import { Body, readGait, readJoints } from "./body";
 
 export const bone = 0xc7a07b, shade = 0x794b3e, pit = 0x0e0a10, gold = 0x5e4136;
 export const muscle = 0x57151b, clot = 0x270c12, raw = 0x9b1421;
@@ -141,7 +141,6 @@ function shapeBones(model: Sculpture) {
     b.form = long > 6.5 ? Form.shaft : carriesOn ? Form.flesh : up ? Form.spikeUp : Form.spikeDown;
   }
 }
-const anatomies = new WeakMap<Sculpt, Anatomy>();
 const fell = new Matrix4(), lean = new Quaternion(), axis = new Vector3();
 
 /** Pieces smaller than this go, next to their distance: about 1.5 pixels up close, 7 from 22 m on. */
@@ -163,9 +162,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
   const joints: Object3D[] = [];
   const vents = new Set(model.vents.map(v => v.part));
   model.root.traverse(part => { if (part !== model.root && !vents.has(part)) joints.push(part); });
-  let anatomy = anatomies.get(sculpt);
-  if (!anatomy) anatomies.set(sculpt, anatomy = readGait(model, joints, animate, scale));
-  const shared = anatomy;
+  const shared = readGait(model, joints, animate, scale);
   // What can come off: a few pieces spread over the body, whatever the number of parts.
   const order = model.blocks.map((_, i) => i).filter(i => !model.blocks[i].glow && !vents.has(model.blocks[i].part))
     .sort((a, b) => a * .618 % 1 - b * .618 % 1);
@@ -230,7 +227,9 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
     if (held) shown.set(body!.shown);
     const pulse = state === "stagger" ? stun * (.5 + Math.sin(time * 9) * .5) : 0;
     const flash = state === "death" ? 0 : 1 - smooth(0, .09, hitAge);
-    const cut = far * (SPECK + (CRUMB - SPECK) * smooth(8, 22, far));
+    // No more than what its sculpt allows for, in its own units: thin bones are all a skeleton has.
+    const cut = Math.min(far * (SPECK + (CRUMB - SPECK) * smooth(8, 22, far)),
+      scale * (1.9 * smooth(6, 20, far) + 1.15 * smooth(20, 34, far)));
     const stretch = 1 + (.77 * smooth(15, 35, far) + .8 * load) * smooth(12, 17, far);
     const lost = 1 - (input.health ?? 1);
     const struck = body && hitAge < .3 ? body.struck : null;

@@ -69,7 +69,7 @@ interface SurvivalXp {
 });
 
 /** The director's table (handoffs/HOME-17/survival.md), used only until it speaks. */
-const WORTH: Record<string, number> = { cria: 10, ascua: 50, astilla: 75, puas: 90, bombardero: 120, acechador: 130, invocador: 150, guerrero: 110, escudo: 180, caldera: 400, coloso: 3000 };
+const WORTH: Record<string, number> = { cria: 10, ascua: 50, astilla: 75, puas: 90, bombardero: 120, acechador: 130, invocador: 150, guerrero: 110, escudo: 180, caldera: 400, coloso: 3000, sacerdote: 220, descarnado: 40 };
 on("enemy:weakspot", ({ enemy }) => void weakAt.set(enemy, clock.time));
 on("enemy:died", ({ enemy, kind, pos, cause }) => {
   const weak = clock.time - (weakAt.get(enemy) ?? -9) < 0.5;
