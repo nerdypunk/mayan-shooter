@@ -26,8 +26,8 @@ LEVELS = {
     "serpiente.stop": -19,
     "serpiente.switch": -21,
     "eclipse.fire": -8,
-    "eclipse.switch": -20,
-    "dry": -22,
+    "eclipse.switch": -18,
+    "dry": -20,
 }
 
 
@@ -90,29 +90,26 @@ def serpiente(action):
     return room(out, "plaza", 0.12)
 
 
-def corona(sec, reverse):
+def undertow(sec):
     t = clock(sec)
-    x = blank(sec)
-    for f in [67, 134, 192, 297, 521, 812, 1130]:
-        p = phase(f * shape(t, 0.55, 0.76, 1.2, 1.79) * u(0.94, 1.06))
-        x += np.sin(p + 2.8 * np.sin(0.36 * p)) * (0.7 + 0.26 * wander(t, 26))
-    x *= shape(t, 0, 0.07, 0.28, 0.51, 1, 0)
-    x += air(t, 400, 7400) * shape(t, 0.02, 0.18, 0.3, 0.74, 0.02)
-    return x[::-1] if reverse else x
+    x = throat(sec, u(46, 59), 0.58, [1.61, 1.09, 0.79, 0.47], [0.39, 1, 0.41, 0], 1.37, 19)
+    x += air(t, 76, 422) * (0.62 + 0.22 * wander(t, 37))
+    return x * shape(t, 0, 1, 0.64, 0.27, 0.09, 0)
 
 
 def eclipse():
-    out = blank(1.73)
-    add(out, 0, corona(0.091, True), 0.85)
-    blast(out, 0, 0.9, 0.82)
-    add(out, 0.02, burst(0.065, 40, 152, 0.065, 0.017), 0.7)
-    blast(out, 0.105, u(0.57, 0.65), 1.54)
-    add(out, 0.105, strike("hide", 77, 2.4), 0.79)
-    bolt(out, 0.175, 1, 0.53)
-    add(out, 0.21, corona(0.53, False), 0.34)
-    add(out, 0.24, burst(1.4, 28, 94, 0.35, 0.067), 0.49)
-    bolt(out, 0.814, 0.34, 0.91)
-    return room(out, "chamber", 0.47)
+    out = blank(1.4)
+    add(out, 0, burst(0.043, 1430, 10200, 0.006, 0.00008), 3.1)
+    blast(out, 0, u(0.69, 0.76), 1.48)
+    add(out, 0.006, burst(0.22, 320, 1720, 0.037), 1.18)
+    add(out, 0.014, burst(0.47, 54, 186, 0.093, 0.01), 1.6)
+    add(out, 0.042, undertow(0.64), 0.77)
+    add(out, 0.068, burst(0.44, 630, 4700, 0.094, 0.025), 0.39)
+    bolt(out, 0.155, 0.98, 0.57)
+    add(out, 0.182, strike("iron", 108, 0.58), 0.88)
+    add(out, 0.39, burst(0.19, 170, 1870, 0.052, 0.024)[::-1], 0.22)
+    bolt(out, 0.58, 0.48, 0.77)
+    return room(out, "chamber", 0.32)
 
 
 def weapon(name):
@@ -124,8 +121,10 @@ def weapon(name):
         return serpiente(name.split(".")[1])
     out = blank(0.51)
     if name == "dry":
-        bolt(out, 0, 0.5, 2.15)
-        bolt(out, 0.044, 0.27, 1.35)
+        add(out, 0, strike("iron", u(510, 580), 0.16), 0.73)
+        add(out, 0.004, burst(0.056, 1280, 7200, 0.006), 0.95)
+        add(out, 0.011, strike("wood", 258, 0.39), 0.68)
+        add(out, u(0.049, 0.063), strike("iron", 333, 0.21), 0.43)
     else:
         add(out, 0, burst(0.21, 135, 1410, 0.053, 0.015), 0.56)
         bolt(out, 0.011, 0.42, 0.7)
@@ -136,6 +135,9 @@ def weapon(name):
             for i in range(6):
                 bolt(out, 0.05 + 0.024 * i, 0.39, u(1.2, 2))
         else:
-            add(out, 0.03, corona(0.31, False), 0.31)
-            bolt(out, 0.271, 0.62, 0.67)
+            add(out, 0, undertow(0.24)[::-1], 0.46)
+            grit(out, 0.04, 0.124, 31, 480, 2800, 0.36)
+            bolt(out, 0.173, 0.55, 0.89)
+            bolt(out, 0.224, 1.04, 0.52)
+            add(out, 0.228, burst(0.25, 68, 169, 0.046), 0.83)
     return room(out, "plaza", 0.108)
