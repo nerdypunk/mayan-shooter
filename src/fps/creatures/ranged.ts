@@ -2,7 +2,7 @@ import { bone, gold, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt 
 
 export const ranged: Sculpt = model => {
   const box = model.box.bind(model);
-  const sea = 0x100f15, jade = 0x23252a, jadeLight = 0x462224, mint = 0x06ff92;
+  const sea = 0x100d13, jade = 0x1d1c24, jadeLight = 0x2b2229, mint = 0x1a7a67;
   const neck = joint(model.root, 0, 4, 0);
   box(model.root, sea, 0, 1.5, -1.5, 10, 3, 8);
   box(model.root, jade, 1, 2, -.4, 9, 2.8, 8);
@@ -15,7 +15,7 @@ export const ranged: Sculpt = model => {
     box(neck, muscle, .15, i * 1.65, depth + 2, 2.2, 1.8, 1.1);
     const side = i % 2 ? 1 : -1;
     box(neck, i % 3 ? shade : bone, side, i * 1.65, depth + 2.39, 3.4, .76, 1.1, side * .51);
-    box(neck, mint, -.43 * side, i * 1.65, depth + 2.6, .41, 1.57, .36, side * .49, 0, true);
+    box(neck, mint, -.43 * side, i * 1.65, depth + 2.6, .31, 1.05, .31, side * .49, 0, true);
   }
   const crown = joint(neck, 0, 11, 0);
   model.weakPoint = joint(crown, 0, 3.6, 3.42);
@@ -24,13 +24,13 @@ export const ranged: Sculpt = model => {
   box(crown, muscle, 0, 1.8, 5.54, 5.4, 1.21, 4.7, -.07);
   box(crown, jade, 0, 2.8, 4.84, 3.3, 1.53, 5.6, 0, .24);
   box(crown, pit, 0, 4.21, 2.85, 3, 2.1, 1.6, .24);
-  box(crown, mint, -.23, 4.31, 3.72, .65, 2.63, .48, -.39, 0, true);
+  box(crown, mint, -.23, 4.31, 3.72, .48, 1.85, .42, -.39, 0, true);
   box(crown, raw, .13, -1.81, 4.09, 2.4, 1, 5.4, .16, .46);
   box(crown, pit, .14, -2.43, 4.05, 3.85, 1.27, 6.67, .12, .45);
   model.leak(crown, -1.7, -2.74, 7.67, 11);
   const venom = joint(crown, 0, -.4, 5.4);
-  box(venom, mint, 0, 0, 0, 1.06, 2.85, 1.55, .26, .6, true);
-  box(venom, mint, .56, .37, 0, .71, 1.81, 1.18, -.46, .36, true);
+  box(venom, mint, 0, 0, 0, .8, 2.16, 1.25, .26, .6, true);
+  box(venom, mint, .56, .37, 0, .56, 1.4, .98, -.46, .36, true);
   box(crown, muscle, .63, -2.89, 7.51, .52, .74, 3.4, -.11, .31);
   box(crown, raw, 1.13, -3.88, 8.91, .44, 2.31, .41, .52, -.36);
   const hoods = sides.map(s => {
@@ -40,17 +40,17 @@ export const ranged: Sculpt = model => {
     box(fan, muscle, s * 3.9, -.1, 1.13, 3.4, 6.3, .9, -.34 * s);
     box(fan, shade, s * 5.8, -1.5, .2, .95, 9, 2.6, -s * .34);
     for (let i = 0; i < 3; i++) {
-      const x = s * (1.45 + i * 2.73), y = 6.1 - i * 1.27;
-      box(fan, i % 2 ? jadeLight : jade, x, y, 0, 2, 6, 2, -s * .41);
+      const x = s * (1.6 + i * 2.91), y = 6.72 - i * 1.06;
+      box(fan, i % 2 ? jadeLight : jade, x, y, 0, 1.9, 7.2, 2, -s * .41);
       if (s > 0 || i !== 1) box(fan, bone, x + .97 * s, y + 2, 0, .82, 3.7 - .42 * i, 1.23, -s * .52);
       box(fan, shade, 3.76 * s, 2.76 - i * 2.42, 1.74, 6.7 - i * .81, .72, .82, s * (.58 - i * .1));
-      box(fan, mint, 4.21 * s, 1.9 - i * 2.42, 1.62, 4.72 - i * .97, .32, .61, s * (.52 - i * .14), 0, true);
+      box(fan, mint, 4.21 * s, 1.9 - i * 2.42, 1.62, 3.76 - i * .78, .22, .46, s * (.52 - i * .14), 0, true);
       box(fan, sea, s * (4.56 - .69 * i), 1.78 - i * 2.37, 1.92, .56, 1.65, .57, -.31 * s);
       box(fan, shade, x + s * .73, y + .21, .93, .61, 3.47, .97, -s * .46);
       box(fan, sea, s * (1.5 + i * 1.4), -5 + i, 0, 1.6, 5.7, 1.65, -s * .36);
     }
     box(crown, pit, s * 2.35, 3.03, 3.5, 2.6, 1.9, 1.6, s * .35);
-    box(crown, mint, s * 2.38, 3.18, 4.38, 1.55, .37, .75, s * .47, 0, true);
+    box(crown, mint, s * 2.38, 3.18, 4.38, 1.15, .28, .6, s * .47, 0, true);
     box(crown, gold, s * 2.49, 4.16, 3.6, 3.4, .8, 1.6, s * .45);
     box(crown, bone, s * 2.13, -.04, 7.38, 1.04, 4.4, 1.13, -s * .12, -.14);
     box(crown, bone, s * 1.75, -2.61, 7.46, .59, s < 0 ? 2.4 : 1.15, .68, -s * .15, .36);
