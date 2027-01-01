@@ -13,6 +13,4 @@ export interface Wave {
 
 export const WAVES: Record<string, Wave[]> = {
   "great-plaza": [{ spawns: [{ kind: "placeholder", count: 4 }], nextAt: 1 }, { spawns: [{ kind: "placeholder", count: 6 }] }],
-  ballcourt: [{ spawns: [{ kind: "placeholder", count: 4 }], nextAt: 1 }, { spawns: [{ kind: "placeholder", count: 6 }] }],
-  acropolis: [{ spawns: [{ kind: "placeholder", count: 4 }], nextAt: 1 }, { spawns: [{ kind: "placeholder", count: 6 }] }],
 };
