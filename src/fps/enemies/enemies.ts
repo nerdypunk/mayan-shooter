@@ -34,6 +34,7 @@ interface Live extends Enemy {
   push: Vector3;
   /** Flat speed kept during a leap. */
   air: Vector3;
+  airTime: number;
   staggered: boolean;
 }
 
@@ -89,6 +90,7 @@ export function relocate(e: Enemy) {
   l.prev.copy(spot);
   l.body.setTranslation({ x: spot.x, y: spot.y + l.def.height / 2, z: spot.z }, true);
   l.airborne = false;
+  l.airTime = 0;
   l.fall = 0;
   l.push.set(0, 0, 0);
   setState(l, "spawning");
@@ -148,6 +150,7 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
     fall: 0,
     push: new Vector3(),
     air: new Vector3(),
+    airTime: 0,
     staggered: false,
   };
   const target: Damageable = {
@@ -239,6 +242,8 @@ function separate(e: Live) {
 }
 
 const GRAVITY = 25;
+/** No leap lasts this long: it is wedged between two walls. */
+const MAX_AIR = 2.5;
 const turn = new Quaternion();
 const move = new Vector3();
 function moveBody(e: Live, dt: number) {
@@ -256,6 +261,7 @@ function moveBody(e: Live, dt: number) {
   const done = controller.computedMovement();
   e.grounded = controller.computedGrounded() && (flies || e.fall >= 0);
   if (e.grounded) e.airborne = false;
+  e.airTime = e.airborne ? e.airTime + dt : 0;
   e.pos.add(done as Vector3);
   e.body.setNextKinematicRotation(turn.setFromAxisAngle(UP, e.yaw));
   e.body.setNextKinematicTranslation({ x: e.pos.x, y: e.pos.y + e.def.height / 2, z: e.pos.z });
@@ -298,7 +304,7 @@ export const enemySystem: System = {
       if (e.state === "active") e.def.think(e, dt);
       separate(e);
       moveBody(e, dt);
-      if (e.pos.y < -25) relocate(e);
+      if (e.pos.y < -25 || e.airTime > MAX_AIR) relocate(e);
     }
   },
   frame(_dt, alpha) {

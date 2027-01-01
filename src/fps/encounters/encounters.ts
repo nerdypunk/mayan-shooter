@@ -24,6 +24,8 @@ const MAX_SWARM = 20;
 const MAX_TOTAL = 38;
 /** A swarm arrives this many at a time, at one point. */
 const PACK = 5;
+/** The player can climb out of the trigger box, onto the stands around it. */
+const NAV_MARGIN = 12;
 const PRACTICE_RESPAWN = 3;
 /** Flyers at a ground spawn point, in arenas without air points. */
 const AIR_HEIGHT = 7;
@@ -117,7 +119,13 @@ function scout() {
       box[i] = Math.min(box[i], b[i]);
       box[i + 3] = Math.max(box[i + 3], b[i + 3]);
     }
-  setNavArea(box, a.barriers);
+  for (const { at } of a.spawns) {
+    box[0] = Math.min(box[0], at[0]);
+    box[2] = Math.min(box[2], at[2]);
+    box[3] = Math.max(box[3], at[0]);
+    box[5] = Math.max(box[5], at[2]);
+  }
+  setNavArea([box[0] - NAV_MARGIN, 0, box[2] - NAV_MARGIN, box[3] + NAV_MARGIN, 0, box[5] + NAV_MARGIN], a.barriers);
   setPressure(Math.min(2, cleared.size));
 }
 

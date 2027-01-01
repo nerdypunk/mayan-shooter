@@ -39,6 +39,6 @@ export const WAVES: Record<string, Wave[]> = {
     { spawns: [{ kind: "caldera", count: 2 }, { kind: "ascua", count: 14 }, { kind: "astilla", count: 7 }, { kind: "cria", count: 15 }], nextAt: 6, crowd: 22 },
     { spawns: [{ kind: "bombardero", count: 4 }, { kind: "escudo", count: 4 }, { kind: "acechador", count: 5 }, { kind: "puas", count: 6 }, { kind: "cria", count: 20 }], nextAt: 6, crowd: 22 },
     { spawns: [{ kind: "caldera", count: 3 }, { kind: "invocador", count: 2 }, { kind: "ascua", count: 14 }, { kind: "puas", count: 6 }, { kind: "astilla", count: 6 }], crowd: 25 },
-    { spawns: [{ kind: "coloso", count: 1 }, { kind: "ascua", count: 8 }, { kind: "puas", count: 4 }], crowd: 8 },
+    { spawns: [{ kind: "coloso", count: 1, at: ["c", "s"] }, { kind: "ascua", count: 8 }, { kind: "puas", count: 4 }], crowd: 8 },
   ],
 };

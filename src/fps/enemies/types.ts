@@ -66,6 +66,8 @@ export interface EnemyDef {
   guard?(e: Enemy, facing: number, splash: boolean): number;
   /** Too small to count for attack turns, the arena's crowd limit, and most drops. */
   swarm?: boolean;
+  /** Too big to jump or to reappear elsewhere: where it can't walk, it stays and attacks from there. */
+  rooted?: boolean;
   /** Share of the push it takes from hits (default 1). */
   knockback?: number;
   /** Below this health it is staggered once, open to a finisher. 0 = never. */

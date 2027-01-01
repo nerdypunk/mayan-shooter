@@ -18,7 +18,7 @@ import type { Enemy, EnemyDef } from "./types";
 const HIDE = 0.35;
 const SLAM_RANGE = 10;
 const SLAM_RADIUS = 9;
-/** Wind-up of each attack, by number in `memory.move`. */
+/** By number in `memory.move`; `memory.windup` is how long the current one takes. The model reads both. */
 const MOVES = [
   { name: "slam", windup: 1.35 },
   { name: "wave", windup: 1.1 },
@@ -86,6 +86,7 @@ export const coloso: EnemyDef = {
   ],
   guard: () => HIDE,
   knockback: 0,
+  rooted: true,
   staggerBelow: 350,
   staggerTime: 6,
   spawnTime: 2,
@@ -119,7 +120,7 @@ export const coloso: EnemyDef = {
     }
     if (e.action === "windup") {
       if (e.actionTime < 0.6) face(e, dir.x, dir.z, 1.8 * quick, dt);
-      if (e.actionTime < MOVES[m.move].windup / quick) return;
+      if (e.actionTime < m.windup) return;
       strike(e);
       return setAction(e, "attack");
     }
@@ -132,6 +133,7 @@ export const coloso: EnemyDef = {
     if (clock.time < m.restUntil) return;
     if (!(clock.time < m.nextAt) && e.grounded && dist < 45) {
       m.move = choose(e, Math.abs(rise) < 4 ? dist : 99);
+      m.windup = MOVES[m.move].windup / quick;
       return setAction(e, "windup");
     }
     if (dist < 5) {

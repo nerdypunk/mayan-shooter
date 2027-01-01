@@ -5,7 +5,7 @@
 // Ledges up to HOP_UP are taken with a jump, so terraces don't need a staircase.
 import { Vector3 } from "three";
 import type { Box } from "../arenas/types";
-import { raycast } from "../core/physics";
+import { MOVE_FILTER, raycast } from "../core/physics";
 import { player, PLAYER_FEET } from "../player/player";
 
 const SKY = 70;
@@ -117,6 +117,9 @@ function sample(i: number) {
     top = Math.max(top, hit.point.y);
     if (k === 0) sloped[i] = hit.normal.y < 0.9 ? 1 : 0;
   }
+  // The invisible walls at the edge of the map reach the sky, and only bodies feel them.
+  const wall = raycast(from.set(x, SKY, z), DOWN, SKY + 60, MOVE_FILTER);
+  if (wall && wall.point.y > top + 8) return;
   heights[i] = top;
 }
 
@@ -259,12 +262,18 @@ export function pathCost(pos: Vector3) {
   return usable && c >= 0 ? front.cost[c] : Infinity;
 }
 
+/** Flat and open for two cells around: room for any body that can reappear. */
+function roomy(c: number) {
+  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (!(Math.abs(heights[c + dx + dz * w] - heights[c]) < 1.2)) return false;
+  return true;
+}
+
 /** A random place some way from the player that leads to them, or null. */
 export function reachablePoint(out: Vector3, min = 12, max = 28) {
   if (!usable) return null;
   for (let i = 0; i < 300; i++) {
     const c = Math.floor(Math.random() * w * d);
-    if (front.cost[c] < min || front.cost[c] > max || nearWall(c)) continue;
+    if (front.cost[c] < min || front.cost[c] > max || !roomy(c)) continue;
     return out.set(x0 + (c % w) + 0.5, heights[c], z0 + Math.floor(c / w) + 0.5);
   }
   return null;

@@ -114,17 +114,26 @@ export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   const dz = goal.z - e.pos.z;
   const len = Math.hypot(dx, dz);
   face(e, dx, dz, turn, dt);
+  if (way === "hop" && e.def.rooted) return;
   if (way === "hop" && e.grounded) return hop(e, goal);
   if (len > 0.05) {
     e.vel.x = (dx / len) * speed;
     e.vel.z = (dz / len) * speed;
   }
 
+  if (e.def.rooted) return;
+
+  // Back to chasing after a while of something else: count from now.
+  if (!(clock.time - m.chasedAt < 0.5)) {
+    m.best = Infinity;
+    m.bestAt = clock.time;
+  }
+  m.chasedAt = clock.time;
   const cost = pathCost(e.pos);
   if (seen.clear || cost < (m.best ?? Infinity) - 3) {
     m.best = cost;
     m.bestAt = clock.time;
-  } else if (clock.time - (m.bestAt ??= clock.time) > LOST_AFTER) {
+  } else if (clock.time - m.bestAt > LOST_AFTER) {
     m.best = Infinity;
     m.bestAt = clock.time;
     return relocate(e);
