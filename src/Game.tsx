@@ -9,7 +9,6 @@ import "./fps/core/devtools";
 import { useSession } from "./fps/core/session";
 import { STEP } from "./fps/core/system";
 import { EnemyVisuals } from "./fps/creatures/EnemyVisuals";
-import { SurvivalHud } from "./fps/encounters/SurvivalHud";
 import { SurvivalVisuals } from "./fps/encounters/SurvivalVisuals";
 import { Hud } from "./fps/hud/Hud";
 import { TitleCamera } from "./fps/hud/TitleCamera";
@@ -85,7 +84,6 @@ export default function Game() {
       </Canvas>
       {!tour && <Hud ready={visible} progress={visible ? 1 : 0} />}
       <FrameTime />
-      {!tour && <SurvivalHud />}
       <GameAudio />
     </>
   );
