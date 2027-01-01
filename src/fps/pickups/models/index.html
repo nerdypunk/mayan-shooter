@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Copán · Ofrendas</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#130e11;color:#ffe0ac;font:700 12px monospace}
+    #root{height:100dvh}header,footer{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:20px}
+    header{top:0;justify-content:space-between;background:linear-gradient(#0a070ac9,transparent)}
+    footer{bottom:0;background:linear-gradient(transparent,#100914df);padding-top:45px}
+    button{font:inherit;text-transform:uppercase;letter-spacing:.06em;color:inherit;background:#160f15dd;border:1px solid #ffc07660;padding:11px;cursor:pointer}
+    button.on,button:hover{color:#130d14;background:#efa956}
+    h1{font:700 22px monospace;letter-spacing:.17em;margin:0}span{display:flex;gap:6px;flex-wrap:wrap}
+    @media(max-width:730px){header,footer{padding:10px;gap:5px}button{padding:7px;font-size:10px}h1{font-size:15px}}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/fps/pickups/models/viewer.tsx"></script>
+</body>
+</html>

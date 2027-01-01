@@ -1,41 +1,39 @@
-// Placeholder look: a spinning coloured cube per pickup (one draw call). Drops are small and blink before they go.
-import { useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import * as THREE from "three";
+import { Color, type ColorRepresentation, type Vector3 } from "three";
+import { on } from "../core/events";
 import { clock, FRAME } from "../core/system";
-import { pickups, type PickupKind } from "./pickups";
+import { pickups } from "./pickups";
+import { type Goal, PickupDisplay } from "./models/display";
 
-const COLORS: Record<PickupKind, THREE.Color> = {
-  health: new THREE.Color("#3ddc84"),
-  armor: new THREE.Color("#4aa8ff"),
-  ammo: new THREE.Color("#ffb02e"),
-};
-const MAX = 160;
+let objective: Goal | undefined;
+
+export function ObjectiveModel({ pos, color }: { pos: Vector3; color: ColorRepresentation }) {
+  useLayoutEffect(() => {
+    const item = { pos, color: new Color(color).getHex(), bornAt: clock.time };
+    objective = item;
+    return () => {
+      if (objective === item) objective = undefined;
+    };
+  }, [pos, color]);
+  return null;
+}
 
 export function PickupVisuals() {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const tmp = useMemo(() => new THREE.Object3D(), []);
-  useFrame(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    mesh.count = Math.min(MAX, pickups.length);
-    for (let i = 0; i < mesh.count; i++) {
-      const p = pickups[i];
-      tmp.position.copy(p.pos).y += 0.55 + Math.sin(clock.time * 3 + p.id) * 0.08;
-      tmp.rotation.y = clock.time * 2 + p.id;
-      const left = p.life === undefined ? Infinity : p.life - (clock.time - p.bornAt);
-      tmp.scale.setScalar(left < 3 && Math.sin(left * 16) < 0 ? 0.001 : p.life === undefined ? 1 : 0.55);
-      tmp.updateMatrix();
-      mesh.setMatrixAt(i, tmp.matrix);
-      mesh.setColorAt(i, COLORS[p.kind]);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, FRAME.visuals);
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, MAX]} frustumCulled={false}>
-      <boxGeometry args={[0.4, 0.4, 0.4]} />
-      <meshBasicMaterial />
-    </instancedMesh>
-  );
+  const display = useMemo(() => new PickupDisplay(), []);
+  useEffect(() => {
+    const take = on("pickup:taken", e => display.take(e, clock.time));
+    const takeGoal = on("survival:taken" as keyof import("../core/events").GameEvents, () => {
+      if (objective) display.burst(objective.pos, objective.color, clock.time, 3);
+    });
+    const reset = on("session:reset", () => display.reset());
+    return () => {
+      reset();
+      take();
+      takeGoal();
+      display.batch.dispose();
+    };
+  }, [display]);
+  useFrame(({ camera }) => display.draw(pickups, clock.time, camera, objective), FRAME.visuals);
+  return <primitive object={display.batch.group} />;
 }
