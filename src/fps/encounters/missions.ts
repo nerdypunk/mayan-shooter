@@ -56,6 +56,9 @@ const TOTEM = { radius: 0.5, height: 2.8 };
 const RAISE_EVERY = 7;
 const RAISED_MOST = 4;
 const CROWD_MOST = 26;
+/** Further than this from the player a totem doesn't raise anything, so they are put well within it. */
+const RAISE_REACH = 45;
+const TOTEMS_WITHIN = 32;
 /** How far its place may be, in steps of walking. */
 const NEAR = 16;
 const FAR = 70;
@@ -130,7 +133,7 @@ function towardsSun(out: Vector3) {
 }
 
 /** An open spot of a place nearby, rather on the way to the sun than behind. */
-function chooseSite(out: Vector3) {
+function chooseSite(out: Vector3, within = Infinity) {
   const sun = useSurvival.getState().objective;
   towardsSun(way);
   let top = -Infinity;
@@ -140,7 +143,7 @@ function chooseSite(out: Vector3) {
       at.set(x, groundY(x, z, y) ?? y, z);
       const cost = pathCost(at);
       const flat = Math.hypot(x - player.pos.x, z - player.pos.z);
-      if (cost < NEAR || cost > FAR || flat < 13) continue;
+      if (cost < NEAR || cost > FAR || flat < 13 || flat > within) continue;
       const score = Math.random() + (((x - player.pos.x) * way.x + (z - player.pos.z) * way.z) / flat) * 0.7 - cost / 120;
       if (score > top) {
         top = score;
@@ -148,7 +151,12 @@ function chooseSite(out: Vector3) {
       }
     }
   }
-  return top > -Infinity || !!reachablePoint(out, NEAR, 48);
+  if (top > -Infinity) return true;
+  for (let i = 0; i < 20; i++) {
+    if (!reachablePoint(out, NEAR, Math.min(48, within))) return false;
+    if (Math.hypot(out.x - player.pos.x, out.z - player.pos.z) <= within) return true;
+  }
+  return false;
 }
 
 /** Level ground `radius` metres from the site that can be walked to from it. */
@@ -270,7 +278,7 @@ function place(kind: string, pos: Vector3, towards: Vector3) {
 export function startMission(kind: MissionKind): boolean {
   clear();
   const site = new Vector3();
-  if (kind === "hunt" ? !findSpot(site, { heading: towardsSun(new Vector3()) }) : !chooseSite(site)) return false;
+  if (kind === "hunt" ? !findSpot(site, { heading: towardsSun(new Vector3()) }) : !chooseSite(site, kind === "totems" ? TOTEMS_WITHIN : undefined)) return false;
   world = phys.world;
   const now = clock.time;
   const m: Mission = {
@@ -387,7 +395,7 @@ function stepTotems(m: Mission) {
     if (clock.time < t.raiseAt) continue;
     t.raiseAt = clock.time + RAISE_EVERY;
     const raised = enemies.filter((e) => e.memory.totem && e.state !== "dying").length;
-    if (raised >= RAISED_MOST || enemies.length >= CROWD_MOST || t.pos.distanceTo(player.pos) > 45) continue;
+    if (raised >= RAISED_MOST || enemies.length >= CROWD_MOST || t.pos.distanceTo(player.pos) > RAISE_REACH) continue;
     if (!around(t.pos, Math.atan2(player.pos.x - t.pos.x, player.pos.z - t.pos.z) + Math.random() - 0.5, 1.8, at)) continue;
     const e = place(pick("descarnado", "cria"), at, player.pos);
     e.memory.summoned = e.memory.totem = 1;

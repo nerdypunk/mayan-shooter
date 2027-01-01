@@ -156,6 +156,29 @@ function pushSolid(g: Greybox, shape: Shape, id = "") {
     halfExtents: [shape.size[0] / 2, shape.size[1] / 2, shape.size[2] / 2],
     rotation: shape.rotation,
   });
+  if (shape.rotation && shape.fillTo !== undefined) fillUnder(g, shape, shape.fillTo);
+}
+
+/** A slope tilted around z is solid to the eye down to `floor`: upright columns under it make it solid to bodies. */
+function fillUnder(g: Greybox, { position: [x, y, z], size: [w, h, d], rotation }: Shape, floor: number) {
+  const tilt = rotation![2];
+  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + (a * w * cos - b * h * sin) / 2, y + (a * w * sin + b * h * cos) / 2]);
+  const left = corners.reduce((a, b) => (b[0] < a[0] ? b : a));
+  const right = corners.reduce((a, b) => (b[0] > a[0] ? b : a));
+  const low = corners.reduce((a, b) => (b[1] < a[1] ? b : a));
+  /** Height of its underside. */
+  const under = (at: number) => {
+    const [p, q] = at < low[0] ? [left, low] : [low, right];
+    return q[0] - p[0] < 1e-6 ? low[1] : p[1] + ((q[1] - p[1]) * (at - p[0])) / (q[0] - p[0]);
+  };
+  const columns = Math.ceil((right[0] - left[0]) / BLOCK);
+  const step = (right[0] - left[0]) / columns;
+  for (let i = 0; i < columns; i++) {
+    const from = left[0] + i * step;
+    const top = low[0] > from && low[0] < from + step ? low[1] : Math.min(under(from), under(from + step));
+    if (top - floor > 0.02) g.cuboids.push({ position: [from + step / 2, (top + floor) / 2, z], halfExtents: [step / 2, (top - floor) / 2, d / 2] });
+  }
 }
 
 function buildMound(g: Greybox, m: Mound) {

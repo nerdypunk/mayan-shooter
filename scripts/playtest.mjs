@@ -146,11 +146,15 @@ async function main() {
     await runCheck("page loads and window.fps is available", async () => {
       await waitFor(() => !!window.fps, 120000);
       await page.evaluate(() => {
-        window.__pt = { maxY: -Infinity };
-        setInterval(() => {
+        // Nobody plays meanwhile, so the creatures would kill the player before the last checks.
+        window.__pt = { maxY: -Infinity, keep: true };
+        const watch = () => {
           const f = window.fps;
-          if (f?.player) window.__pt.maxY = Math.max(window.__pt.maxY, f.player.pos.y);
-        }, 16);
+          window.__pt.maxY = Math.max(window.__pt.maxY, f.player.pos.y);
+          if (window.__pt.keep && f.phase() === "playing") f.heal(100);
+          requestAnimationFrame(watch);
+        };
+        watch();
       });
       return {};
     });
@@ -185,12 +189,19 @@ async function main() {
           window.__pt.maxY = window.fps.player.pos.y;
           return window.fps.player.pos.y;
         });
-        await page.keyboard.down("Space");
-        try {
-          await waitFor((y0) => window.__pt.maxY > y0 + 0.25, 20000, before);
-        } finally {
-          await page.keyboard.up("Space");
+        // In seconds of the game: half a second of it may be a single frame here, and a jump can fall between two.
+        const from = await page.evaluate(() => window.fps.time());
+        let up = false;
+        for (let i = 1; i <= 5 && !up; i++) {
+          await page.keyboard.down("Space");
+          try {
+            await waitFor(([y0, until]) => window.__pt.maxY > y0 + 0.25 || window.fps.time() > until, 120000, [before, from + i * 2]);
+          } finally {
+            await page.keyboard.up("Space");
+          }
+          up = await page.evaluate((y0) => window.__pt.maxY > y0 + 0.25, before);
         }
+        if (!up) throw new Error("no jump in 10 seconds of game time");
         const rise = await page.evaluate((y0) => window.__pt.maxY - y0, before);
         return { detail: `rose ${rise.toFixed(2)} m` };
       });
@@ -266,7 +277,10 @@ async function main() {
       }
 
       await runCheck("dying and restarting works", async () => {
-        await page.evaluate(() => window.fps.hurt(100000));
+        await page.evaluate(() => {
+          window.__pt.keep = false;
+          window.fps.hurt(100000);
+        });
         await waitFor(() => window.fps.phase() === "dead", 20000);
         await screenshot("dead");
         const button = await readyButton();
