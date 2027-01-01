@@ -27,7 +27,7 @@ flowchart LR
 
 | Lane | Files | Starts from |
 | --- | --- | --- |
-| Movement and weapons | `player/`, `weapons/` | `weapons/carbine.ts` |
+| Movement and weapons | `player/`, `weapons/` | `weapons/jaguar.ts`, `player/tuning.ts` |
 | Enemies and encounters | `enemies/`, `encounters/`, `pickups/` | `enemies/placeholder.ts`, `encounters/waves.ts` |
 | Arenas | `arenas/`, `src/world/siteData.ts` and the other map files in `src/world/`, `src/voxel/` generation (`decorate`, `village`, `mesher`) | `arenas/data.ts` |
 | Weapon models | `viewmodels/` | `viewmodels/Carbine.tsx` |
@@ -64,7 +64,13 @@ Phases (`core/session.ts`): `title → playing ⇄ paused`, `playing → dead | 
 `WeaponDef` has the numbers (slot, interval, ammo pool) and `fire(shot)`. There is no reload. Aim from
 `shot.origin` along `shot.dir`; draw from `shot.muzzle`. Ways to hurt things are in `core/combat.ts` and
 `core/projectiles.ts`: `hitscan`, `spread`, `explode`, `spawnProjectile`. Switching is instant.
-`input.melee` (F) and `input.tool` (G) are captured as `pressed.melee` and `pressed.tool` but do nothing yet.
+`weapons/live.ts` has the spin and heat of the weapon in hand. `shakeView(back, roll)` in `player/player.ts` shakes the view without moving the aim.
+
+- **Finisher (F)**, `weapons/finisher.ts`: lunges at a staggered enemy within 4 m and kills it with `Damage.cause` `FINISHER` ("finisher").
+  The player can't be hurt meanwhile. Events `finisher:target` (who F would hit now, for a prompt), `finisher:started`, `finisher:struck`, `melee:swing`.
+- **Ammo tool (G)**, `weapons/tool.ts`: a wave that hurts and marks every enemy in front. In an `enemy:died` handler, `isMarked(enemy)`
+  says whether it owes ammo. Kills by the wave itself have the cause `TOOL` ("tool"). Events `tool:charge`, `tool:used`, `tool:denied`, `enemy:marked`.
+- **Mantle**, `player/mantle.ts`: in the air, pushing into a wall with a top up to `MOVE.mantleReach` above the soles. Event `player:mantle`.
 
 ### Viewmodels: `viewmodels/types.ts`
 `ViewmodelDef` with the same id as the weapon: a component in camera space (metres, barrel to -z), the
@@ -168,6 +174,6 @@ group, so "only enemies" can't be a filter: look the collider up instead, as `hi
 `phase()`. F3 opens the performance panel and the collider view.
 
 ## Not built yet
-Ledge mantle, melee finishers, the ammo tool, enemy drops, checkpoints (dying restarts the run), flyers
+Enemy drops, checkpoints (dying restarts the run), flyers
 (supported by the manager, no example), pathfinding (the placeholder walks straight and can get stuck),
 ladders (drawn by CopánQuest, not mounted or climbable), a minimap, and touch controls.

@@ -1,6 +1,14 @@
 // Keyboard and mouse. Systems read `input`; presses stay set until a step consumes them.
+import { emit } from "../core/events";
 import { getPhase, setPhase, useSession } from "../core/session";
 import { useSettings } from "../core/settings";
+
+declare module "../core/events" {
+  interface GameEvents {
+    /** The browser refused to capture the mouse (true), or gave it after all (false). */
+    "mouse:refused": { refused: boolean };
+  }
+}
 
 const KEYS = {
   forward: ["KeyW", "ArrowUp"],
@@ -52,6 +60,10 @@ export function clearInput() {
   input.slot = input.cycle = input.lookX = input.lookY = 0;
 }
 
+const WHEEL_NOTCH = 100;
+let wheelAt = 0;
+let wheelTravel = 0;
+
 let canvas: HTMLCanvasElement | null = null;
 const locked = () => !!canvas && document.pointerLockElement === canvas;
 
@@ -62,21 +74,69 @@ const locked = () => !!canvas && document.pointerLockElement === canvas;
  */
 export function play() {
   clearInput();
+  freeY = null;
   setPhase("playing");
   grabMouse();
 }
-function grabMouse() {
+
+let retry = 0;
+let everLocked = false;
+/**
+ * Raw movement first: it skips the system's mouse acceleration and the false jumps some systems
+ * report. Browsers also refuse for about a second after Esc, so try again a few times. A page that
+ * embeds the game can refuse for good: the interface hears about it and says so.
+ */
+async function grabMouse(tries = 4) {
+  clearTimeout(retry);
+  const el = canvas;
+  const wanted = () => !locked() && getPhase() === "playing";
+  if (!el || !wanted()) return;
   try {
-    const p = canvas?.requestPointerLock() as Promise<void> | undefined;
-    p?.catch?.(() => {});
+    await el.requestPointerLock({ unadjustedMovement: true });
   } catch {
-    /* no pointer lock here */
+    try {
+      await el.requestPointerLock();
+    } catch {
+      /* checked below */
+    }
   }
+  // Older browsers return no promise, so look at the result instead.
+  retry = window.setTimeout(() => {
+    if (!wanted()) return;
+    if (!everLocked || tries <= 1) emit("mouse:refused", { refused: true });
+    if (tries > 1) grabMouse(tries - 1);
+  }, 400);
+}
+
+/** Radians per pixel at sensitivity 1: a full turn is about 14 cm of an 800 dpi mouse. */
+const LOOK = 0.0014;
+/** Movement this soon after the mouse is captured or comes back into the window isn't the player's (ms). */
+const SETTLE = 80;
+/** One event this big (px) right after small ones is a glitch: a real flick speeds up over several. */
+const SPIKE = 250;
+/**
+ * Without capture the cursor can leave the window, so moving it can't be the whole control:
+ * its height in the window is the camera's height (this many radians from top to bottom), and
+ * resting it near the left or right edge keeps turning (radians/s).
+ */
+const FREE_TILT = 2.2;
+const EDGE = 0.16;
+const EDGE_TURN = 2.6;
+let edgeTurn = 0;
+/** Last cursor height, or null to start from wherever it is. */
+let freeY: number | null = null;
+
+/** Called once per frame, before the look is read. */
+export function updateLook(dt: number) {
+  if (edgeTurn && !locked() && getPhase() === "playing") input.lookX += edgeTurn * dt;
 }
 
 export function installInput(el: HTMLCanvasElement) {
   canvas = el;
   let wasLocked = false;
+  let settleUntil = 0;
+  let lastSize = 0;
+  let lastMove = 0;
   const playing = () => getPhase() === "playing";
 
   const keydown = (e: KeyboardEvent) => {
@@ -100,20 +160,54 @@ export function installInput(el: HTMLCanvasElement) {
     if (e.button === 0) input.fire = false;
     if (e.button === 2) input.altFire = false;
   };
+  const freeLook = (e: MouseEvent) => {
+    const side = e.clientX / innerWidth;
+    edgeTurn = EDGE_TURN * (side < EDGE ? side / EDGE - 1 : side > 1 - EDGE ? 1 - (1 - side) / EDGE : 0);
+    const { sensitivity, invertY } = useSettings.getState();
+    if (e.timeStamp > settleUntil) input.lookX += e.movementX * LOOK * 1.5 * sensitivity;
+    // From position to position, also across a trip outside, so height and tilt never drift apart.
+    input.lookY += ((e.clientY - (freeY ?? e.clientY)) / innerHeight) * FREE_TILT * (invertY ? -1 : 1);
+    freeY = e.clientY;
+  };
   const mousemove = (e: MouseEvent) => {
     if (!playing()) return;
+    if (!locked()) return freeLook(e);
+    const size = Math.hypot(e.movementX, e.movementY);
+    const before = e.timeStamp - lastMove < 100 ? lastSize : 0;
+    lastSize = size;
+    lastMove = e.timeStamp;
+    if (e.timeStamp < settleUntil || (size > SPIKE && size > before * 8)) return;
     const { sensitivity, invertY } = useSettings.getState();
-    input.lookX += e.movementX * 0.0022 * sensitivity;
-    input.lookY += e.movementY * 0.0022 * sensitivity * (invertY ? -1 : 1);
+    input.lookX += e.movementX * LOOK * sensitivity;
+    input.lookY += e.movementY * LOOK * sensitivity * (invertY ? -1 : 1);
   };
   const wheel = (e: WheelEvent) => {
-    if (playing()) input.cycle = Math.sign(e.deltaY);
+    if (!playing() || !e.deltaY) return;
+    // One notch, one weapon. Trackpads and free-spinning wheels send a stream of small events:
+    // the first counts at once, the rest only for every full notch of travel.
+    const travel = e.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? e.deltaY : e.deltaY * 100;
+    if (e.timeStamp - wheelAt > 200 || travel * wheelTravel < 0) wheelTravel = Math.sign(travel) * WHEEL_NOTCH;
+    else wheelTravel += travel;
+    wheelAt = e.timeStamp;
+    if (Math.abs(wheelTravel) < WHEEL_NOTCH) return;
+    wheelTravel = 0;
+    input.cycle = Math.sign(travel);
   };
   const lockchange = () => {
     // The browser eats the Esc that releases the mouse, so the release itself is the pause.
     if (wasLocked && !locked() && playing()) setPhase("paused");
     wasLocked = locked();
+    if (wasLocked) {
+      everLocked = true;
+      emit("mouse:refused", { refused: false });
+      // It can arrive after the game has already been paused.
+      if (!playing()) document.exitPointerLock();
+    }
+    edgeTurn = 0;
+    settleUntil = performance.now() + SETTLE;
   };
+  const enter = () => void (settleUntil = performance.now() + SETTLE);
+  const leave = () => void (edgeTurn = 0);
   const blur = () => {
     clearInput();
     if (playing()) setPhase("paused");
@@ -127,10 +221,14 @@ export function installInput(el: HTMLCanvasElement) {
   window.addEventListener("mousemove", mousemove);
   window.addEventListener("wheel", wheel, { passive: true });
   window.addEventListener("blur", blur);
+  document.documentElement.addEventListener("mouseenter", enter);
+  document.documentElement.addEventListener("mouseleave", leave);
   el.addEventListener("contextmenu", menu);
   document.addEventListener("pointerlockchange", lockchange);
   const unsub = useSession.subscribe((s) => {
     if (s.phase === "playing") return;
+    clearTimeout(retry);
+    edgeTurn = 0;
     clearInput();
     if (locked()) document.exitPointerLock();
   });
@@ -142,6 +240,8 @@ export function installInput(el: HTMLCanvasElement) {
     window.removeEventListener("mousemove", mousemove);
     window.removeEventListener("wheel", wheel);
     window.removeEventListener("blur", blur);
+    document.documentElement.removeEventListener("mouseenter", enter);
+    document.documentElement.removeEventListener("mouseleave", leave);
     el.removeEventListener("contextmenu", menu);
     document.removeEventListener("pointerlockchange", lockchange);
     unsub();
