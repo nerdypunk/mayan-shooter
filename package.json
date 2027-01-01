@@ -1,5 +1,6 @@
 {
-  "name": "copan-fps",
+  "name": "mayan-shooter",
+  "description": "A fast first-person arena shooter set on the layout of the Maya city of Copán, Honduras. In development.",
   "private": true,
   "license": "MIT",
   "version": "0.1.0",
