@@ -306,7 +306,7 @@ export function materials(textures: Record<string, T.Texture>, low: boolean) {
         [name]: 1,
         MAX_DYNAMIC: MAX_LIGHTS,
         FIRE_COUNT: count,
-        ...(scatter ? { SCATTER: 1, REACH: low ? "18." : "40." } : {}),
+        ...(scatter ? { SCATTER: 1, REACH: low ? "15." : "31." } : {}),
         ...(low ? { CHEAP: 1 } : {}),
       },
       vertexColors: !instanced,
