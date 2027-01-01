@@ -32,12 +32,16 @@ from instruments import (
     strike,
     u,
 )
+from ringing import scan
 from scipy import signal
 
 DEST = Path(__file__).parent / "stems"
 
 
 def write(name, data, bitrate):
+    if name.endswith(("-ritual", "-pulse")):
+        for channel in np.atleast_2d(data):
+            channel[:] = scan(channel, RATE, suppress=True, music=True)
     channels = 1 if data.ndim == 1 else len(data)
     raw = np.asarray(data.T, dtype="<f4").tobytes()
     dest = DEST / (name + ".ogg")
