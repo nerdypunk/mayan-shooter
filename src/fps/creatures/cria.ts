@@ -2,15 +2,15 @@ import { bone, glass, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt
 
 export const cria: Sculpt = model => {
   const box = model.box.bind(model);
-  const husk = 0x361519, coal = 0x1e0e15, acid = 0xff7b08;
+  const husk = 0x361519, coal = 0x1e0e15, acid = 0x8f3505;
   const body = joint(model.root, 0, 5, 0);
   model.weakPoint = joint(body, 0, 0, 3);
   box(body, coal, 0, 0, 0, 7, 5, 10);
   box(body, muscle, 0, 1.2, -3, 7.5, 5.6, 6, 0, .26);
-  box(body, acid, 0, 1.2, -3, 7.86, 1, 6.31, .21, .26, true);
+  box(body, acid, 0, 1.2, -3, 6.21, .62, 5.1, .21, .26, true);
   box(body, pit, 0, 0, 4, 6.5, 5, 3);
   box(body, muscle, 0, -.6, 5.6, 4.5, 2.8, .4, .24);
-  box(body, 0xff3108, .16, -.81, 5.86, .77, 2.31, .35, .24, 0, true);
+  box(body, 0x751806, .16, -.81, 5.86, .48, 1.32, .26, .24, 0, true);
   box(body, husk, 0, 2.2, 2, 7.8, 2, 6);
   box(body, acid, 0, 3.09, 3.41, .53, 1.45, 2.89, .28, 0, true);
   const jaws = sides.map(s => {
@@ -18,7 +18,7 @@ export const cria: Sculpt = model => {
       box(body, i ? husk : coal, s * 2.4, 3.1 + .36 * i, -.9 - i * 2, 4.2, 2.6, 1.54, -s * .6, .26);
     box(body, glass, s * 2.1, 1.65, 5.5, 4.5, 2.12, 1.4, s * .37);
     for (let i = 0; i < 3; i++) {
-      box(body, acid, s * (1 + i * 1.07), 1 + i * .52, 6.31, 1.03 - i * .16, .39, .45, s * .4, 0, true);
+      box(body, acid, s * (1 + i * 1.07), 1 + i * .52, 6.31, .65 - i * .1, .26, .4, s * .4, 0, true);
       box(body, shade, s * (1.61 + i * .35), .23 - i * .91, 6.13, .64, 1.79, .85, -s * .8);
     }
     box(body, s > 0 ? shade : bone, s * 3.5, 3.5, .45, 1.31, s > 0 ? 3.2 : 5.2, 1.53, -s * .6, -.83);
@@ -33,7 +33,7 @@ export const cria: Sculpt = model => {
     const knee = joint(body, 3 * s, -.6, i * 3);
     box(knee, husk, 2.5 * s, 1, 0, 6.1, 1.62, 2, s * .39);
     box(knee, glass, 5.6 * s, -.8, 0, 1.6, 7.2, 1.9, s * .3);
-    box(knee, acid, 4.77 * s, 1.7, .79, 1.76, .36, .53, s * .39, 0, true);
+    box(knee, acid, 4.77 * s, 1.7, .79, 1.01, .24, .43, s * .39, 0, true);
     box(knee, bone, 6.7 * s, -3.8, .25, 1, 2.5, 1.25, s * .18, -.23);
     return { knee, s, i };
   }));

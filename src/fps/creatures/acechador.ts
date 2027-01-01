@@ -2,14 +2,14 @@ import { bone, glass, joint, muscle, pit, raw, shade, sides, slate, twitch, type
 
 export const acechador: Sculpt = model => {
   const box = model.box.bind(model);
-  const hide = 0x19111c, edge = 0x351d28, ice = 0x008dff, fang = 0x966858;
+  const hide = 0x19111c, edge = 0x351d28, ice = 0x0f4f7d, fang = 0x966858;
   const body = joint(model.root, 0, 14, 0);
   box(body, pit, 0, -1.5, -2, 8, 8, 11, 0, -.35);
   box(body, hide, 0, 1, .6, 12, 8, 8, 0, -.25);
   box(body, glass, 0, 2.5, .5, 9, 7, 8);
   for (let i = 0; i < 7; i++) {
     box(body, slate, 0, 5.4 - i * .7, 2 - i * 1.6, 2.4, 3.1, 2, 0, -.86);
-    box(body, ice, 0, 6.7 - i * .7, .6 - i * 1.6, 1, 1.6, 1.2, 0, -.86, true);
+    box(body, ice, 0, 6.7 - i * .7, .6 - i * 1.6, .55, .92, .88, 0, -.86, true);
   }
   const head = joint(body, 0, 1, 4.5);
   model.weakPoint = joint(head, 0, .61, 2.75);
@@ -19,7 +19,7 @@ export const acechador: Sculpt = model => {
   box(head, shade, -.7, 1.4, 6.8, 1.2, 3.1, .7, .33);
   box(head, pit, 0, -.1, 7.1, 3.24, 1.52, 2.5, .11);
   box(head, raw, 1.14, -.79, 7.51, 2.4, 1, 1.58, .24);
-  box(head, ice, .26, -2.12, 5.71, .74, 2.63, .52, -.29, 0, true);
+  box(head, ice, .26, -2.12, 5.71, .47, 1.71, .43, -.29, 0, true);
   model.leak(head, -2.01, -5.22, 6.1, 9.63);
   const jaw = joint(head, 0, -2.9, 2.9);
   box(jaw, hide, 0, 0, 2.21, 5.6, 1.3, 6.5);
@@ -35,7 +35,7 @@ export const acechador: Sculpt = model => {
       box(head, bone, s * (.6 + i * .77), -1.4, 7.44 - i * .26, .54, 1.15 + .36 * i, .78, s * .21);
     }
     for (let i = 0; i < 2; i++) {
-      box(head, ice, s * (2.1 + i * 1.25), 1 + i * 1.51, 5.89 - i * .56, 2.12 - i, .4, .78, s * .54, 0, true);
+      box(head, ice, s * (2.1 + i * 1.25), 1 + i * 1.51, 5.89 - i * .56, 1.26 - i * .4, .24, .61, s * .54, 0, true);
       box(head, edge, s * (2.5 + i * 1.25), 1.86 + i * 1.51, 5.9 - i * .56, 3.8 - i, .86, 1, s * .45);
       box(head, glass, s * (4 + i), 2.6 + i * 1.51, 1, 2.1, 3.2, 8.5, -s * .36, .47);
       box(head, edge, s * (4 + i), 4.9 + i * 1.51, -3.7, 1.13, 1.58, 6, -s * .36, .43);
@@ -52,7 +52,7 @@ export const acechador: Sculpt = model => {
     const shoulder = joint(body, s * 5.2, 1.4, 1);
     box(shoulder, hide, s * 2, -2.2, -.5, 4, 9, 4.5, s * .48, .21);
     box(shoulder, glass, s * 1.7, 1, 0, 5, 5.6, 7, s * .49, .43);
-    box(shoulder, ice, s * 1.73, 1.83, 3.97, 4.14, .46, .62, s * .47, 0, true);
+    box(shoulder, ice, s * 1.73, 1.83, 3.97, 2.3, .29, .54, s * .47, 0, true);
     for (let i = 0; i < 3; i++) {
       box(shoulder, edge, s * (1 + i * 1.5), 3.5 - i * .79, -1.5, 1.4, 2, 8, s * .28, .48);
       box(shoulder, ice, s * (1 + i * 1.5), 1.79 - i * .79, 2.22, .76, 1, 1.5, s * .28, .48, true);
@@ -72,7 +72,7 @@ export const acechador: Sculpt = model => {
   const tail = joint(body, 0, -2, -6);
   box(tail, hide, 0, 1.7, -5, 1.8, 1.8, 11, 0, .36);
   box(tail, glass, 0, 6.5, -11.6, 1.4, 7.5, 1.58, 0, -.48);
-  box(tail, ice, 0, 10, -13.4, 1.2, 3, 1.2, 0, -.31, true);
+  box(tail, ice, 0, 10, -13.4, .69, 1.98, .79, 0, -.31, true);
   return ({ t, stride, run, breathe, load, strike, flinch, stun }) => {
     const step = Math.sin(stride);
     body.position.y = 14 + .28 * breathe + run * Math.abs(step) * 1.3 - load * 4 + strike * 3 - 4 * stun;
