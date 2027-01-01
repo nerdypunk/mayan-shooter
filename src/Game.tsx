@@ -1,3 +1,4 @@
+import { Autopilot } from "./fps/core/Autopilot";
 import { Suspense, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
@@ -83,6 +84,7 @@ export default function Game() {
       </Canvas>
       {!tour && <Hud ready={visible} progress={visible ? 1 : 0} />}
       {(tour || new URLSearchParams(location.search).has("debug")) && <FrameTime />}
+      <Autopilot ready={visible} />
       <GameAudio />
     </>
   );
