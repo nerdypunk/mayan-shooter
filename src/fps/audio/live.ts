@@ -16,7 +16,7 @@ function store(b: Baked) {
   else mixer.addSound(b.sound, b.takes);
 }
 
-/** Downloads every recorded file at once; each name switches over from the synthesized sound as it arrives. */
+/** Downloads every file at once; a name that also has a recipe in sounds.ts switches over as its files arrive. */
 const files = new Map<string, Promise<ArrayBuffer[]>>();
 function download() {
   const get = async (url: string) => {
@@ -24,8 +24,10 @@ function download() {
     if (!r.ok) throw new Error(`${r.status} ${url}`);
     return r.arrayBuffer();
   };
+  // The guns have no recipe to fall back on, so a lost download gets a second chance.
+  const retry = (url: string) => get(url).catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => get(url)));
   for (const [name, def] of Object.entries(SFX)) {
-    const all = Promise.all(def.files.map(get));
+    const all = Promise.all(def.files.map(retry));
     all.catch((e) => console.warn(`Sound "${name}" did not load.`, e));
     files.set(name, all);
   }
@@ -35,7 +37,7 @@ function decode(m: Mixer) {
     all
       .then((raw) => Promise.all(raw.map((r) => m.ctx.decodeAudioData(r))))
       .then((takes) => m.addRecording(name, takes, SFX[name]))
-      .catch(() => {}); // already reported, or unreadable: the synthesized sound stays
+      .catch(() => {}); // already reported, or unreadable: the recipe stays, if it has one
 }
 
 /** Starts making and downloading the sounds, so they are ready before the first shot. */

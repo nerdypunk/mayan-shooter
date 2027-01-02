@@ -1,0 +1,414 @@
+{
+  "licence": "CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/",
+  "archive": {
+    "title": "The Free Firearm Sound Library (prepared)",
+    "author": "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+    "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+    "url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z",
+    "sha256": "cc1ab5a99a0a365105c7c5dd783f4b0b1fe90938114d3ceec53856bfe005f7d6"
+  },
+  "recordings": {
+    "nova-near": {
+      "file": "Prepared SFX Library/Nova/O_21P.wav",
+      "title": "Benelli Nova 12 gauge, near",
+      "sha256": "5661d0625e4634f19e6e316c13693b80c8e28cd9f716cf9c75c465153ae40815"
+    },
+    "nova-mid": {
+      "file": "Prepared SFX Library/Nova/O_17P.wav",
+      "title": "Benelli Nova 12 gauge, mid distance",
+      "sha256": "878bdcaaa96ecbf04f7841b75219de57c41e38189f3c8371d52d68026f4e9d2c"
+    },
+    "mossberg-near": {
+      "file": "Prepared SFX Library/Mossberg/N_30P.wav",
+      "title": "Mossberg 190 12 gauge, near",
+      "sha256": "b5a28243e16f8cb10adfc5225d96e90f108d24393fcfffcaa6dcf203af03634a"
+    },
+    "mossberg-mid": {
+      "file": "Prepared SFX Library/Mossberg/N_26P.wav",
+      "title": "Mossberg 190 12 gauge, mid distance",
+      "sha256": "311a5b016bebc21e7d812ef0756174fbdc77454229512bd5a64101ec055e8807"
+    },
+    "model12-near": {
+      "file": "Prepared SFX Library/Model 12/K_22P.wav",
+      "title": "Winchester Model 12 12 gauge, near",
+      "sha256": "ea19e9a0be4686054847a58b0a43f6be82fbe65345489f41aa02dbcf166d34d0"
+    },
+    "daly-near": {
+      "file": "Prepared SFX Library/CD/H_21P.wav",
+      "title": "Charles Daly 12 gauge, near",
+      "sha256": "29d1565cf449bc0e61e5d4b8090a1212faa3d1060df243bffb3ccc1d21cbc26a"
+    },
+    "mosin-near": {
+      "file": "Prepared SFX Library/Mosin Nagant/M_21P.wav",
+      "title": "Mosin Nagant 7.62x54R, near",
+      "sha256": "970ed2322ba61579dc8afaefb4f25e6ae791a3acb1e6e23372ea948cfe2a97b3"
+    },
+    "mosin-mid": {
+      "file": "Prepared SFX Library/Mosin Nagant/M_26P.wav",
+      "title": "Mosin Nagant 7.62x54R, mid distance",
+      "sha256": "51261c62c8c1dce64cd700e948dda4794473797753457621b480eff54ba30445"
+    },
+    "tikka-mid": {
+      "file": "Prepared SFX Library/Tikka/W_24P.wav",
+      "title": "Tikka T3 .30-06, mid distance",
+      "sha256": "dceb44954c7308e86b15f5f52608643ca66adb977937794a860a6037de303bb4"
+    },
+    "spas12": {
+      "title": "Shotgun_shots_at_different_cartridge_loads_1",
+      "author": "TheGreenEyedGhost",
+      "page": "https://freesound.org/people/TheGreenEyedGhost/sounds/707794/",
+      "url": "https://cdn.freesound.org/previews/707/707794_14713637-hq.mp3",
+      "sha256": "da73267c30be022ef01898be99bdd5e7ddeabb5147369316f576aa8dcf61fd4b"
+    },
+    "remington-pump": {
+      "title": "Remington 870 12 gauge shotgun pump racking cha chock",
+      "author": "TotallyPhilip",
+      "page": "https://freesound.org/people/TotallyPhilip/sounds/755495/",
+      "url": "https://cdn.freesound.org/previews/755/755495_15802209-hq.mp3",
+      "sha256": "671cd518b7108dac47ba13a7d351202e7a4b384ed9f861eed564e8f1655ad79e"
+    },
+    "winchester-pump": {
+      "title": "Shotgun Pumping - Winchester 1897 (Trench Gun)",
+      "author": "Guy_Personface",
+      "page": "https://freesound.org/people/Guy_Personface/sounds/796560/",
+      "url": "https://cdn.freesound.org/previews/796/796560_2825355-hq.mp3",
+      "sha256": "40d451216cb71bb2083443f6e87cdba86b074e2c0ff615c5c036aae42ffb8359"
+    },
+    "field-gun": {
+      "title": "GUNArtl_69thFieldArtilleryGun01_InMotionAudio_FREESampleSunday.wav",
+      "author": "InMotionAudio",
+      "page": "https://freesound.org/people/InMotionAudio/sounds/702245/",
+      "url": "https://cdn.freesound.org/previews/702/702245_14083205-hq.mp3",
+      "sha256": "e669fc87ce37f6ac96ffa148c2ccd5c9d78a8d323c1eee3acf67e6233790a2f0"
+    },
+    "rpg": {
+      "title": "rpg launcher  three shots.wav",
+      "author": "klangfabrik",
+      "page": "https://freesound.org/people/klangfabrik/sounds/249298/",
+      "url": "https://cdn.freesound.org/previews/249/249298_181941-hq.mp3",
+      "sha256": "ab11dd57d26ff89578644628ef3f587e594b89200ff440fe58075fd4b0c5c219"
+    },
+    "mk19": {
+      "title": "Mk 19 Auto Grenade Launcher.flac",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/182792/",
+      "url": "https://cdn.freesound.org/previews/182/182792_71257-hq.mp3",
+      "sha256": "1a4a9c9afa08c7cdf9c6efdd5a3d13be8414ca1a46185d173a817d8dd80e453a"
+    },
+    "cannon": {
+      "title": "Cannon Shot",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/187767/",
+      "url": "https://cdn.freesound.org/previews/187/187767_71257-hq.mp3",
+      "sha256": "4710f7fe566f3367f5630544daceb18a1216dd9c359ccb87fe940bd0c97ee858"
+    },
+    "artillery": {
+      "title": "Artillery Shots.flac",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/182822/",
+      "url": "https://cdn.freesound.org/previews/182/182822_71257-hq.mp3",
+      "sha256": "324895d4e6e350a654ade6ada75571d428a66a076cd8efe264bf8f84d8292d9a"
+    },
+    "gatling": {
+      "title": "Gatling Gun Close.wav",
+      "author": "mikewest",
+      "page": "https://freesound.org/people/mikewest/sounds/239596/",
+      "url": "https://cdn.freesound.org/previews/239/239596_109726-hq.mp3",
+      "sha256": "5babe8f7c3c4f6bff8e5f2c5cf191e0435deaa0349f9216a8fd180384463b183"
+    },
+    "minigun": {
+      "title": "Minigun Burst Audio",
+      "author": "rob762x51",
+      "page": "https://freesound.org/people/rob762x51/sounds/165042/",
+      "url": "https://cdn.freesound.org/previews/165/165042_1190141-hq.mp3",
+      "sha256": "66d5bb0cb3e2dc0e3d8e61a597be5c3ea177539b0ef9e2ae5e3800f57962080b"
+    },
+    "barrett-bolt": {
+      "title": "Pulling and Releasing Barrett M82A1 Charging Handle to Load Round 2",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/855599/",
+      "url": "https://cdn.freesound.org/previews/855/855599_71257-hq.mp3",
+      "sha256": "d5a37439be15c2e1af85cb58dbf88f8b10097f8733f448c1826f442047ad4f17"
+    },
+    "uzi-bolt": {
+      "title": "Uzi submachine gun being reloaded while empty. Full sequence",
+      "author": "serøutōnin--deprivəd",
+      "page": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/",
+      "url": "https://cdn.freesound.org/previews/677/677160_7157894-hq.mp3",
+      "sha256": "047fe60e9ccabb8347d00d536d69bdfc9248077ef8c5e1a55d8420d1fdfd79d4"
+    },
+    "tnt": {
+      "title": "Explosion with debris - authentic. 4kg TNT",
+      "author": "sidohzen",
+      "page": "https://freesound.org/people/sidohzen/sounds/165808/",
+      "url": "https://cdn.freesound.org/previews/165/165808_2872744-hq.mp3",
+      "sha256": "295b980f938e6c1140b82fa60eb05c35f8551331d1b1fb58c9b9e87bed3908ac"
+    },
+    "tannerite": {
+      "title": "Heavy explosion in forest debris tree falling.flac",
+      "author": "wyskoj",
+      "page": "https://freesound.org/people/wyskoj/sounds/530163/",
+      "url": "https://cdn.freesound.org/previews/530/530163_8338966-hq.mp3",
+      "sha256": "f772883d2b8feddfdd473b47972c10cdc5290c00a094e87195332c9249e64690"
+    },
+    "debris-blasts": {
+      "title": "Explosion_Debris_Short_Stereo.wav",
+      "author": "Nox_Sound",
+      "page": "https://freesound.org/people/Nox_Sound/sounds/560510/",
+      "url": "https://cdn.freesound.org/previews/560/560510_9250976-hq.mp3",
+      "sha256": "1dc08bbb882a0e2d1539d3cab76455eba444efc4016c9fd9607e1af256bbc909"
+    },
+    "gravel": {
+      "title": "Gravel Impacts and Falls.wav",
+      "author": "lolamadeus",
+      "page": "https://freesound.org/people/lolamadeus/sounds/179341/",
+      "url": "https://cdn.freesound.org/previews/179/179341_544580-hq.mp3",
+      "sha256": "0b8c4a326713d2a4b2d1a4987c697f84614d0ece502fe3dad6ea5bdd254cade7"
+    },
+    "rocks-thrown": {
+      "title": "Foley_Rocks_Stones_Impacts_Mono.wav",
+      "author": "Nox_Sound",
+      "page": "https://freesound.org/people/Nox_Sound/sounds/567701/",
+      "url": "https://cdn.freesound.org/previews/567/567701_9250976-hq.mp3",
+      "sha256": "d37658c0812b6b9713c2e92fb634b6df8c1990ba1180b3a7157024b2cf8b3733"
+    },
+    "rocks-piled": {
+      "title": "Small Rock and Stone Hits 2.wav",
+      "author": "lolamadeus",
+      "page": "https://freesound.org/people/lolamadeus/sounds/179360/",
+      "url": "https://cdn.freesound.org/previews/179/179360_544580-hq.mp3",
+      "sha256": "ad31070d0c1b11a3f7c3e9704cc9d5830cf7fe9974cc5eaf125334034c6c8c00"
+    },
+    "sticks-in-dirt": {
+      "title": "Sticks in dirt 2.wav",
+      "author": "worthahep88",
+      "page": "https://freesound.org/people/worthahep88/sounds/319214/",
+      "url": "https://cdn.freesound.org/previews/319/319214_3443504-hq.mp3",
+      "sha256": "c6eeda356c3a01c34149ffe49d0295a1e2e8c1ee77a1e632186973ffc4db4746"
+    },
+    "grass-thuds": {
+      "title": "Impact on Grass or Leaves",
+      "author": "sillygrizzlies",
+      "page": "https://freesound.org/people/sillygrizzlies/sounds/635060/",
+      "url": "https://cdn.freesound.org/previews/635/635060_5756735-hq.mp3",
+      "sha256": "f298a4e03ae9dfc4046b5ffba62764581006b83756c14735f1d216b34c4ac2ef"
+    },
+    "bag-drops": {
+      "title": "HEAVY BAG DROP DIRT.wav",
+      "author": "burbujafilms",
+      "page": "https://freesound.org/people/burbujafilms/sounds/392008/",
+      "url": "https://cdn.freesound.org/previews/392/392008_917043-hq.mp3",
+      "sha256": "9bf9e491d6cd8447116ef7127c741ec01bf26b7bfbca32292aa006b014ccf3d9"
+    },
+    "bush": {
+      "title": "bushhit.wav",
+      "author": "j1987",
+      "page": "https://freesound.org/people/j1987/sounds/106113/",
+      "url": "https://cdn.freesound.org/previews/106/106113_367313-hq.mp3",
+      "sha256": "999a8dce393f854174df87260b47983a40b19bf2be274af29119b2961d9d6c88"
+    },
+    "rock-on-wood-1": {
+      "title": "Single Rock Hitting wood 3.wav",
+      "author": "worthahep88",
+      "page": "https://freesound.org/people/worthahep88/sounds/319223/",
+      "url": "https://cdn.freesound.org/previews/319/319223_3443504-hq.mp3",
+      "sha256": "ef856eb9bacf28f846e8cbeebb7f7c908e53a4c37714561000dbccb87d45fd4f"
+    },
+    "rock-on-wood-2": {
+      "title": "Single rock hitting wood.wav",
+      "author": "worthahep88",
+      "page": "https://freesound.org/people/worthahep88/sounds/319226/",
+      "url": "https://cdn.freesound.org/previews/319/319226_3443504-hq.mp3",
+      "sha256": "11644f060e7587435e97b29681170999c532f719fc2bbe8d18148909d88a8d5d"
+    },
+    "rock-on-wood-3": {
+      "title": "Single Rock hitting wood 4.wav",
+      "author": "worthahep88",
+      "page": "https://freesound.org/people/worthahep88/sounds/319227/",
+      "url": "https://cdn.freesound.org/previews/319/319227_3443504-hq.mp3",
+      "sha256": "5edd67c89260afd952ac06daf093393870e3132d2b4b1be07c58d456a1eff71a"
+    },
+    "rock-on-wood-4": {
+      "title": "Single Rock hitting wood 2.wav",
+      "author": "worthahep88",
+      "page": "https://freesound.org/people/worthahep88/sounds/319228/",
+      "url": "https://cdn.freesound.org/previews/319/319228_3443504-hq.mp3",
+      "sha256": "5185497818496fdbcb4c64bfd4eff7d809e06024adda4efac4fbcc4fcc16d4ff"
+    },
+    "plywood": {
+      "title": "WOODBrk_Layered Cracking Thin Plywood Board Splinters x 7",
+      "author": "harrisonlace",
+      "page": "https://freesound.org/people/harrisonlace/sounds/873248/",
+      "url": "https://cdn.freesound.org/previews/873/873248_9839964-hq.mp3",
+      "sha256": "20031603231c2cc6a93258cb7547c8d8077230442b3ff406ed1486b5b9590184"
+    },
+    "metal-hits": {
+      "title": "Foley bullet hit metal 02.wav",
+      "author": "martian",
+      "page": "https://freesound.org/people/martian/sounds/182263/",
+      "url": "https://cdn.freesound.org/previews/182/182263_84709-hq.mp3",
+      "sha256": "b80cbeb7e1d5d3da5dab8b28b0de1e7dc4b0426d97ffbaa76ebb0a7a81c77298"
+    },
+    "metal-thud": {
+      "title": "Heavy Metal Thud on Ground",
+      "author": "7of9Designs",
+      "page": "https://freesound.org/people/7of9Designs/sounds/640204/",
+      "url": "https://cdn.freesound.org/previews/640/640204_12131847-hq.mp3",
+      "sha256": "fa19f1983c27e5f66906eebfa3911bd3322e85d271cd50559d6ead5d5881fac4"
+    },
+    "clank": {
+      "title": "clank.wav",
+      "author": "Empiremonkey",
+      "page": "https://freesound.org/people/Empiremonkey/sounds/616492/",
+      "url": "https://cdn.freesound.org/previews/616/616492_702542-hq.mp3",
+      "sha256": "e71ff913b82cd1b56d3113f10cbda0c52cad5e462e5f13f7fb2900e3398eef42"
+    },
+    "meat-crush": {
+      "title": "GROSS IMPACT",
+      "author": "magnuswaker",
+      "page": "https://freesound.org/people/magnuswaker/sounds/641040/",
+      "url": "https://cdn.freesound.org/previews/641/641040_11537497-hq.mp3",
+      "sha256": "fbc13d63490e3ca33ea13f3e5909cab16e52ac6ea861e68f49e45a91a261d0f6"
+    },
+    "heart": {
+      "title": "Gore Impact - \"LOT OF HEART\"",
+      "author": "magnuswaker",
+      "page": "https://freesound.org/people/magnuswaker/sounds/641046/",
+      "url": "https://cdn.freesound.org/previews/641/641046_11537497-hq.mp3",
+      "sha256": "ad0d416130e06b7673194472280424f7835ca57392c9dc98093ceb4939fb157e"
+    },
+    "mince": {
+      "title": "Meaty Splosh",
+      "author": "magnuswaker",
+      "page": "https://freesound.org/people/magnuswaker/sounds/528834/",
+      "url": "https://cdn.freesound.org/previews/528/528834_11537497-hq.mp3",
+      "sha256": "2cd6428e8f2e06524bc621bd20b8bd200c72ed5bc27fb401d2d81772636c28f1"
+    },
+    "meat-in-dirt": {
+      "title": "Heavy, wet impact.wav",
+      "author": "puppetmaster685719",
+      "page": "https://freesound.org/people/puppetmaster685719/sounds/626405/",
+      "url": "https://cdn.freesound.org/previews/626/626405_1181959-hq.mp3",
+      "sha256": "d8512e45b5adad7fb5f1c2b78206a16bfb1477abe0722bcae80a32ba9604a8d4"
+    },
+    "gore": {
+      "title": "Gore sounds",
+      "author": "Duasun",
+      "page": "https://freesound.org/people/Duasun/sounds/631895/",
+      "url": "https://cdn.freesound.org/previews/631/631895_5503971-hq.mp3",
+      "sha256": "c2e5c27ed9a266955b57bfcf22ffe270218168a1bfd81e08b8216bc2b3727e4b"
+    },
+    "meat-slime-1": {
+      "title": "Meat Slime Hit Layer 1",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/877025/",
+      "url": "https://cdn.freesound.org/previews/877/877025_71257-hq.mp3",
+      "sha256": "b1b764429f3aeb2a5ac96b72618bed68164018e092c7b666e77f4aa1b8537ba2"
+    },
+    "meat-slime-2": {
+      "title": "Meat Slime Hit Layer 2",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/877026/",
+      "url": "https://cdn.freesound.org/previews/877/877026_71257-hq.mp3",
+      "sha256": "3c7c494eaadb025cabe814849300d15dc0e02d3a0df32ded62bd78bbf16327c6"
+    },
+    "meat-slime-3": {
+      "title": "Meat Slime Hit Layer 3",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/877027/",
+      "url": "https://cdn.freesound.org/previews/877/877027_71257-hq.mp3",
+      "sha256": "4324e4ebaa19439684746aca6c42540f771016ece8f7ed558e31b3a3aafc6c9d"
+    },
+    "chicken-slime": {
+      "title": "Chicken Meat Slime",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/211605/",
+      "url": "https://cdn.freesound.org/previews/211/211605_71257-hq.mp3",
+      "sha256": "935723a0737cd1015b6dae04ea6688d60fe656569123c1029897f4b4302ad877"
+    },
+    "chicken-bones": {
+      "title": "Chicken Bone Break",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/211606/",
+      "url": "https://cdn.freesound.org/previews/211/211606_71257-hq.mp3",
+      "sha256": "e6648a56e44964cb638f5ddf6c9099165555d2fd0cf264cf5d88cf20c6d0a85e"
+    },
+    "sinews": {
+      "title": "Tearing Sinews, Breaking Bones",
+      "author": "qubodup",
+      "page": "https://freesound.org/people/qubodup/sounds/211621/",
+      "url": "https://cdn.freesound.org/previews/211/211621_71257-hq.mp3",
+      "sha256": "f5ad7fc9de9013dd8f99c2a2a265823a1ef623bdecdc2185a8f0161ff8dca44d"
+    },
+    "small-bones": {
+      "title": "Small Bones Breaking.wav",
+      "author": "ProductionNow",
+      "page": "https://freesound.org/people/ProductionNow/sounds/234235/",
+      "url": "https://cdn.freesound.org/previews/234/234235_3646900-hq.mp3",
+      "sha256": "802c152fcb080b84d7e084c3b3093cc650554a3b920422818939f7595e89bdb7"
+    },
+    "celery": {
+      "title": "Bone Breaks (celery snaps)",
+      "author": "ericnorcross81",
+      "page": "https://freesound.org/people/ericnorcross81/sounds/574752/",
+      "url": "https://cdn.freesound.org/previews/574/574752_6970469-hq.mp3",
+      "sha256": "8c5c652b89f32907e95e1c84176db1c2453efcc8a56ca40f6b0bff74181718c8"
+    },
+    "bamboo": {
+      "title": "Short Whoosh, 13x",
+      "author": "Kinoton",
+      "page": "https://freesound.org/people/Kinoton/sounds/427979/",
+      "url": "https://cdn.freesound.org/previews/427/427979_2247456-hq.mp3",
+      "sha256": "1fcee738b55df8edbde03a13186e6c3ea9f61235827ec1a241eb5d393edad614"
+    },
+    "whip": {
+      "title": "Fly-by whiz SFX (subsonic)",
+      "author": "modusmogulus",
+      "page": "https://freesound.org/people/modusmogulus/sounds/789222/",
+      "url": "https://cdn.freesound.org/previews/789/789222_15956618-hq.mp3",
+      "sha256": "3d63db596f172f7df101484c951c556fd249d7db224b3a27b5ba87a9f2170849"
+    },
+    "ricochets-22": {
+      "title": ".22 ricochet.mp3",
+      "author": "cedarstudios",
+      "page": "https://freesound.org/people/cedarstudios/sounds/148827/",
+      "url": "https://cdn.freesound.org/previews/148/148827_2676248-hq.mp3",
+      "sha256": "6ee540b772ff5db30660a0ccaa06d9c50368a92951f60bb2b4f35f9933a231a9"
+    },
+    "ricochets-desert": {
+      "title": "22 caliber gunfire with ricochet.wav",
+      "author": "C-V",
+      "page": "https://freesound.org/people/C-V/sounds/523404/",
+      "url": "https://cdn.freesound.org/previews/523/523404_8956746-hq.mp3",
+      "sha256": "365dc38531a5b40933b4f0f14760e38e246718786be68c1a636578646018b732"
+    },
+    "ricochet-desert": {
+      "title": "22 caliber with ricochet.wav",
+      "author": "C-V",
+      "page": "https://freesound.org/people/C-V/sounds/523403/",
+      "url": "https://cdn.freesound.org/previews/523/523403_8956746-hq.mp3",
+      "sha256": "1c20919e6714948af24d46463bd940b4e1442f117f19357bd332f5f12cced25f"
+    },
+    "hulls": {
+      "title": "Shotgun shell ejection.aif",
+      "author": "JohnDelayniKIng",
+      "page": "https://freesound.org/people/JohnDelayniKIng/sounds/147261/",
+      "url": "https://cdn.freesound.org/previews/147/147261_2631402-hq.mp3",
+      "sha256": "6e0b05305c1575fd7ae23ad2768d3a3b849415f263a61e96c2fad84c5d9e5d4e"
+    },
+    "brass-wood": {
+      "title": ".30 Shell Bouncing",
+      "author": "Danwardvs",
+      "page": "https://freesound.org/people/Danwardvs/sounds/205126/",
+      "url": "https://cdn.freesound.org/previews/205/205126_3310361-hq.mp3",
+      "sha256": "ae5e3902bcfec4cf532b05c36db1464eb0a5acde4853a8d54332adf032d74968"
+    },
+    "brass-tile": {
+      "title": "Bouncing Shell Casings (Various Sizes)",
+      "author": "GryffDavid",
+      "page": "https://freesound.org/people/GryffDavid/sounds/318964/",
+      "url": "https://cdn.freesound.org/previews/318/318964_5421667-hq.mp3",
+      "sha256": "d875bb3d49f9de1a80edff8472e1ca6282e069311798a7ea5babb9a1ab2be95f"
+    }
+  }
+}

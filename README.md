@@ -182,8 +182,8 @@ MIT ([LICENSE](LICENSE)). Third-party material keeps its own licence:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - The layout of Copán comes from [CopánQuest](https://github.com/SaintMikeNode/copanquest) (MIT).
-- The creatures, weapons, their names, the models, the sounds and the interface are original. The
+- The creatures, weapons, their names, the models and the interface are original. The
   creatures and the combat structures are fiction, not history.
-- Sounds are original: effects were made in the project's sound studio (synthesized and baked in the browser) and the music is generated in the browser; no CopánQuest audio is used.
+- The guns, explosions and bullets are edited from real recordings, all CC0, listed in the notices. The other effects were synthesized in the project's sound studio and the music is original; no CopánQuest audio is used.
 - The map draws on © OpenStreetMap contributors data (ODbL 1.0) and the terrain relief on the
   Copernicus GLO-30 DEM.

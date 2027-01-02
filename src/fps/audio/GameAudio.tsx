@@ -11,6 +11,7 @@ import { isBoss } from "../hud/bosses";
 import { bakeAudio, emitters, getMusic, playFirst, playSound, unlockAudio, type Emitter } from "./live";
 import type { Run } from "./music";
 import type { PlayOptions, Voice } from "./mixer";
+import { makeRounds } from "./rounds";
 import { surfaceAt } from "./surface";
 
 /** Left or right of where the player looks, and how far. */
@@ -132,7 +133,12 @@ export function GameAudio() {
     document.addEventListener("pointerover", over);
     document.addEventListener("focusin", over);
     document.addEventListener("click", press);
-    const timer = setInterval(makeWatcher(), TICK * 1000);
+    const rounds = makeRounds(from);
+    const watch = makeWatcher();
+    const timer = setInterval(() => {
+      watch();
+      if (getPhase() === "playing") rounds.tick();
+    }, TICK * 1000);
 
     let firing = "";
     let firedAt = 0;
@@ -152,7 +158,8 @@ export function GameAudio() {
         if (firing !== weapon) playSound(`${weapon}.start`);
         firing = weapon;
         firedAt = performance.now();
-        playFirst([`${weapon}.fire`, "other.fire"], { duck: weapon === "serpiente" ? 0.12 : 0.35 });
+        rounds.fired(weapon);
+        playSound(`${weapon}.fire`, { duck: weapon === "serpiente" ? 0.12 : weapon === "jaguar" ? 0.5 : 0.35 });
       }),
       on("weapon:dry", () => playSound("dry")),
       on("weapon:switched", ({ weapon }) => playSound(`${weapon}.switch`)),
@@ -164,7 +171,11 @@ export function GameAudio() {
         say(kind, "hurt", point);
       }),
       on("enemy:weakspot", () => playSound("hit.weak")),
-      on("hit:world", ({ point, normal }) => playFirst([`hit.${surfaceAt(point, normal)}`, "hit.world"], from(point))),
+      on("hit:world", ({ point, normal }) => {
+        const surface = surfaceAt(point, normal);
+        playFirst([`hit.${surface}`, "hit.world"], from(point));
+        rounds.struck(point, normal, surface);
+      }),
       on("explosion", ({ point, radius }) => playSound("explosion", from(point, { volume: Math.min(1, 0.5 + radius * 0.1), duck: 0.4 }))),
 
       on("enemy:spawned", ({ kind, pos }) => say(kind, "spawn", pos)),
@@ -208,6 +219,7 @@ export function GameAudio() {
       on("session:reset", () => {
         chain = 0;
         lastKill = lastXp = -10;
+        rounds.reset();
         getMusic()?.reset();
       }),
       useView.subscribe((v, old) => {

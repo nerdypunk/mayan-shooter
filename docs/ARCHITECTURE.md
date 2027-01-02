@@ -181,11 +181,12 @@ export const SFX: SoundRegistry = { "jaguar.fire": { files: [a, b, c, d], db: -2
 
 - `audio/types.ts` has every option: level, bus, priority, copies at once, reach in metres, loop.
 - A name with no entry, or whose file fails to load, plays the synthesized version in `sounds.ts`. Names that
-  have neither are silent, so optional ones can be left out.
+  have neither are silent, so optional ones can be left out. Guns, explosions and bullet hits are real recordings
+  with no synthesized version.
 - Files are downloaded on page load and decoded on the first click. Any sample rate and format the browser decodes.
   Mono for anything with a position (the engine pans it and adds distance).
-- Level: the engine doesn't normalize. The `db` column in `sounds.ts` (loudest 50 ms) is the balance to match:
-  weapons -7 to -13, explosions -9, enemy tells and deaths -14 to -16, hits -18, footsteps -31. Leave peaks under -0.5 dB.
+- Level: the engine doesn't normalize. `LEVELS` in `sfx/studio/guns.py` and the `db` column in `sounds.ts` (loudest 50 ms) are the
+  balance to match: weapons -5 to -12, explosions -8, enemy tells and deaths -14 to -16, hits -18, footsteps -31. Leave peaks under -0.5 dB.
 - Buses: weapons and player go straight to the limiter; enemies and world are compressed together and dip under
   gunfire, like the music. Limits: 48 voices in all, 16 for enemies, 12 for the world; the least important gives way.
 
@@ -198,6 +199,9 @@ Names the game asks for (`<weapon>` = jaguar, serpiente, eclipse; `<kind>` = ene
 | `<kind>.spawn`, `.alert`, `.idle`, `.windup`, `.attack`, `.hurt`, `.stagger`, `.death` | `.alert` = done arriving; `.attack.<attack>` wins over `.attack` if it exists |
 | `<kind>.impact` | a shot lands on it, at that place, along with `hit.enemy` (optional) |
 | `hit.enemy`, `hit.kill`, `hit.weak`, `hit.world`, `explosion` | the first three are feedback in the player's ears, not in the world |
+| `hit.ricochet` | now and then, when a bullet skims stone (`rounds.ts`) |
+| `bullet.whiz` | an enemy's fast shot goes past the player's head without hitting; the file passes 70 ms in |
+| `shell.hull.<floor>`, `shell.brass.<floor>` | the shotgun's and the machine gun's empty shells land; stone or earth |
 | `melee.swing`, `finisher.start`, `finisher.hit`, `tool.use`, `tool.ready` | |
 | `player.step`, `.jump`, `.airjump`, `.land`, `.mantle`, `.hurt`, `.armor`, `.death`, `.heart` | `.armor` = a hit the armor took; `.heart` = one beat at low health |
 | `pickup.health`, `.armor`, `.ammo`, `.weapon` | |

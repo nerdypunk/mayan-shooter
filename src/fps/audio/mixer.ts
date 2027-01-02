@@ -42,11 +42,11 @@ interface Playing {
 /** Most voices at once, in all and per bus: 40 enemies can't bury the gun or the browser. */
 const MAX_VOICES = 48;
 const BUS_VOICES: Record<Bus, number> = { weapons: 12, player: 8, enemies: 16, world: 12, ui: 4 };
-const WEAPON = /^(jaguar|serpiente|eclipse|other)\.|^(dry|hit\.enemy|hit\.kill|hit\.weak|finisher\.|melee\.|tool\.)/;
+const WEAPON = /^(jaguar|serpiente|eclipse)\.|^(dry|hit\.enemy|hit\.kill|hit\.weak|finisher\.|melee\.|tool\.)/;
 export function busOf(name: string): Bus {
   if (name.startsWith("ui.")) return "ui";
   if (WEAPON.test(name)) return "weapons";
-  if (/^(player|pickup)\./.test(name)) return "player";
+  if (/^(player|pickup|bullet|shell)\./.test(name)) return "player";
   return /^(hit|explosion|arena|victory|ambient)/.test(name) ? "world" : "enemies";
 }
 /** Defaults for what the registry doesn't say. */
@@ -115,7 +115,7 @@ export class Mixer {
     channels.forEach((c, i) => b.copyToChannel(c, i));
     return b;
   }
-  /** A synthesized sound: only used while there is no recorded one. */
+  /** A synthesized sound: only used while there is no file for it. */
   addSound(name: string, takes: Samples[]) {
     if (this.bank.get(name)?.recorded) return;
     this.bank.set(name, { takes: takes.map((t) => this.buffer([t])), meta: metaOf(name), recorded: false });
