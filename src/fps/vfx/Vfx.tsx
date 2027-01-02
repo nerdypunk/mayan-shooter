@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Gore } from "./gore/Gore";
 import { puffs } from "./puffs";
+import "./thrown";
 import { on } from "../core/events";
 import { projectiles } from "../core/projectiles";
 import { getPhase } from "../core/session";

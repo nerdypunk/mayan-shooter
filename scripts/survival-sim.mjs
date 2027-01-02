@@ -468,7 +468,9 @@ if (mode === "probe") {
   const step = +(args[1] ?? 90);
   const rows = [];
   freshWorld();
-  for (const { id, at } of spots.filter((s) => !only || s.id.includes(only))) {
+  // Or any others: "x,y,z;x,y,z".
+  const asked = only?.includes(",") ? only.split(";").map((p) => ({ id: "asked", at: p.split(",").map(Number) })) : null;
+  for (const { id, at } of asked ?? spots.filter((s) => !only || s.id.includes(only))) {
     const [x, y, z] = at;
     const pos = new V(x, (groundY(x, z, y) ?? y) + PLAYER_FEET, z);
     SKILLS.stand = { ...SKILLS.roof, at: [pos.x, pos.y, pos.z], fire: !process.env.NOFIRE };

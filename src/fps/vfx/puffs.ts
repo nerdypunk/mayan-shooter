@@ -115,6 +115,12 @@ export class Puffs {
       });
   }
 
+  /** One, going exactly this way. */
+  add(at: THREE.Vector3, vel: THREE.Vector3, size: number, color: string, heat: number, life: number, alpha: number) {
+    if (this.list.length >= 240) return;
+    this.list.push({ pos: at.clone(), vel: vel.clone(), size, grow: 1.2 + Math.random(), life, age: 0, color: new THREE.Color(color), heat, seed: Math.random(), alpha });
+  }
+
   private face = new THREE.Quaternion();
   begin(dt: number, camera: THREE.Camera) {
     this.n = 0;

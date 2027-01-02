@@ -22,6 +22,8 @@ for (const [path, url] of Object.entries(takes)) {
 
 export const originals = Object.keys(SFX);
 SFX["player.step"] = SFX["player.step.stone"];
+// Air past the ears while a blast carries the player.
+SFX["player.rush"] = { ...SFX["ambient.wind"], db: 4, priority: 2, max: 1 };
 SFX["hit.world"] = SFX["hit.stone"];
 // Until it has a voice of its own.
 for (const name of originals)

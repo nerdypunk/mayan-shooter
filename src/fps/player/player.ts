@@ -42,6 +42,8 @@ export const player = {
   airJumps: 0,
   /** Climbing a ledge. */
   mantling: false,
+  /** Flying or sliding from a blast, faster than they can run. */
+  thrown: false,
   /** Camera position this frame (interpolated), and where it looks. */
   eye: new Vector3(),
   forward: new Vector3(0, 0, -1),
@@ -89,7 +91,7 @@ let lunge: Lunge | null = null;
 export function startLunge(l: Lunge) {
   lunge = l;
   mantle = null;
-  player.mantling = false;
+  player.mantling = player.thrown = false;
 }
 export function endLunge() {
   if (!lunge) return;
@@ -111,7 +113,7 @@ export function teleportPlayer(x: number, y: number, z: number, yaw = player.yaw
   player.pitch = 0;
   eyeLag = prevLag = slopeRise = dip = dipSpeed = shake.back = shake.roll = 0;
   mantle = lunge = null;
-  player.mantling = false;
+  player.mantling = player.thrown = false;
   body?.setTranslation(player.pos, true);
   body?.setNextKinematicTranslation(player.pos);
 }
@@ -127,6 +129,36 @@ export function hurtPlayer(amount: number, from: Vector3 | null = null) {
   if (health > 0) return;
   emit("player:died", {});
   setPhase("dead");
+}
+
+/** The price of their own blast: never the killing blow, and nobody else's doing, so no `player:hurt`. Returns what it took. */
+export function hurtSelf(amount: number, armorShare: number) {
+  const v = useView.getState();
+  if (clock.time < safeUntil) return 0;
+  const absorbed = Math.min(v.armor, Math.round(amount * armorShare));
+  const taken = Math.max(0, Math.min(v.health - 1, amount - absorbed));
+  setView({ armor: v.armor - absorbed, health: v.health - taken });
+  return absorbed + taken;
+}
+
+/** Adds to the speed they already have. False while climbing or finishing somebody: nothing moves them then. */
+export function throwPlayer(push: Vector3) {
+  if (mantle || lunge || useView.getState().health <= 0) return false;
+  const { vel } = player;
+  if (player.grounded) vel.y = Math.max(0, vel.y);
+  vel.add(push);
+  vel.y = Math.min(MOVE.throwUp, vel.y);
+  const across = Math.hypot(vel.x, vel.z);
+  if (across > MOVE.throwTop) {
+    vel.x *= MOVE.throwTop / across;
+    vel.z *= MOVE.throwTop / across;
+  }
+  player.thrown = true;
+  if (vel.y > 0) {
+    player.grounded = false;
+    lastGrounded = -1;
+  }
+  return true;
 }
 
 /** Returns what was actually added (0 when full). */
@@ -152,8 +184,30 @@ function readWish() {
   return true;
 }
 
+/** Faster than running after a blast: the keys bend the flight instead of stopping it, and the ground wears it down. */
+function coast(dt: number, moving: boolean) {
+  const speed = Math.hypot(player.vel.x, player.vel.z);
+  const top = player.sprinting ? MOVE.sprint : MOVE.run;
+  if (speed <= top) {
+    if (player.grounded) player.thrown = false;
+    return false;
+  }
+  flat.set(player.vel.x, 0, player.vel.z);
+  let drag = player.grounded ? MOVE.throwGrip : MOVE.throwDrag;
+  if (moving) {
+    const turn = Math.atan2(flat.z * wish.x - flat.x * wish.z, flat.dot(wish));
+    if (Math.abs(turn) > 1.9) drag = Math.max(drag, MOVE.throwBrake);
+    else flat.applyAxisAngle(UP, MathUtils.clamp(turn, -MOVE.throwTurn * dt, MOVE.throwTurn * dt));
+  }
+  flat.setLength(Math.max(top * 0.99, speed - drag * dt));
+  player.vel.x = flat.x;
+  player.vel.z = flat.z;
+  return true;
+}
+
 function accelerate(dt: number) {
   const moving = readWish();
+  if (player.thrown && coast(dt, moving)) return;
   const rate = player.grounded ? (moving ? MOVE.groundAccel : MOVE.groundStop) : moving ? MOVE.airAccel : MOVE.airStop;
   flat.set(player.vel.x, 0, player.vel.z);
   const gap = wish.sub(flat);
@@ -168,6 +222,8 @@ function jump() {
   if (jumpAsked < 0 || clock.time - jumpAsked > MOVE.jumpBuffer) return;
   const fromGround = clock.time - lastGrounded <= MOVE.coyote && player.vel.y <= 0.01;
   if (!fromGround && player.airJumps <= 0) return;
+  // Already rising faster than it would give them: kept for later.
+  if (!fromGround && player.vel.y > MOVE.airJump) return;
   if (!fromGround) player.airJumps--;
   jumpAsked = -1;
   lastGrounded = -1;
@@ -175,6 +231,8 @@ function jump() {
   player.vel.y = fromGround ? MOVE.jump : MOVE.airJump;
   // The air jump turns on the spot toward the keys.
   if (!fromGround && readWish()) {
+    const speed = Math.hypot(player.vel.x, player.vel.z);
+    if (player.thrown && speed > wish.length() && wish.x * player.vel.x + wish.z * player.vel.z > 0) wish.setLength(speed);
     player.vel.x = wish.x;
     player.vel.z = wish.z;
   }
@@ -191,6 +249,7 @@ function tryMantle() {
   if (player.vel.y > 0 && player.vel.y ** 2 / (2 * MOVE.gravity) > height + 0.1) return;
   mantle = { from: player.pos.clone(), to, age: 0, time: MOVE.mantleTime + MOVE.mantleTimePerMetre * height };
   player.mantling = true;
+  player.thrown = false;
   player.vel.set(0, 0, 0);
   emit("player:mantle", {});
 }
@@ -260,7 +319,8 @@ function slide(dt: number, snap = player.vel.y <= 0) {
     if (wasGrounded && Math.abs(bump) > 0.06) eyeLag = MathUtils.clamp(eyeLag - bump, -0.6, 0.6);
     slopeRise += MathUtils.clamp(bump, -0.04, 0.04);
     if (!wasGrounded && fall > 4) {
-      dipSpeed += Math.min(4, fall * 0.25);
+      dipSpeed += Math.min(player.thrown ? 6 : 4, fall * 0.25);
+      if (player.thrown && fall > 12) shakeView(0.05, 0.016);
       emit("player:land", { speed: fall });
     }
     player.vel.y = -2;
@@ -331,7 +391,10 @@ export const playerSystem: System = {
     player.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
     camera.position.copy(player.eye).addScaledVector(player.forward, -shake.back);
 
-    const fov = useSettings.getState().fov + (player.sprinting ? 5 : 0);
+    const { fov: normal, reducedMotion } = useSettings.getState();
+    // Thrown, the view opens with the speed and closes as it is lost.
+    const rush = player.thrown && !reducedMotion ? MathUtils.clamp((player.vel.length() - MOVE.run) / 12, 0, 1) * 13 : 0;
+    const fov = normal + Math.max(player.sprinting ? 5 : 0, rush);
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov = MathUtils.damp(camera.fov, fov, 10, dt);
       camera.updateProjectionMatrix();
