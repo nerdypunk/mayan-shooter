@@ -25,6 +25,7 @@
 
 .fps-fight { position: absolute; inset: 0; }
 .fps-fight.away { display: none; }
+.fps-pinned { position: absolute; inset: 0; }
 
 /* ---------- The two corners: a visor, bent in toward the middle ---------- */
 .fps-corner { position: absolute; bottom: calc(24 * var(--u)); will-change: transform; }
@@ -205,16 +206,6 @@
 @keyframes fps-finish { to { scale: 1.07; } }
 .fps-empty { top: calc(50 * var(--u)) !important; white-space: nowrap; font: 700 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--alarm); text-shadow: var(--ink); }
 
-/* ---------- Being hurt ---------- */
-.fps-edge { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 78% 78% at 50% 50%, transparent 52%, #d7142ab8 100%, #ff2a3c 130%); }
-.fps-edge.low { opacity: 1; background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 46%, #7d0816b8 96%, #d7142a 130%); animation: fps-veil 0.95s infinite; }
-@keyframes fps-veil { 0%, 34%, 100% { opacity: 0.55; } 8% { opacity: 1; } 17% { opacity: 0.6; } 25% { opacity: 0.88; } }
-.fps-from { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; will-change: rotate, opacity; }
-.fps-from svg { position: absolute; left: calc(-110 * var(--u)); top: calc(-200 * var(--u)); width: calc(220 * var(--u)); height: calc(80 * var(--u)); overflow: visible; }
-.fps-from .haze { fill: #d7142a; opacity: 0.5; }
-.fps-from .core { fill: #ff2a3c; stroke: #07060a; stroke-width: 1.5; }
-.fps-from .tip { fill: #ffd9cf; stroke: #07060a; stroke-width: 1.5; }
-
 .fps-flash { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 60%, #ffe2b0, #ff6a1a 45%, #7d0816 100%); mix-blend-mode: screen; }
 
 .fps-debug { position: absolute; top: calc(16 * var(--u)); left: calc(16 * var(--u)); pointer-events: auto; }
@@ -277,17 +268,6 @@
 .fps-powers b { font: italic 800 calc(24 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0; color: var(--bone); }
 .fps-powers li.ending { color: var(--alarm); animation: fps-finish 0.25s ease-in-out infinite alternate; }
 .fps-powers li.ending::after { background: var(--alarm); }
-
-/* ---------- Violence: the glass tears where the blow lands, kills stack up ---------- */
-.fps-torn { position: absolute; opacity: 0; }
-.fps-torn.r { inset: 0 0 0 auto; width: 17%; transform-origin: 100% 50%; background: linear-gradient(270deg, #ff1f35e6, #d7142a80 45%, #d7142a00); clip-path: polygon(100% 0, 100% 100%, 42% 100%, 0 78%, 34% 64%, 6% 41%, 40% 30%, 14% 12%, 52% 0); }
-.fps-torn.l { inset: 0 auto 0 0; width: 17%; transform-origin: 0 50%; background: linear-gradient(90deg, #ff1f35e6, #d7142a80 45%, #d7142a00); clip-path: polygon(0 0, 0 100%, 58% 100%, 100% 78%, 66% 64%, 94% 41%, 60% 30%, 86% 12%, 48% 0); }
-.fps-torn.t { inset: 0 0 auto 0; height: 20%; transform-origin: 50% 0; background: linear-gradient(180deg, #ff1f35e6, #d7142a80 45%, #d7142a00); clip-path: polygon(0 0, 100% 0, 100% 46%, 84% 100%, 70% 58%, 52% 92%, 38% 50%, 18% 96%, 0 52%); }
-.fps-torn.b { inset: auto 0 0 0; height: 20%; transform-origin: 50% 100%; background: linear-gradient(0deg, #ff1f35e6, #d7142a80 45%, #d7142a00); clip-path: polygon(0 100%, 100% 100%, 100% 54%, 84% 0, 70% 42%, 52% 8%, 38% 50%, 18% 4%, 0 48%); }
-/* A cracked visor at low health: hairlines from two corners. */
-.fps-cracks { position: absolute; inset: 0; opacity: 0.55; background:
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 220' fill='none' stroke='%23ffd9cf' stroke-width='1.1'%3E%3Cpath d='M0 220 62 168 88 171 141 118M62 168 58 120 92 84M88 171 150 186 204 160M58 120 12 96M141 118 178 122 214 84M0 150 58 120' /%3E%3Cpath stroke-width='.6' d='M92 84 120 40M150 186 168 220M12 96 0 60M178 122 190 150' /%3E%3C/svg%3E") 0 100% / calc(330 * var(--u)) auto no-repeat,
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 220' fill='none' stroke='%23ffd9cf' stroke-width='1.1'%3E%3Cpath d='M300 0 236 50 208 46 160 96M236 50 244 104 206 132M208 46 150 30 102 52M244 104 290 122M300 66 244 104' /%3E%3Cpath stroke-width='.6' d='M206 132 180 170M150 30 130 0M290 122 300 160' /%3E%3C/svg%3E") 100% 0 / calc(330 * var(--u)) auto no-repeat; }
 
 /* ---------- XP: a number out of every body ---------- */
 .fps-xps { position: absolute; inset: 0; pointer-events: none; }

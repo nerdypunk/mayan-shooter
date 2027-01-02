@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { useQualityLevel } from "../../state/useGame";
 import { pipeline } from "./Post";
+import { drawHurt, stepHurt } from "./hurt";
 import { uploadLights } from "./lights";
 import type { PerspectiveCamera } from "three";
 import { FRAME } from "../core/system";
@@ -17,9 +18,10 @@ export function RenderPipeline() {
     gl.autoClear = false;
     gl.info.autoReset = false; // draw calls of the whole frame, not of the last pass
   }, [gl]);
-  useFrame(({ scene, camera }) => {
+  useFrame(({ scene, camera }, dt) => {
     const cam = camera as PerspectiveCamera;
     uploadLights(cam, low);
+    stepHurt(dt);
     const target = gl.getRenderTarget();
     gl.info.reset();
     fx?.begin(gl);
@@ -35,6 +37,7 @@ export function RenderPipeline() {
     gl.clearDepth();
     gl.render(viewmodelPass.scene, vm);
     fx?.finish(gl, target);
+    drawHurt(gl, cam.aspect);
   }, FRAME.render);
   return null;
 }

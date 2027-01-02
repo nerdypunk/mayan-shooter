@@ -1,6 +1,6 @@
 # Copán sound bank
 
-`index.ts` is the bank's connection to the game. There are 168 distinct cues in `bank/`, as mono 48 kHz Vorbis takes: four each, except the guns and bullets, which have from three to ten (`LEVELS` in `studio/guns.py`). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
+`index.ts` is the bank's connection to the game. There are 169 distinct cues in `bank/`, as mono 48 kHz Vorbis takes: four each, except the guns and bullets, which have from three to ten (`LEVELS` in `studio/guns.py`). The fifteen additional registry names reuse files: two defaults and thirteen species-to-material impacts. Web Audio handles position, distance filtering, voice stealing, ducking and the output ceiling in `../mixer.ts`.
 
 ## Audition
 

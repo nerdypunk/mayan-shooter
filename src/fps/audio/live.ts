@@ -74,6 +74,7 @@ export function unlockAudio() {
 }
 
 export const playSound = (name: string, o?: PlayOptions): Voice | null => mixer?.play(name, o) ?? null;
+export const muffle = (amount: number) => mixer?.muffle(amount);
 /** Plays the first of these names that exists: the most specific one first. */
 export const playFirst = (names: string[], o?: PlayOptions) => playSound(names.find(hasSound) ?? names[0], o);
 export const hasSound = (name: string) => !!mixer?.has(name);

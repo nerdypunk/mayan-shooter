@@ -107,7 +107,7 @@ function tend(e: Enemy) {
     const over = feet - s.at.y;
     if (Math.hypot(player.pos.x - s.at.x, player.pos.z - s.at.z) > s.radius || over > BURN_HEIGHT || over < -1) continue;
     burnAt = clock.time + BURN_EVERY;
-    hurtPlayer(BURN_DAMAGE, s.at);
+    hurtPlayer(BURN_DAMAGE, s.at, true);
   }
 }
 

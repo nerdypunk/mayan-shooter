@@ -28,8 +28,8 @@ export interface GameEvents {
   "player:jump": { double: boolean };
   "player:land": { speed: number };
   "player:step": { sprinting: boolean };
-  /** `from` = where the damage came from, for the direction indicator. */
-  "player:hurt": { amount: number; from: Vector3 | null };
+  /** `from` = where the damage came from; `absorbed` = how much of it the armor took; `burn` = one tick of many, not a blow. */
+  "player:hurt": { amount: number; from: Vector3 | null; absorbed: number; burn: boolean };
   "player:died": Record<string, never>;
 
   "pickup:taken": { kind: string; amount: number; pos: Vector3 };

@@ -33,6 +33,7 @@ LEVELS = {
     "player.mantle": -22,
     "player.hurt": -15,
     "player.armor": -15,
+    "player.blow": -12,
     "player.death": -11,
     "player.heart": -21,
     "melee.swing": -20,
@@ -159,6 +160,12 @@ def player(action):
     elif action == "armor":
         add(out, 0, impact("armor"))
         add(out, 0.009, piston(83, 0.068), 1.77)
+    elif action == "blow":
+        add(out, 0, piston(u(41, 48), 0.115, 2.9), 2.7)
+        add(out, 0.002, burst(0.31, 47, 210, 0.062, 0.002), 1.9)
+        add(out, 0.001, strike("hide", u(62, 84), 1.6), 1.1)
+        add(out, 0.006, burst(0.1, 190, 1150, 0.016), 0.85)
+        add(out, 0.06, burst(0.62, 52, 330, 0.15, 0.04), 0.5)
     elif action == "heart":
         for d, f, a in [(0, u(52, 63), 1), (u(0.131, 0.176), u(67, 82), 0.68)]:
             add(out, d, piston(f, 0.042, 0.54), a)
