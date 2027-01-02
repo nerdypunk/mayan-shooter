@@ -23,6 +23,15 @@ export const MOVE = {
   mantleTime: 0.13,
   mantleTimePerMetre: 0.07,
   maxFall: 40,
+  /** Thrown by a blast: the most speed it can add up to, along the ground and upwards. */
+  throwTop: 30,
+  throwUp: 22,
+  /** Thrown, faster than running: speed lost per second in the air and on the ground (m/s²), and how fast the keys bend the flight (rad/s). */
+  throwDrag: 1.5,
+  throwGrip: 20,
+  throwTurn: 3.2,
+  /** Pulling the keys against the flight. */
+  throwBrake: 38,
   /** Maya stairs are 45–55°; their invisible ramps must stay walkable. */
   maxSlope: (62 * Math.PI) / 180,
 };

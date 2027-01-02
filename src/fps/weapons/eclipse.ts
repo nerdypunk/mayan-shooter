@@ -1,4 +1,4 @@
-// Slow and heavy: a travelling charge that bursts over a group.
+// Slow and heavy: a travelling charge that bursts over a group. At the player's own feet it throws them (player/blast.ts).
 import { lineOfSight, raycast, SHOT_FILTER } from "../core/physics";
 import { spawnProjectile } from "../core/projectiles";
 import type { WeaponDef } from "./types";
@@ -28,7 +28,7 @@ export const eclipse: WeaponDef = {
       damage: 80,
       cause: "eclipse",
       radius: 0.2,
-      splash: { radius: 5.5, damage: 130 },
+      splash: { radius: 5.5, damage: 130, throws: true },
     });
   },
 };

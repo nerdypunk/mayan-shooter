@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import { raycast, SHOT_FILTER, WORLD_FILTER } from "./physics";
 import { explode, hitscan } from "./combat";
 import { hurtPlayer, player, PLAYER_HALF, PLAYER_RADIUS } from "../player/player";
+import { blastSelf, shovePlayer } from "../player/blast";
 import { emit } from "./events";
 import type { System } from "./system";
 
@@ -17,7 +18,8 @@ export interface ProjectileSpec {
   radius?: number;
   gravity?: number;
   life?: number;
-  splash?: { radius: number; damage: number };
+  /** `throws`: bursting close to the player who shot it, it throws them (player/blast.ts). */
+  splash?: { radius: number; damage: number; throws?: boolean };
 }
 export interface Projectile extends ProjectileSpec {
   id: number;
@@ -70,14 +72,17 @@ function advance(p: Projectile, dt: number) {
   else emit("hit:world", { point: hit.point, normal: hit.normal });
   if (p.splash) {
     const at = hit.point.clone().addScaledVector(hit.normal, 0.1);
-    if (p.owner === "player") explode(at, p.splash.radius, p.splash.damage, p.cause, 6);
-    else {
+    if (p.owner === "player") {
+      explode(at, p.splash.radius, p.splash.damage, p.cause, 6);
+      if (p.splash.throws) blastSelf(at);
+    } else {
       emit("explosion", { point: at, radius: p.splash.radius });
       const d = toPlayer(at);
       if (d < p.splash.radius) {
         // Bursting at the feet it has no side of its own.
         const under = Math.hypot(at.x - player.pos.x, at.z - player.pos.z) < 0.8;
         hurtPlayer(p.splash.damage * (1 - d / p.splash.radius), under ? cameFrom(p) : at);
+        shovePlayer(at, 1 - d / p.splash.radius);
       }
     }
   }

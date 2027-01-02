@@ -73,6 +73,9 @@ death; `won` is still in the type but nothing sets it. `restart()` works from an
   The player can't be hurt meanwhile. Events `finisher:target` (who F would hit now, for a prompt), `finisher:started`, `finisher:struck`, `melee:swing`.
 - **Ammo tool (G)**, `weapons/tool.ts`: a wave that hurts and marks every enemy in front. In an `enemy:died` handler, `isMarked(enemy)`
   says whether it owes ammo. Kills by the wave itself have the cause `TOOL` ("tool"). Events `tool:charge`, `tool:used`, `tool:denied`, `enemy:marked`.
+- **Rocket jump**, `player/blast.ts` (its numbers) and `MOVE.throw*`: a player's shot whose `splash` has `throws` bursts close to them and adds speed
+  away from it. While `player.thrown`, keys bend the flight instead of stopping it. It costs health through `hurtSelf`, never the last point, and emits
+  `player:thrown` (cause "self"), not `player:hurt`. Check with `node scripts/check-rocket-jump.mjs throws|random|places`.
 - **Mantle**, `player/mantle.ts`: in the air, pushing into a wall with a top up to `MOVE.mantleReach` above the soles. Event `player:mantle`.
 
 ### Viewmodels: `viewmodels/types.ts`

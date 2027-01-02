@@ -10,12 +10,12 @@ import type { Enemy } from "../enemies/types";
 import { clearInput, input } from "../player/input";
 import { giveHealth, player, PLAYER_FEET } from "../player/player";
 import { giveAmmo, switchWeapon } from "../weapons/arsenal";
+import { DEMO } from "./demo";
 import { getPhase, setPhase, useView } from "./session";
 import { clock, phys } from "./system";
 import { restart, SYSTEMS } from "./systems";
 
 const params = new URLSearchParams(location.search);
-export const DEMO = params.has("demo");
 const MOVES = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 const ROUTE = [[-30, 50], [-12, 40], [10, 30], [28, 34], [30, 10], [12, 2], [-12, 6], [-32, 20]];
 
@@ -26,6 +26,8 @@ export function Autopilot({ ready }: { ready: boolean }) {
     // The hand on the mouse: where it looks, how fast it is already turning, who it is on.
     let target: Enemy | null = null, since = 0, reactAt = 0, yawV = 0, pitchV = 0, seenYaw = 0, seenPitch = 0, fresh = true;
     let triggerUntil = 0, keysAt = 0, wayAt = 0, finishAt = 0;
+    // Now and then it throws itself off the ground with the launcher: when, since when, and when it jumped.
+    let leapAt = 18, leaping = 0, leapt = 0;
     let lead: [number, number] | null = null;
     const last = { x: 0, z: 0 };
     const down = new Set<string>();
@@ -39,7 +41,12 @@ export function Autopilot({ ready }: { ready: boolean }) {
       step(dt: number) {
         if (!on) return;
         const t = clock.time, P = player.pos;
-        if (useView.getState().weapon !== "serpiente") switchWeapon("serpiente");
+        if (leaping && (t - leaping > 1.6 || (leapt && t - leapt > 0.3))) { leaping = leapt = 0; leapAt = t + 22 + Math.random() * 20; }
+        const hand = leaping ? "eclipse" : "serpiente";
+        if (useView.getState().weapon !== hand) switchWeapon(hand);
+        // Looking at its feet: jump, and fire a moment later.
+        if (leaping && !leapt && player.grounded && player.pitch < -1.15) { input.pressed.jump = true; leapt = t; }
+        else if (leapt && !player.thrown && t - leapt > 0.06 && t - leapt < 0.1) input.pressed.fire = true;
         if ((useView.getState().ammo.serpiente ?? 0) < 60) giveAmmo(200, "serpiente");
         if (useView.getState().health < 55) giveHealth(35);
         // The way to the sun it is after, a few steps ahead; the loop around the plaza until there is one.
@@ -90,7 +97,9 @@ export function Autopilot({ ready }: { ready: boolean }) {
           key("KeyW", pick[0] > 0); key("KeyS", pick[0] < 0); key("KeyD", pick[1] > 0); key("KeyA", pick[1] < 0);
           if ([...down].join() !== was) keysAt = t + 0.3 + Math.random() * 0.25;
         }
-        if (t > jumpAt) { if (down.size) input.pressed.jump = true; jumpAt = t + 5 + Math.random() * 6; }
+        const open = P.x > -36 && P.x < 30 && P.z > 0 && P.z < 56;
+        if (!leaping && t > leapAt && open && player.grounded && down.has("KeyW") && useView.getState().health > 60 && (useView.getState().ammo.eclipse ?? 0) > 0 && !near().some((e) => e.pos.distanceTo(P) < 6)) leaping = t;
+        if (t > jumpAt && !leaping) { if (down.size) input.pressed.jump = true; jumpAt = t + 5 + Math.random() * 6; }
       },
       frame(dt: number) {
         if (!on || getPhase() !== "playing") return;
@@ -113,15 +122,16 @@ export function Autopilot({ ready }: { ready: boolean }) {
         // Nobody holds the sight dead centre.
         const offX = 0.011 * Math.sin(t * 1.3) + 0.007 * Math.sin(t * 2.9 + 1), offY = 0.007 * Math.sin(t * 1.7 + 2);
         // A damped spring with limits: speeds up, slows down and settles, like a wrist.
-        const pull = target ? 110 : 12, drag = 2 * Math.sqrt(pull), top = target ? 2.1 : 1.3;
+        if (leaping) { seenPitch = -1.35; if (target) seenYaw = player.yaw; }
+        const pull = target || leaping ? 110 : 12, drag = 2 * Math.sqrt(pull), top = target ? 2.1 : 1.3;
         const push = pull * wrap(seenYaw + offX - player.yaw) - drag * yawV;
         yawV = MathUtils.clamp(yawV + MathUtils.clamp(push, -13, 13) * dt, -top, top);
         const lift = pull * 0.6 * (seenPitch + offY - player.pitch) - drag * 0.8 * pitchV;
-        pitchV = MathUtils.clamp(pitchV + MathUtils.clamp(lift, -8, 8) * dt, -0.9, 0.9);
+        pitchV = MathUtils.clamp(pitchV + MathUtils.clamp(lift, leaping ? -40 : -8, leaping ? 40 : 8) * dt, leaping ? -4 : -0.9, leaping ? 4 : 0.9);
         player.yaw += yawV * dt;
         player.pitch += pitchV * dt;
 
-        if (target && t >= reactAt) {
+        if (target && !leaping && t >= reactAt) {
           const e = target.renderPos, d = Math.max(1, Math.hypot(e.x - P.x, e.z - P.z)), h = target.def.height;
           // Only with the sight on its body and nothing in between.
           const off = Math.abs(wrap(Math.atan2(-(e.x - P.x), -(e.z - P.z)) - player.yaw));
@@ -130,7 +140,7 @@ export function Autopilot({ ready }: { ready: boolean }) {
         }
         // One on its knees is for finishing by hand: stop shooting, walk up and do it.
         const kneeling = target?.state === "staggered" && Math.hypot(target.pos.x - P.x, target.pos.z - P.z) < 8;
-        input.fire = !!target && !kneeling && t < triggerUntil;
+        input.fire = !!target && !leaping && !kneeling && t < triggerUntil;
         if (kneeling && t > finishAt && t > reactAt) {
           const dx = target!.pos.x - P.x, dz = target!.pos.z - P.z;
           if (Math.hypot(dx, dz) < 3.8 && Math.abs(wrap(Math.atan2(-dx, -dz) - player.yaw)) < 0.45) { input.pressed.melee = true; finishAt = t + 0.5; }
@@ -171,7 +181,7 @@ export function Autopilot({ ready }: { ready: boolean }) {
     if (params.has("debug")) Object.assign(window, { sim: { SYSTEMS, clock, phys, camera: new PerspectiveCamera() } });
     const start = () => {
       clearInput(); down.clear();
-      target = null; fresh = true; yawV = pitchV = 0; since = reactAt = turnAt = triggerUntil = keysAt = wayAt = finishAt = clock.time; jumpAt = clock.time + 4;
+      target = null; fresh = true; yawV = pitchV = 0; since = reactAt = turnAt = triggerUntil = keysAt = wayAt = finishAt = clock.time; jumpAt = clock.time + 4; leaping = leapt = 0; leapAt = clock.time + 18;
       setPhase("playing");
     };
     const timer = setInterval(() => {

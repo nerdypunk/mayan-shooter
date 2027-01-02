@@ -157,6 +157,15 @@ export function GameAudio() {
     let chain = 0;
     let lastKill = -10;
     let lastXp = -10;
+    /** Wind in the ears while a blast carries them, as loud as they are fast. */
+    let rush: Voice | null = null;
+    const wind = setInterval(() => {
+      if (!rush) return;
+      const over = !player.thrown || getPhase() !== "playing";
+      if (!over) return rush.move({ volume: Math.min(1, Math.max(0, player.vel.length() - 6) / 18) });
+      rush.stop(0.5);
+      rush = null;
+    }, 50);
     const say = (kind: string, what: string, pos: Vector3, o?: PlayOptions) => playSound(`${kind}.${what}`, from(pos, o));
     const off = [
       on("weapon:fired", ({ weapon }) => {
@@ -230,6 +239,9 @@ export function GameAudio() {
       }),
       on("player:jump", ({ double }) => playSound(double ? "player.airjump" : "player.jump")),
       on("player:land", ({ speed }) => playSound("player.land", { volume: Math.min(1, speed * 0.06) })),
+      on("player:thrown", ({ power }) => {
+        rush ??= playSound("player.rush", { volume: 0.01, rate: 1.5, duck: 0.3 * power });
+      }),
       on("player:step", ({ sprinting }) => playFirst([`player.step.${surfaceAt(player.pos)}`, "player.step"], { volume: sprinting ? 1 : 0.75 })),
       on("player:mantle", () => playSound("player.mantle")),
       on("pickup:taken", ({ kind }) => playSound(`pickup.${kind}`)),
@@ -257,6 +269,8 @@ export function GameAudio() {
       off.forEach((f) => f());
       clearInterval(timer);
       clearInterval(burst);
+      clearInterval(wind);
+      rush?.stop();
       clearInterval(burning);
       fire?.stop();
       window.removeEventListener("pointerdown", unlockAudio);
