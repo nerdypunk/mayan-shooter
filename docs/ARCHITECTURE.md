@@ -42,10 +42,18 @@ Paths without `src/` are inside `src/fps/`.
 | `audio/` | Music, sound effects (`sfx/`) and their studio, mixer |
 | `world/` | Copán rendered for the game (`CopanWorld.tsx`, `court/`) |
 | `core/` | Loop, session, events, physics filters, combat, projectiles, settings, devtools, autopilot |
+| `src/crash-screen/` | The screen for when the game dies, doesn't load or has no WebGL |
 | `src/world/`, `src/voxel/` | Site layout and voxel generation from CopánQuest |
 
 - **New event:** declare it from your own file:
   `declare module "../core/events" { interface GameEvents { "weapon:charged": { level: number } } }`
+
+## When it breaks
+
+`vite.config.ts` writes `src/crash-screen/` and its font into `index.html`, so the screen needs no other file, no
+React and no canvas; it imports nothing. `src/crash.ts` decides when a failure is fatal: call `reportFatal(what, error)`
+from there. The details a player can copy carry the build's commit; anything the game adds to them is a line in
+`core/crashFacts.ts`. Nothing is sent anywhere.
 
 ## Time and order
 

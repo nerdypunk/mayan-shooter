@@ -1,0 +1,38 @@
+/* The crash screen, in the menus' voice (src/fps/hud/menus.css): one typeface, white on near-black, red for what is chosen.
+   Sizes are in --u like there, but never smaller than can be read: this has to work in any window. */
+@font-face { font-family: "Crash"; src: url("__FONT__") format("woff2"); font-weight: 700; }
+html { background: #07060a; }
+
+/* While the game downloads: one line where the title's loading line will be, only if it takes a moment. */
+.boot { position: fixed; left: 6.875vw; top: 50%; margin: 0; font: 700 max(13px, 15 * min(100vw / 1280, 100vh / 720)) / 1 "Crash", "Arial Narrow", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #a9a6a1; animation: boot 0.2s 0.5s both; }
+.boot::before { content: "Cargando"; }
+html[lang="en"] .boot::before { content: "Loading"; }
+#root:not(:empty) ~ .boot { display: none; }
+@keyframes boot { from { opacity: 0; } }
+
+#crash { --u: clamp(0.9px, min(100vw / 1280, 100vh / 720), 3px); --bone: #f2efe9; --dim: #a9a6a1; --alarm: #ff2a3c; --side: clamp(24px, 100vw * 88 / 1280, 88 * var(--u));
+  position: fixed; inset: 0; z-index: 2147483647; display: flex; flex-direction: column; overflow: auto; background: #07060a; color: var(--bone);
+  font: 700 calc(20 * var(--u)) / 1.25 "Crash", "Barlow Condensed", "Arial Narrow", sans-serif; -webkit-font-smoothing: antialiased; cursor: default; }
+#crash[hidden], #crash [hidden] { display: none; }
+#crash :is(h1, p, pre) { margin: 0; }
+#crash main { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: calc(22 * var(--u)); padding: calc(36 * var(--u)) var(--side) calc(20 * var(--u)); }
+#crash .name { margin-bottom: calc(-12 * var(--u)); font-size: calc(14 * var(--u)); line-height: 1; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+#crash h1 { font: inherit; font-size: calc(84 * var(--u)); line-height: 0.92; letter-spacing: 0.01em; text-transform: uppercase; }
+#crash .line { max-width: 32em; color: var(--dim); }
+#crash button { position: relative; border: 0; border-radius: 0; outline: 0; background: none; cursor: pointer; font: inherit; line-height: 1.1; text-transform: uppercase; color: var(--dim); }
+#crash button:is(:focus, :hover) { color: var(--bone); }
+#crash .go { margin-top: calc(8 * var(--u)); padding: calc(5 * var(--u)) 0 calc(5 * var(--u)) calc(22 * var(--u)); font-size: calc(46 * var(--u)); color: var(--bone); }
+#crash .go::before { content: ""; position: absolute; left: 0; top: 50%; width: calc(5 * var(--u)); height: 1.1em; translate: 0 -50%; background: var(--alarm); scale: 1 0; transition: scale 0.1s; }
+#crash .go:is(:focus, :hover)::before { scale: 1 1; }
+#crash .go:active { color: var(--alarm); }
+#crash footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: calc(8 * var(--u)) calc(22 * var(--u)); padding: 0 calc(40 * var(--u)) calc(22 * var(--u)) var(--side); font-size: calc(14 * var(--u)); line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; color: #b3ada3; }
+#crash footer button { padding: 0 0 calc(2 * var(--u)); letter-spacing: inherit; color: inherit; border-bottom: calc(1.5 * var(--u)) solid transparent; }
+#crash footer button:is(:focus, :hover) { color: var(--bone); border-bottom-color: var(--bone); }
+#crash footer button[hidden] { display: block; visibility: hidden; }
+#crash .details h1 { font-size: calc(52 * var(--u)); }
+#crash pre { box-sizing: border-box; width: 100%; max-width: calc(880 * var(--u)); max-height: max(90px, 100vh - 340 * var(--u)); overflow: auto; padding: calc(12 * var(--u)) 0; border: solid #ffffff1f; border-width: calc(2 * var(--u)) 0; outline: 0; font: max(12px, 13 * var(--u)) / 1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--bone); cursor: text; user-select: text; -webkit-user-select: text; scrollbar-color: #ffffff59 transparent; }
+#crash pre:focus { border-color: #ffffff80; }
+#crash nav { display: flex; flex-wrap: wrap; gap: calc(10 * var(--u)) calc(34 * var(--u)); }
+#crash nav button { padding: calc(4 * var(--u)) 0; border-bottom: calc(2 * var(--u)) solid #ffffff40; font-size: calc(22 * var(--u)); }
+#crash nav button:first-child { color: var(--bone); border-bottom-color: var(--alarm); }
+#crash nav button:is(:focus, :hover) { color: var(--bone); border-bottom-color: var(--bone); }

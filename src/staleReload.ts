@@ -31,6 +31,8 @@ export function takeResume(): boolean {
 }
 
 export function reloadForNewVersion(): boolean {
+  // Without a connection a reload only leads to the browser's own error page.
+  if (!navigator.onLine) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) || 0);
     if (Date.now() - last < 60_000) return false;

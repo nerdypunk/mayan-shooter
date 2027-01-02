@@ -6,6 +6,7 @@ import { Physics } from "@react-three/rapier";
 import { ArenaVisuals } from "./fps/arenas/ArenaVisuals";
 import { GameAudio } from "./fps/audio/GameAudio";
 import { GameLoop } from "./fps/core/GameLoop";
+import { noteGraphics } from "./fps/core/crashFacts";
 import "./fps/core/devtools";
 import { useSession } from "./fps/core/session";
 import { STEP } from "./fps/core/system";
@@ -49,6 +50,7 @@ export default function Game() {
         flat
         dpr={level === "low" ? 0.72 : Math.min(sharpness, Math.max(1, devicePixelRatio))}
         gl={{ antialias: false, powerPreference: "high-performance" }}
+        onCreated={(s) => noteGraphics(s.gl.getContext())}
         camera={{ fov: tour ? 54 : 72, near: 0.07, far: 820 }}
       >
         <PerformanceMonitor
