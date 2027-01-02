@@ -73,7 +73,6 @@ function createAir(source: THREE.WebGLRenderTarget) {
     lens: { value: new THREE.Vector4() },
     eye: { value: new THREE.Vector3() },
     turn: { value: new THREE.Matrix3() },
-    floorY: { value: 0 },
     ambient: { value: look.ambient },
     air: { value: look.air },
     sunHaze: { value: look.sunHaze },
@@ -101,13 +100,38 @@ function createAir(source: THREE.WebGLRenderTarget) {
       uniform vec3 dynColor[MAX_DYNAMIC], eye, ambient, air, sunHaze, sunDirection, boltDir;
       uniform mat3 turn;
       uniform int dynCount;
-      uniform float time, floorY, fill, fire, drain, haze, ground, fogHeight, glow, flash;
+      uniform float time, fill, fire, drain, haze, ground, fogHeight, glow, flash;
       float sat(float x){return clamp(x,0.,1.);}
       float sq(float x){return x*x;}
       float billow(vec3 p){
         vec2 q=p.xz*.0011+p.y*vec2(.0017,-.0013);
         vec2 wind=vec2(time*.0011,time*.0004);
         return texture2D(noise,q+wind).r*.62+texture2D(noise,q*2.7-wind*1.6+.37).r*.38;
+      }
+      // Every point the mist is read at is a place in the world, never "so many metres from the eye": otherwise
+      // the banks slide along with whoever runs through them.
+      float banks(vec3 p){return smoothstep(.3,.68,billow(p));}
+      // A sheet of mist lying this far above the eye: where the ray meets it, and how much it shows. It fades
+      // where it meets the eye, the surface behind it, and far away.
+      vec2 sheet(float off,float slope,float range){
+        float t=off/slope;
+        return vec2(t,smoothstep(.05,.35,abs(off))*smoothstep(1.,4.,t)*sat(range-t)/(1.+t*t*.0006));
+      }
+      // How much mist lies along the ray between a and b, over a floor at this height.
+      float layer(float base,vec3 V,float a,float b){
+        float e=eye.y-base;
+        float t=-e/V.y;
+        if(V.y<0.)b=min(b,t);else a=max(a,t);
+        if(b<=a)return 0.;
+        return (exp(-max(e+V.y*a,0.)/fogHeight)-exp(-max(e+V.y*b,0.)/fogHeight))*fogHeight/V.y;
+      }
+      // The same, only over this rectangle (west, north, east, south).
+      float terrace(vec4 box,vec3 V,float a,float b){
+        vec2 p=(box.xy-eye.xz)/V.xz,q=(box.zw-eye.xz)/V.xz;
+        vec2 from=min(p,q),to=max(p,q);
+        a=max(a,max(from.x,from.y));
+        b=min(b,min(to.x,to.y));
+        return b>a?layer(12.,V,a,b):0.;
       }
       void main(){
         vec3 c=max(texture2D(image,vUv).rgb,vec3(0.));
@@ -126,8 +150,10 @@ function createAir(source: THREE.WebGLRenderTarget) {
           vec3 to=fires[i].xyz-eye;
           // Its light scattered along the line of sight, as far as the surface.
           float b=dot(to,V);
-          float h=sqrt(max(dot(to,to)-b*b,0.)+.5);
-          lit+=tone*power*(atan((range-b)/h)+atan(b/h))/h*sq(sat(1.-h/13.));
+          float h=max(dot(to,to)-b*b,0.)+.5;
+          if(h>=169.)continue;
+          h=sqrt(h);
+          lit+=tone*power*atan(range*h,h*h-(range-b)*b)/h*sq(sat(1.-h/13.));
         }
         if(!sky){
           float fires1=0.;
@@ -153,20 +179,23 @@ function createAir(source: THREE.WebGLRenderTarget) {
           c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),drain*plain/was*(1.-hot));
           c*=mix(light/was,vec3(1.),hot);
         }
-        float drop=clamp(V.y/fogHeight,-4.,4.);
-        drop=abs(drop)<1e-4?1e-4:drop;
+        vec3 W=mix(V,step(0.,V)*.004-.002,lessThan(abs(V),vec3(.002)));
         float reach=max(0.,range-2.5);
-        float low=exp(-max(eye.y+V.y*2.5-floorY,0.)/fogHeight)*(1.-exp(-clamp(drop*reach,-9.,30.)))/drop;
-        float step1=min(range,48.);
-        float bank=(billow(eye+V*step1*.3)+billow(eye+V*step1*.62)+billow(eye+V*step1))/3.;
-        bank=smoothstep(.3,.68,bank);
+        // It lies on the plaza and on the two terraces of the acropolis.
+        float low=layer(0.,W,2.5,range);
+        if(max(eye.y,P.y)>12.)low+=terrace(vec4(-33.,241.,139.,375.),W,2.5,range)+terrace(vec4(58.,220.,139.,241.),W,2.5,range);
+        float base=!sky&&P.y>11.9&&P.z>219.&&P.z<376.&&P.x>-34.&&P.x<140.?12.:0.;
+        vec2 knee=sheet(base+.35-eye.y,W.y,range),waist=sheet(base+1.-eye.y,W.y,range);
+        float rolls=banks(vec3(eye.x+W.x*knee.x,0.,eye.z+W.z*knee.x));
+        float wisps=smoothstep(.2,.8,texture2D(noise,(eye.xz+W.xz*waist.x)*.0017+time*vec2(.0011,.0004)).r);
+        float bank=.5+.4*(banks(P)-.5)/(1.+range*range*.0006)+.35*(rolls-.5)*knee.y+.25*(wisps-.5)*waist.y;
         float thick=ground*low*(.3+1.25*bank)+haze*(sky?170.*exp(-max(V.y,0.)*5.5):reach);
         float fog=min(1.-exp(-thick),.95);
         vec3 mist=air*(.72+.5*bank);
         mist+=sunHaze*.16*pow(max(dot(V,sunDirection),0.),7.);
         mist+=vec3(.3,.36,.5)*flash*(.12+.6*pow(max(dot(V,normalize(vec3(boltDir.x,.1,boltDir.z))),0.),5.));
         c=mix(c,mist,fog*(1.-.8*hot));
-        c+=lit*glow*(.0011+.0035*min(haze*12.+ground*exp(-max(eye.y-floorY,0.)/fogHeight)*2.,1.));
+        c+=lit*glow*(.0011+.0035*min(haze*12.+ground*exp(-1.6/fogHeight)*2.,1.));
         // Alpha stays empty here, so the gun that comes next can be told apart.
         gl_FragColor=vec4(c,0.);
         gl_FragDepth=z;
@@ -174,7 +203,6 @@ function createAir(source: THREE.WebGLRenderTarget) {
     }),
   );
   const sites = airPass.fires.map((fire) => ({ fire, d: 0 }));
-  let floor = 0;
   return {
     render(gl: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera) {
       if (sites.length !== airPass.fires.length) sites.splice(0, Infinity, ...airPass.fires.map((fire) => ({ fire, d: 0 })));
@@ -184,10 +212,6 @@ function createAir(source: THREE.WebGLRenderTarget) {
       u.eye.value.setFromMatrixPosition(camera.matrixWorld);
       u.turn.value.setFromMatrix4(camera.matrixWorld);
       const { x, y, z } = u.eye.value;
-      // The fog lies on the plaza, or on the acropolis when up there.
-      const level = z > 215 && y > 12.8 ? 12 : 0;
-      floor += (level - floor) * 0.03;
-      u.floorY.value = floor;
       for (const site of sites) site.d = (site.fire.x - x) ** 2 + (site.fire.y - y) ** 2 + (site.fire.z - z) ** 2;
       sites.sort((a, b) => a.d - b.d);
       for (let i = 0; i < FIRES; i++) if (sites[i]) u.fires.value[i].copy(sites[i].fire);
