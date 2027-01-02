@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { MAX_LIGHTS, shared } from "../../voxel/material";
+import { pallor } from "./hurt";
 import { noiseTile } from "./Sky";
 import { bolt, look } from "./waveMood";
 
@@ -15,7 +16,7 @@ const vertexShader = `
 function pass(source: THREE.Texture, fragment: string, glow?: THREE.Texture) {
   return new FullScreenQuad(
     new THREE.ShaderMaterial({
-      uniforms: { image: { value: source }, glow: { value: glow }, gun: { value: look.gun } },
+      uniforms: { image: { value: source }, glow: { value: glow }, gun: { value: look.gun }, pallor },
       depthWrite: false,
       depthTest: false,
       vertexShader,
@@ -23,6 +24,7 @@ function pass(source: THREE.Texture, fragment: string, glow?: THREE.Texture) {
       varying vec2 vUv;
       uniform sampler2D image, glow;
       uniform vec3 gun;
+      uniform float pallor;
       ${fragment}
     `,
     }),
@@ -252,6 +254,7 @@ export function pipeline() {
       c *= 1.06-.81*dot(p,p);
       c = c*(1.+.17*c)/(1.+c);
       c = pow(c,vec3(1.07,1.05,1.03)) * vec3(1.07,1.01,.98);
+      c = mix(c,vec3(dot(c,vec3(.3,.59,.11))),pallor*(.7+min(.3,dot(p,p))));
       gl_FragColor = vec4(c,1.);
       #include <colorspace_fragment>
       float grain = fract(52.982 * fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));

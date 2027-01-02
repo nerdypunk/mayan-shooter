@@ -2,7 +2,7 @@
 //
 //   weapons, player ───────────────► sum ─► limiter ─► ceiling ─► volume ─► out
 //   enemies, world ─► glue ─► bed ───┘ │
-//   music ──────────────────► bed ─────┘   `duck` pushes both beds down for a moment
+//   music ──────────────────► bed ─────┘   `duck` pushes both beds down for a moment, `muffle` takes their top off
 //   ui ────────────────────────────────┘
 import { RATE, type Samples } from "./dsp";
 import type { Bus, SoundDef } from "./types";
@@ -71,6 +71,8 @@ function ceiling() {
   }
   return c;
 }
+/** Hz: nothing muffled. */
+const OPEN = 20000;
 const dull = (d: number) => (d > 8 ? Math.max(900, 18000 * Math.exp(-(d - 8) / 24)) : 18000);
 
 export class Mixer {
@@ -81,6 +83,7 @@ export class Mixer {
   readonly volume: GainNode;
   readonly buses: Record<Bus, GainNode>;
   private beds: { node: GainNode; depth: number }[];
+  private ears: BiquadFilterNode;
   private bank = new Map<string, Entry>();
   private lastAt = new Map<string, number>();
   private lastTake = new Map<string, number>();
@@ -93,6 +96,7 @@ export class Mixer {
     this.music = gain(1);
     this.volume = gain(1);
     const sum = gain(0.9);
+    this.ears = new BiquadFilterNode(ctx, { type: "lowpass", frequency: OPEN, Q: 0 });
     const musicBed = gain(1);
     const fxBed = gain(1);
     this.beds = [{ node: musicBed, depth: 1 }, { node: fxBed, depth: 0.5 }];
@@ -102,8 +106,8 @@ export class Mixer {
     for (const b of ["weapons", "player", "ui"] as const) this.buses[b].connect(sum);
     for (const b of ["enemies", "world"] as const) this.buses[b].connect(glue);
     // Chrome's compressors add their own make-up gain; these gains take it back out.
-    glue.connect(gain(0.55)).connect(fxBed).connect(sum);
-    this.music.connect(musicBed).connect(sum);
+    glue.connect(gain(0.55)).connect(fxBed).connect(this.ears);
+    this.music.connect(musicBed).connect(this.ears).connect(sum);
     sum.connect(limiter).connect(gain(0.8)).connect(clip).connect(this.volume).connect(ctx.destination);
   }
 
@@ -198,6 +202,13 @@ export class Mixer {
     };
   }
 
+  /** A heavy blow: everything but the guns and the player's own body sounds from under water for a moment. 0..1. */
+  muffle(amount: number, at = this.ctx.currentTime) {
+    const { frequency } = this.ears;
+    frequency.cancelScheduledValues(at);
+    frequency.setTargetAtTime(1500 - 1050 * amount, at, 0.012);
+    frequency.setTargetAtTime(OPEN, at + 0.15 + 0.3 * amount, 0.5);
+  }
   private duck(amount: number, at: number) {
     for (const { node, depth } of this.beds) {
       node.gain.cancelScheduledValues(at);

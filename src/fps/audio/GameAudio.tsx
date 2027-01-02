@@ -5,10 +5,11 @@ import { on } from "../core/events";
 import { getPhase, useSession, useView } from "../core/session";
 import { clock } from "../core/system";
 import { enemies } from "../enemies/enemies";
-import { LOW_HEALTH, useHud } from "../hud/state";
-import { player } from "../player/player";
+import { useHud } from "../hud/state";
+import { bearing, player } from "../player/player";
+import { blow } from "../player/shake";
 import { isBoss } from "../hud/bosses";
-import { bakeAudio, emitters, getMusic, playFirst, playSound, unlockAudio, type Emitter } from "./live";
+import { bakeAudio, emitters, getMusic, muffle, playFirst, playSound, unlockAudio, type Emitter } from "./live";
 import type { Run } from "./music";
 import type { PlayOptions, Voice } from "./mixer";
 import { surfaceAt } from "./surface";
@@ -36,6 +37,8 @@ function runState(): Run {
 const TICK = 0.05;
 /** Metres between two footfalls of a kind that has a `.step` sound. */
 const STRIDE = 1.1;
+/** A hit that takes this much lands with a heavy thud and closes the ears. */
+const HEAVY = 18;
 
 const EMITTERS_HEARD = 3;
 const EMITTER_RANGE = 32;
@@ -76,7 +79,6 @@ function makeWatcher() {
   const walked = new Map<number, { x: number; z: number; far: number }>();
   const surroundings = makeSurroundings();
   let idleAt = 0;
-  let beatAt = 0;
   return () => {
     surroundings(getPhase() === "playing");
     if (getPhase() !== "playing") return;
@@ -99,7 +101,7 @@ function makeWatcher() {
     }
     for (const id of action.keys()) if (!seen.has(id)) { action.delete(id); walked.delete(id); }
 
-    if (clock.time < idleAt - 5) idleAt = beatAt = 0; // a new run started the clock again
+    if (clock.time < idleAt - 5) idleAt = 0; // a new run started the clock again
     if (idle.length && clock.time >= idleAt) {
       // A crowd growls more often, but not as often as it is bigger.
       idleAt = clock.time + (0.5 + Math.random() * 1.4) / Math.sqrt(1 + idle.length / 6);
@@ -107,10 +109,6 @@ function makeWatcher() {
       playSound(`${e.def.kind}.idle`, from(e.pos));
     }
     const { health } = useView.getState();
-    if (health > 0 && health <= LOW_HEALTH && clock.time >= beatAt) {
-      beatAt = clock.time + 0.6 + (health / LOW_HEALTH) * 0.35;
-      playSound("player.heart");
-    }
 
     getMusic()?.follow(runState(), enemies.filter(e => e.state !== "dying" && !e.passive).length, health, clock.time);
   };
@@ -141,6 +139,13 @@ export function GameAudio() {
       if (!firing || performance.now() - firedAt < 220) return;
       playSound(`${firing}.stop`);
       firing = "";
+    }, 60);
+    let fire: Voice | null = null;
+    let burntAt = 0;
+    const burning = setInterval(() => {
+      if (!fire || performance.now() - burntAt < 500) return;
+      fire.stop(0.5);
+      fire = null;
     }, 60);
     const hurtAt = new Map<number, number>();
     let chain = 0;
@@ -191,7 +196,23 @@ export function GameAudio() {
         else playSound("tool.ready");
       }),
 
-      on("player:hurt", () => playSound(useView.getState().armor > 0 ? "player.armor" : "player.hurt", { duck: 0.25 })),
+      on("player:hurt", ({ amount, from: source, absorbed, burn }) => {
+        if (burn) {
+          // Many small ticks, one sound: a cry when it starts, then the fire for as long as it lasts.
+          if (!fire) playSound("player.hurt", { volume: 0.5 });
+          fire ??= playSound("ambient.fire", { volume: 2.4, distance: 0 });
+          burntAt = performance.now();
+          return;
+        }
+        const power = blow(amount);
+        const pan = Math.sin(bearing(source) ?? 0);
+        const armor = absorbed >= amount / 2;
+        playSound(armor ? "player.armor" : "player.hurt", { pan: pan * 0.8, volume: 0.75 + 0.35 * power, duck: 0.25 + 0.3 * power });
+        if (amount < HEAVY) return;
+        playSound("player.blow", { pan: pan * 0.55, volume: 0.45 + 0.55 * power });
+        muffle(armor ? power * 0.6 : power);
+      }),
+      on("player:heartbeat", () => playSound("player.heart")),
       on("player:died", () => {
         getMusic()?.hit("death");
         playSound("player.death", { duck: 0.6 });
@@ -224,6 +245,8 @@ export function GameAudio() {
       off.forEach((f) => f());
       clearInterval(timer);
       clearInterval(burst);
+      clearInterval(burning);
+      fire?.stop();
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       document.removeEventListener("pointerover", over);

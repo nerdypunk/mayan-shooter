@@ -52,7 +52,7 @@ const hurt = (amount: number, deg: number) => {
   const v = view();
   const soaked = Math.min(v.armor, amount);
   setView({ armor: v.armor - soaked, health: Math.max(1, v.health - (amount - soaked)) });
-  emit("player:hurt", { amount, from: around(deg) });
+  emit("player:hurt", { amount, from: around(deg), absorbed: soaked, burn: false });
 };
 const weapon = (id: string) => {
   setView({ weapon: id });

@@ -1,21 +1,24 @@
 // The player: a kinematic capsule moved by Rapier's character controller, and the camera in its head.
-import { Euler, MathUtils, Vector3 } from "three";
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import type { Collider, KinematicCharacterController, RigidBody } from "@dimforge/rapier3d-compat";
 import { PLAYER_SPAWN, SPAWN_YAW } from "../../world/siteData";
 import { playerState } from "../../player/playerState";
-import { emit } from "../core/events";
+import { emit, on } from "../core/events";
 import { MOVE_FILTER, PLAYER_GROUPS } from "../core/physics";
 import { setPhase, setView, useView } from "../core/session";
 import { useSettings } from "../core/settings";
 import { clock, phys, type System } from "../core/system";
 import { consume, input, updateLook } from "./input";
 import { findLedge } from "./mantle";
+import { blow, jolt, rumble, stepShake, stillView, viewShake } from "./shake";
 import { MOVE } from "./tuning";
 
 declare module "../core/events" {
   interface GameEvents {
     /** Started climbing a ledge. */
     "player:mantle": Record<string, never>;
+    /** One beat of the heart at low health. */
+    "player:heartbeat": Record<string, never>;
   }
 }
 
@@ -25,6 +28,8 @@ export const PLAYER_HALF = 0.55;
 /** Capsule centre to the soles. */
 export const PLAYER_FEET = PLAYER_RADIUS + PLAYER_HALF;
 const EYE = 0.72;
+/** From here down the player is badly hurt: heartbeat, closing edges. */
+export const LOW_HEALTH = 30;
 const MAX_PITCH = 1.54;
 
 /** Live player data. Read it from anywhere; only this file and the movement lane write it. */
@@ -56,6 +61,8 @@ const wish = new Vector3();
 const flat = new Vector3();
 const look = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
+const aim = new Quaternion();
+const shaken = new Quaternion();
 let lastGrounded = 0;
 let jumpAsked = -1;
 let stride = 0;
@@ -69,13 +76,7 @@ let dip = 0;
 let dipSpeed = 0;
 const DIP_STIFF = 18;
 let safeUntil = 0;
-
-/** View shake, 0 at rest. Only moves the camera back and tilts it around the crosshair: aim never changes. */
-const shake = { back: 0, roll: 0 };
-export function shakeView(back: number, roll: number) {
-  shake.back = Math.min(0.14, shake.back + back);
-  shake.roll = MathUtils.clamp(shake.roll + roll * (Math.random() < 0.5 ? -1 : 1), -0.035, 0.035);
-}
+let beatAt = 0;
 
 let mantle: { from: Vector3; to: Vector3; age: number; time: number } | null = null;
 /** A scripted dash that ends at `to` after `left` seconds, looking at `look`. Started by the finisher. */
@@ -109,25 +110,44 @@ export function teleportPlayer(x: number, y: number, z: number, yaw = player.yaw
   player.vel.set(0, 0, 0);
   player.yaw = yaw;
   player.pitch = 0;
-  eyeLag = prevLag = slopeRise = dip = dipSpeed = shake.back = shake.roll = 0;
+  eyeLag = prevLag = slopeRise = dip = dipSpeed = 0;
+  stillView();
   mantle = lunge = null;
   player.mantling = false;
   body?.setTranslation(player.pos, true);
   body?.setNextKinematicTranslation(player.pos);
 }
 
-/** Armor takes the damage first. */
-export function hurtPlayer(amount: number, from: Vector3 | null = null) {
+/** Which way something is, in rad from where the player looks: 0 ahead, positive to the right. Null right on top of them. */
+export function bearing(to: Vector3 | null) {
+  if (!to) return null;
+  const dx = to.x - player.pos.x;
+  const dz = to.z - player.pos.z;
+  if (Math.hypot(dx, dz) < 0.05) return null;
+  const a = player.yaw - Math.atan2(-dx, -dz);
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** Armor takes the damage first. `burn`: one tick of something that goes on hurting, not a blow. */
+export function hurtPlayer(amount: number, from: Vector3 | null = null, burn = false) {
   const v = useView.getState();
   if (v.health <= 0 || clock.time < safeUntil) return;
   const absorbed = Math.min(v.armor, amount);
   const health = Math.max(0, v.health - (amount - absorbed));
   setView({ armor: v.armor - absorbed, health });
-  emit("player:hurt", { amount, from });
+  emit("player:hurt", { amount, from, absorbed, burn });
   if (health > 0) return;
   emit("player:died", {});
   setPhase("dead");
 }
+
+on("player:hurt", ({ amount, from, absorbed, burn }) => {
+  if (!burn) jolt(bearing(from), blow(amount) * (absorbed >= amount ? 0.8 : 1));
+});
+/** Shakes the view by how near it is: nothing at `reach` metres. */
+const quake = (at: Vector3, strength: number, reach: number) => rumble(strength * Math.max(0, 1 - at.distanceTo(player.pos) / reach) ** 1.5);
+on("explosion", ({ point, radius }) => quake(point, Math.min(1, 0.6 + radius * 0.06), 10 + radius * 2));
+on("enemy:step", ({ pos, weight }) => quake(pos, weight, 28));
 
 /** Returns what was actually added (0 when full). */
 export function giveHealth(amount: number) {
@@ -291,10 +311,15 @@ export const playerSystem: System = {
   reset() {
     teleportPlayer(...PLAYER_SPAWN, SPAWN_YAW);
     lastGrounded = jumpAsked = -1;
-    safeUntil = 0;
+    safeUntil = beatAt = 0;
     setView({ health: 100, armor: 0 });
   },
   step(dt) {
+    const { health } = useView.getState();
+    if (health <= LOW_HEALTH && clock.time >= beatAt) {
+      beatAt = clock.time + 0.75 + (health / LOW_HEALTH) * 0.4;
+      emit("player:heartbeat", {});
+    }
     prevLag = eyeLag;
     eyeLag = MathUtils.damp(eyeLag, 0, 14, dt);
     if (lunge) return dash(dt);
@@ -325,11 +350,12 @@ export const playerSystem: System = {
     dipSpeed = spring * decay - DIP_STIFF * dip;
     player.eye.lerpVectors(player.prev, player.pos, alpha);
     player.eye.y += EYE + MathUtils.lerp(prevLag, eyeLag, alpha) - dip;
-    shake.back = MathUtils.damp(shake.back, 0, 14, dt);
-    shake.roll = MathUtils.damp(shake.roll, 0, 12, dt);
-    camera.quaternion.setFromEuler(euler.set(player.pitch, player.yaw, shake.roll));
-    player.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    camera.position.copy(player.eye).addScaledVector(player.forward, -shake.back);
+    aim.setFromEuler(euler.set(player.pitch, player.yaw, 0));
+    player.forward.set(0, 0, -1).applyQuaternion(aim);
+    // Only the picture shakes. Moving along the aim keeps what is under the crosshair under it at any distance.
+    stepShake(dt);
+    camera.quaternion.copy(aim).multiply(shaken.setFromEuler(euler.set(viewShake.pitch, viewShake.yaw, viewShake.roll)));
+    camera.position.copy(player.eye).addScaledVector(player.forward, -viewShake.back);
 
     const fov = useSettings.getState().fov + (player.sprinting ? 5 : 0);
     if (Math.abs(camera.fov - fov) > 0.05) {
