@@ -1,48 +1,23 @@
-// Last line of defense: if anything throws while rendering, show a small card with a reload
-// button instead of an empty screen (without it, React unmounts everything and only the page's
-// dark green background is left).
-// The same card is drawn over the game for failures outside React's render (src/crash.ts):
-// a WebGL context that doesn't come back, an error thrown every frame, a chunk that won't load.
-import { Component, useSyncExternalStore, type ReactNode } from "react";
+// Last line of defense: if anything throws while rendering, React unmounts everything. Show the crash screen then.
+// It lives outside React (crash-screen/screen.ts) and is also shown over the game for failures React never sees
+// (src/crash.ts): a WebGL context that doesn't come back, an error thrown every frame, a chunk that won't load.
+import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reloadForNewVersion } from "../staleReload";
-import { crashStore, installCrashGuard } from "../crash";
+import { installCrashGuard } from "../crash";
 
-function CrashCard() {
-  return (
-    // Above every HUD layer and overlay (styles.css z-index tops out at 50).
-    <main className="menu crash" style={{ zIndex: 100 }} role="alert">
-      <div className="menu-card">
-        <h1>¡Ups!</h1>
-        <p>
-          Algo salió mal. Recargá la página para seguir jugando.
-          <br />
-          <em>Something went wrong. Reload the page to keep playing.</em>
-        </p>
-        <button className="primary" onClick={() => location.reload()}>
-          Recargar · Reload
-        </button>
-      </div>
-    </main>
-  );
-}
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
 
-/** The card over the still-mounted game: a lost context that returns later removes it again. */
-function CrashOverlay() {
-  const crash = useSyncExternalStore(crashStore.subscribe, crashStore.get);
-  return crash ? <CrashCard /> : null;
-}
-
-export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  state = { error: null as Error | null };
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
 
-  componentDidCatch(error: Error) {
-    console.error("Game crashed:", error);
-    // A chunk from an older deploy that no longer exists: reloading fixes it.
-    if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(error?.message))) reloadForNewVersion();
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.error("Mayan Shooter: render failed:", error);
+    // A chunk from an older version that no longer exists: reloading fixes it.
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String((error as Error)?.message)) && reloadForNewVersion()) return;
+    window.crashScreen.note(`React stack:${info.componentStack ?? " none"}`);
+    window.crashScreen.show("error", "render failed", error);
   }
 
   componentDidMount() {
@@ -50,12 +25,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   render() {
-    if (this.state.error) return <CrashCard />;
-    return (
-      <>
-        {this.props.children}
-        <CrashOverlay />
-      </>
-    );
+    return this.state.failed ? null : this.props.children;
   }
 }

@@ -10,7 +10,7 @@ own terms:
   COPERNICUS by the European Union and ESA).
 - The site layout in src/world/siteData.ts draws on map data © OpenStreetMap
   contributors (ODbL 1.0).
-- The Pixelify Sans font (SIL Open Font License 1.1) is an npm dependency.
+- The Pixelify Sans font (SIL Open Font License 1.1) is an npm dependency, used only by the creature viewer in development.
 - The runtime libraries (three.js, React Three Fiber, Rapier, React, zustand, ecctrl,
   nipplejs and leva) are npm dependencies under their own licences.
 - The gun, explosion and bullet sounds in src/fps/audio/sfx/bank/ are edited from the recordings below.
