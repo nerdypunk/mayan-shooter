@@ -271,9 +271,12 @@ const fragmentShader = /* glsl */ `
     }
     vec3 color=(albedo*light+reflection)*ao;
     #if defined(SOIL) && !defined(CHEAP)
-      vec2 drift=P.xz*vec2(.036,.089)+vec2(time*.004,0.);
+      // A thin sheet above the soil, seen from the side more than from above. It hangs in the world: nothing here
+      // may depend on how far away the player is, or it opens up in front of them as they run.
+      vec2 over=P.xz+V.xz*.35/max(V.y,.03);
+      vec2 drift=over*vec2(.036,.089)+vec2(time*.004,0.);
       float mist=smoothstep(.34,.73,texture2D(grain,drift).b*.75+texture2D(grain,drift*.48).g*.25);
-      color=mix(color,vec3(.219,.132,.117),.2*mist*smoothstep(8.,25.,range));
+      color=mix(color,vec3(.219,.132,.117),.13*mist*.05/(.05+max(V.y,.02)));
     #endif
     // The plants and loose stone read against the dark soil.
     #ifdef SCATTER
