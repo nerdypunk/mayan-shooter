@@ -22,6 +22,8 @@ declare module "../core/events" {
     "enemy:revealed": { enemy: number; kind: string; pos: Vector3 };
     /** A lobbed shot is on its way: it bursts at `point` in `time` seconds. */
     "enemy:lobbed": { enemy: number; kind: string; point: Vector3; radius: number; time: number };
+    /** A giant puts a foot down. `weight` 0..1. */
+    "enemy:step": { enemy: number; kind: string; pos: Vector3; weight: number };
     /** A boss enters phase `phase`. */
     "enemy:phase": { enemy: number; kind: string; pos: Vector3; phase: number };
   }

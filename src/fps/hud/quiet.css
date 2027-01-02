@@ -111,12 +111,8 @@
 .fps-hitmark .i { stroke-width: 2; }
 .fps-hitmark .o { stroke-width: 3.6; stroke: #07060a8c; }
 .fps-hitmark .fine { display: none; }
-.fps-torn { opacity: 0; filter: saturate(0.8); scale: 0.7; }
-.fps-cracks { display: none; }
 .fps-survival .under.xp { top: calc(64 * var(--u)); left: calc(50% + 74 * var(--u)); }
 .fps-survival .under.chain { top: calc(64 * var(--u)); right: auto; left: 50%; translate: -50% 0; }
-.fps-from .haze, .fps-from .tip { display: none; }
-.fps-from .core { fill: #d9283a; stroke: none; opacity: 0.85; }
 .fps-taken li { background: none; border: 0; box-shadow: none; clip-path: none; padding-left: 0; padding-right: 0; color: var(--bone); letter-spacing: 0.02em; text-transform: none; text-shadow: var(--soft); }
 .fps-taken li::before, .fps-taken li::after, .fps-taken .fps-icon { display: none; }
 .fps-taken li * { color: var(--bone); font-style: normal; }

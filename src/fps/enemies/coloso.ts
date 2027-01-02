@@ -26,6 +26,8 @@ const MOVES = [
   { name: "summon", windup: 1.35 },
 ];
 const STUN = 3.5;
+/** Metres from one footfall to the next. */
+const PACE = 1.5;
 const PHASE_AT = [1, 0.67, 0.34];
 const from = new Vector3();
 const vel = new Vector3();
@@ -141,5 +143,9 @@ export const coloso: EnemyDef = {
       return face(e, dir.x, dir.z, 1.8 * quick, dt);
     }
     chase(e, 4 * quick, 2 * quick, dt);
+    m.walked = (m.walked ?? 0) + Math.hypot(e.vel.x, e.vel.z) * dt;
+    if (m.walked < PACE || !e.grounded) return;
+    m.walked = 0;
+    emit("enemy:step", { enemy: e.id, kind: e.def.kind, pos: e.pos, weight: 0.8 });
   },
 };

@@ -45,6 +45,10 @@ function toPlayer(p: Vector3) {
   return closest.distanceTo(p);
 }
 
+const origin = new Vector3();
+/** Which side a shot came from: back along its flight. Where it touched can be past the player, or right over their head. */
+const cameFrom = (p: Projectile) => origin.set(-p.vel.x, 0, -p.vel.z).normalize().multiplyScalar(2).add(player.pos);
+
 /** Moves one projectile; true when it is spent. */
 function advance(p: Projectile, dt: number) {
   p.age += dt;
@@ -56,7 +60,7 @@ function advance(p: Projectile, dt: number) {
 
   const hit = raycast(p.pos, dir, len + (p.radius ?? 0.1), p.owner === "player" ? SHOT_FILTER : WORLD_FILTER);
   if (p.owner === "enemy" && toPlayer(p.pos) < PLAYER_RADIUS + (p.radius ?? 0.1) + len * 0.5) {
-    hurtPlayer(p.damage, p.pos);
+    hurtPlayer(p.damage, cameFrom(p));
     if (p.splash) emit("explosion", { point: p.pos, radius: p.splash.radius });
     return true;
   }
@@ -75,7 +79,9 @@ function advance(p: Projectile, dt: number) {
       emit("explosion", { point: at, radius: p.splash.radius });
       const d = toPlayer(at);
       if (d < p.splash.radius) {
-        hurtPlayer(p.splash.damage * (1 - d / p.splash.radius), at);
+        // Bursting at the feet it has no side of its own.
+        const under = Math.hypot(at.x - player.pos.x, at.z - player.pos.z) < 0.8;
+        hurtPlayer(p.splash.damage * (1 - d / p.splash.radius), under ? cameFrom(p) : at);
         shovePlayer(at, 1 - d / p.splash.radius);
       }
     }

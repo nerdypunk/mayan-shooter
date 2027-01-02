@@ -1,8 +1,8 @@
 // What you read while fighting. Reads useView and the event bus; never changes the game.
 // React draws a piece only when its number changes. Everything that moves every frame (sway, shake, the sight,
-// damage arcs, the boss bar, the arena pointer) is written straight to the element from one shared tick.
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Vector3 } from "three";
+// the boss bar, the arena pointer) is written straight to the element from one shared tick.
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { addAfterEffect } from "@react-three/fiber";
 import { useL10n, type L10n } from "../../i18n";
 import { useGame } from "../../state/useGame";
 import { DebugOverlay } from "../../ui/DebugOverlay";
@@ -13,7 +13,8 @@ import { on } from "../core/events";
 import { useView } from "../core/session";
 import { useSettings } from "../core/settings";
 import { clock } from "../core/system";
-import { player } from "../player/player";
+import { LOW_HEALTH, player } from "../player/player";
+import { aimAt } from "../player/shake";
 import { WEAPONS } from "../weapons/registry";
 import { BOSSES } from "./bosses";
 import { GAME_TITLE } from "./brand";
@@ -23,7 +24,7 @@ import { Menus } from "./Menus";
 import { Hint } from "./Hint";
 import { MissionLine } from "./MissionLine";
 import "./mouse";
-import { bossNow, fighting, lab, LOW_HEALTH, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
+import { bossNow, fighting, lab, survived, timeParts, unit, useHud, useScreen, useTick } from "./state";
 import { ARENA_NAMES, PICKUP_TEXT, REWARDS, TEXT } from "./text";
 import { hudWeapon } from "./weapons";
 import { Chain, XpBursts, XpTotal } from "./Xp";
@@ -468,72 +469,6 @@ function Pickups() {
   );
 }
 
-interface Hurt {
-  from: Vector3;
-  el: HTMLDivElement | null;
-  age: number;
-}
-const WEDGES = [0, 1, 2, 3];
-const WEDGE_LIFE = 1.25;
-const bearing = (v: Vector3) => Math.atan2(-(v.x - player.pos.x), -(v.z - player.pos.z));
-
-/** A red flash at the edges, and up to four arcs that keep pointing at who did it while you turn. */
-function Damage() {
-  const edge = useRef<HTMLDivElement>(null);
-  const wedges = useRef<(HTMLDivElement | null)[]>([]);
-  const hurts = useRef<(Hurt | null)[]>(WEDGES.map(() => null));
-  const low = useView((s) => s.health > 0 && s.health <= LOW_HEALTH);
-
-  const sides = useRef<(HTMLDivElement | null)[]>([]);
-  useEffect(
-    () =>
-      on("player:hurt", ({ from, amount }) => {
-        pop(edge.current, [{ opacity: Math.min(1, 0.5 + amount * 0.02) }, { opacity: 0 }], 520, "ease-out");
-        if (!from) return;
-        // The side of the glass the blow came through tears open for a moment.
-        const a = Math.atan2(Math.sin(player.yaw - bearing(from)), Math.cos(player.yaw - bearing(from)));
-        const side = Math.abs(a) < 0.79 ? 0 : Math.abs(a) > 2.36 ? 2 : a > 0 ? 1 : 3;
-        pop(sides.current[side], [{ opacity: Math.min(1, 0.55 + amount * 0.025), scale: 1.08 }, { opacity: 0, scale: 1 }], 480, "ease-out");
-        const list = hurts.current;
-        // The same attacker keeps its arc; otherwise take a free one, or the oldest.
-        const near = (h: Hurt | null) => !!h && Math.abs(Math.sin((bearing(h.from) - bearing(from)) / 2)) < 0.15;
-        let i = list.findIndex(near);
-        if (i < 0) i = list.indexOf(null);
-        if (i < 0) i = list.reduce((a, h, j) => (h!.age > list[a]!.age ? j : a), 0);
-        list[i] = { from: from.clone(), el: wedges.current[i], age: 0 };
-      }),
-    [],
-  );
-  useTick((dt) => {
-    const run = fighting() && !lab.hold ? dt : 0;
-    hurts.current.forEach((h, i) => {
-      if (!h?.el) return;
-      h.age += run;
-      const left = 1 - h.age / WEDGE_LIFE;
-      h.el.style.rotate = `${(player.yaw - bearing(h.from)).toFixed(3)}rad`;
-      h.el.style.opacity = Math.max(0, Math.min(1, left * 2.2)).toFixed(2);
-      if (left <= 0) hurts.current[i] = null;
-    });
-  });
-  return (
-    <>
-      <div ref={edge} className="fps-edge" />
-      {low && <div className="fps-edge low" />}
-      {low && <div className="fps-cracks" />}
-      {["t", "r", "b", "l"].map((s, i) => <div key={s} ref={(el) => void (sides.current[i] = el)} className={`fps-torn ${s}`} />)}
-      {WEDGES.map((i) => (
-        <div key={i} ref={(el) => void (wedges.current[i] = el)} className="fps-from">
-          <svg viewBox="-110 -200 220 80">
-            <path className="haze" d="M-92 -152A178 178 0 0 1 92 -152L74 -122A144 144 0 0 0 -74 -122z" />
-            <path className="core" d="M-66 -158A172 172 0 0 1 66 -158L60 -148A160 160 0 0 0 -60 -148z" />
-            <path className="tip" d="M0 -186 12 -170H-12z" />
-          </svg>
-        </div>
-      ))}
-    </>
-  );
-}
-
 /**
  * The corners of the HUD drift against the way you turn and move, dip when you land and rattle when you are hit:
  * a visor on a head, not a sticker on the glass. The sight never moves.
@@ -547,7 +482,7 @@ function useSway() {
     const size = () => void (s.current.u = unit());
     addEventListener("resize", size);
     const off = [
-      on("player:hurt", ({ amount }) => void (s.current.shake = Math.min(1, s.current.shake + 0.35 + amount / 40))),
+      on("player:hurt", ({ amount, burn }) => void (burn || (s.current.shake = Math.min(1, s.current.shake + 0.35 + amount / 40)))),
       on("player:land", ({ speed }) => void (s.current.dip = Math.min(1, speed / 18))),
       on("weapon:fired", ({ weapon }) => void (s.current.dip = Math.max(s.current.dip, (hudWeapon(weapon)?.kick ?? 0.3) * 0.28))),
     ];
@@ -580,8 +515,9 @@ function useSway() {
     v.roll += (clamp(side * 0.06, 0.7) - v.roll) * k;
     v.dip *= Math.exp(-9 * dt);
     v.shake *= Math.exp(-7 * dt);
-    const jx = (Math.random() - 0.5) * v.shake * 12;
-    const jy = (Math.random() - 0.5) * v.shake * 12;
+    const rattle = v.shake * 12 * useSettings.getState().cameraShake;
+    const jx = (Math.random() - 0.5) * rattle;
+    const jy = (Math.random() - 0.5) * rattle;
     const moving = Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.roll) + v.shake > 0.02;
     if (!moving && v.still) return;
     v.still = !moving;
@@ -594,13 +530,32 @@ function useSway() {
   return { left, right, top };
 }
 
+/**
+ * What is pinned to the world moves with the picture when a blow throws the view: the crosshair stays on what the gun
+ * will hit. Written right after the frame is drawn, so the two never part.
+ */
+function Pinned({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let was = "";
+    return addAfterEffect(() => {
+      const k = innerHeight / 2 / Math.tan((useSettings.getState().fov * Math.PI) / 360);
+      const at = aimAt.x || aimAt.y ? `translate3d(${(aimAt.x * k).toFixed(1)}px,${(-aimAt.y * k).toFixed(1)}px,0)` : "";
+      if (at !== was && box.current) box.current.style.transform = was = at;
+    });
+  }, []);
+  return <div ref={box} className="fps-pinned">{children}</div>;
+}
+
 function Fight({ live }: { live: boolean }) {
   const sway = useSway();
   return (
     <div className={`fps-fight ${live ? "" : "away"}`}>
       <Pickups />
-      <XpBursts />
-      <Goal />
+      <Pinned>
+        <XpBursts />
+        <Goal />
+      </Pinned>
       <Powers />
       <Hint />
       <div ref={sway.top} className="fps-top">
@@ -621,7 +576,7 @@ function Fight({ live }: { live: boolean }) {
         </div>
         <Switcher />
       </div>
-      {live && <Crosshair />}
+      <Pinned>{live && <Crosshair />}</Pinned>
     </div>
   );
 }
@@ -644,7 +599,6 @@ export function Hud({ ready, progress }: { ready: boolean; progress: number }) {
     <div className={`fps-hud ${calm ? "calm" : ""}`}>
       {screen !== "title" && (
         <>
-          <Damage />
           <Fight live={live} />
         </>
       )}

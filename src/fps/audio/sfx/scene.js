@@ -11,11 +11,12 @@ export function combat() {
   play(.32, "ascua.alert", -.6, 10);
   play(1, "ascua.windup", -.3, 6);
   play(1.46, "ascua.attack", .16, 3);
-  play(1.57, "jaguar.fire", undefined, undefined, .35);
+  play(1.57, "jaguar.fire", undefined, undefined, .5);
   play(1.62, "hit.flesh", .25, 4);
   play(1.62, "hit.kill");
   play(1.62, "xp.crush");
   play(1.65, "ascua.death", .22, 4);
+  play(2.5, "shell.hull.stone", .35);
   play(2.03, "astilla.alert", .73, 11);
   play(2.11, "cria.alert", -.62, 7);
   play(2.25, "cria.alert", -.4, 6);
@@ -25,6 +26,9 @@ export function combat() {
     play(2.84 + i * .077, "serpiente.fire", undefined, undefined, .12);
     play(2.88 + i * .077, i < 5 ? "hit.wood" : i < 15 ? "hit.stone" : "hit.armor", .69 - i * .063, 7);
   }
+  for (let i = 0; i < 12; i++) play(3.33 + i * .13, "shell.brass.stone", .2 + (i % 3) * .12);
+  play(3.3, "bullet.whiz", -.7, 2);
+  play(3.95, "hit.ricochet", .3, 8);
   play(3.14, "astilla.death", .66, 9);
   play(3.42, "cria.death", .31, 6);
   for (const at of [3.14, 3.42, 3.65, 3.88, 4.23]) {

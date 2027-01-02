@@ -18,6 +18,10 @@ for (const [path, url] of Object.entries(takes)) {
   if (name.startsWith("xp.")) Object.assign(sound, { bus: "player", max: 2, priority: 1, vary: .055 });
   if (name === "hit.kill") Object.assign(sound, { gap: .04, max: 3, priority: 2, vary: .065 });
   if (name === "explosion") Object.assign(sound, { reach: 27, max: 3 });
+  if (name === "jaguar.fire") sound.db = 2.5;
+  if (name === "bullet.whiz") Object.assign(sound, { priority: 2, max: 2, gap: .12 });
+  if (name === "hit.ricochet") Object.assign(sound, { max: 1, gap: .8 });
+  if (name.startsWith("shell.")) Object.assign(sound, { priority: 0, max: 3, gap: .11, vary: .06 });
 }
 
 export const originals = Object.keys(SFX);
