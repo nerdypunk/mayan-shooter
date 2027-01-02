@@ -1,4 +1,4 @@
-// Collision groups. Decorations (bushes, tree trunks, village boxes; voxel.worker colliders) are
+// Collision groups. Decorations (bushes, tree trunks, village boxes) are
 // in their own group so actors can be placed on the real ground, never on top of a bush.
 import { interactionGroups } from "@react-three/rapier";
 

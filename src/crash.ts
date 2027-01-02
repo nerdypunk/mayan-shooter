@@ -3,8 +3,7 @@
 //    reset): the canvas goes blank. three.js redraws by itself if the context comes back; if it
 //    doesn't come back soon, the crash screen is shown (and hidden again if it returns later);
 //  - an error thrown every frame (useFrame, physics): the scene stops drawing;
-//  - a code chunk that can't be loaded and the one-per-minute reload already used;
-//  - the voxel worker dying while the world builds.
+//  - a code chunk that can't be loaded and the one-per-minute reload already used.
 // ErrorBoundary.tsx installs this. The screen itself is crash-screen/screen.ts.
 import { reloadForNewVersion } from "./staleReload";
 

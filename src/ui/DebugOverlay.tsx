@@ -4,7 +4,6 @@ import { playerState } from "../player/playerState";
 import { useGame, type Quality } from "../state/useGame";
 import { useT } from "../i18n";
 import { DEV_TOOLS } from "../config";
-import { voxelStats } from "../voxel/VoxelTerrain";
 
 /** Always-on FPS counter; expands into a debug panel (F3, or tap the counter). */
 export function DebugOverlay() {
@@ -44,10 +43,6 @@ export function DebugOverlay() {
           <strong>{t("debug.title")}</strong>
           <div>
             draw calls {perfStats.calls} · tris {(perfStats.triangles / 1000).toFixed(1)}k · dpr {perfStats.dpr.toFixed(2)}
-          </div>
-          <div>
-            voxels {voxelStats.cached ? "cache" : `${voxelStats.ms} ms`} · near {(voxelStats.nearTriangles / 1000).toFixed(0)}k / all{" "}
-            {(voxelStats.triangles / 1000).toFixed(0)}k tris · {(voxelStats.plants / 1000).toFixed(1)}k plants
           </div>
           <div>
             x {p.x.toFixed(1)} · y {p.y.toFixed(1)} · z {p.z.toFixed(1)} {playerState.grounded ? "· ⏚" : ""}

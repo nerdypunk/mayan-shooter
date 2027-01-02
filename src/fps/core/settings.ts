@@ -26,6 +26,9 @@ const defaults: Settings = { sensitivity: 1, invertY: false, fov: 72, volume: 0.
 function load(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    // Anything that isn't what the menu and the mixer expect would stop them: back to the default.
+    for (const [key, value] of Object.entries(defaults))
+      if (typeof saved[key] !== typeof value) delete saved[key];
     // Saved before this setting existed, by someone who had asked for less motion.
     if (saved.reducedMotion) saved.cameraShake ??= 0;
     return { ...defaults, ...saved };

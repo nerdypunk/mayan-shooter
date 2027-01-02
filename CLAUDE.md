@@ -55,9 +55,8 @@ routes or objectives run `node scripts/check-arenas.mjs` and `node scripts/check
   ramp.
 - Ruins with an eroded top share one erosion function between voxels and collider
   (`src/world/ruinCollider.ts`, `src/voxel/voxelWorld.ts`): change it in one place only.
-- Built voxels are cached in IndexedDB in production builds. Changes to `siteData.ts` invalidate the
-  cache by themselves; changes to generation code (`decorate.ts`, `village.ts`, `mesher.ts`) need a
-  bump of `VOXEL_CODE_VERSION` in `src/voxel/voxelStream.ts`.
+- The world on screen and its colliders come from `src/fps/world/court/` and `src/world/buildGreybox.ts`. Of
+  `src/voxel/`, `decorate.ts` and `village.ts` are only read by the check scripts.
 - World materials share the uniforms in `src/voxel/material.ts` and ignore three.js lights: light
   the world through `src/fps/lighting/lights.ts`.
 - Keep draw calls low; check the F3 panel before and after anything that adds geometry.

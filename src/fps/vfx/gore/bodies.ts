@@ -22,6 +22,10 @@ const PER_BODY = 190;
 const MAX_LIVE = 110;
 /** Seconds on the ground before it sinks away. */
 const STAY = 50;
+/** No part is lighter than this share of the heaviest one of its body. */
+const LIGHTEST = 0.05;
+/** Nothing flies this fast (m/s) unless the physics has lost hold of it. */
+const TOO_FAST = 80;
 
 export interface Death {
   kind: string;
@@ -160,6 +164,8 @@ export class Bodies {
     // Which joints hold.
     const hold = dry ? 0.12 : burst ? 0 : close ? 0.16 : cause === "jaguar" ? 0.72 : cause === "serpiente" ? 0.84 : cause === "finisher" ? 0.7 : 0.9;
     const waist = [...links].sort((a, b) => a.at.distanceTo(heart) - b.at.distanceTo(heart))[0];
+    /** From the middle of each part to its farthest joint. */
+    const reaches = new Map<Part, number>();
     for (const link of links) {
       const a = made.get(link.a), b = made.get(link.b);
       // Shot through: a joint that took bullets gives way first. The finisher tears it in two.
@@ -170,8 +176,18 @@ export class Bodies {
         const joint = phys.world.createImpulseJoint(data, a.body!, b.body!, true);
         joint.setContactsEnabled(false);
         corpse.joints.push(joint);
+        for (const p of [a, b]) reaches.set(p, Math.max(reaches.get(p) ?? 0, p.pos.distanceTo(link.at)));
       } else if (!dry)
         for (const p of [a, b]) if (p) this.stump(p, link.at, scale, burst);
+    }
+
+    // A splinter on a long joint spins up without end, until its position is no number and the physics engine dies
+    // with the whole game. So what hangs from a joint resists being turned by it.
+    const heaviest = Math.max(...corpse.parts.map((p) => p.body!.mass()));
+    for (const [p, reach] of reaches) {
+      const mass = p.body!.mass(), extra = Math.max(0, heaviest * LIGHTEST - mass);
+      const inertia = (mass + extra) * reach * reach;
+      p.body!.setAdditionalMassProperties(extra, { x: 0, y: 0, z: 0 }, { x: inertia, y: inertia, z: inertia }, { x: 0, y: 0, z: 0, w: 1 }, true);
     }
 
     // Raw flesh over what was inside: no part shows a clean block.
@@ -394,13 +410,13 @@ export class Bodies {
         const b = p.body!;
         const vel = b.linvel(), turn = b.angvel();
         const speed = Math.hypot(vel.x, vel.y, vel.z);
-        fastest = Math.max(fastest, speed + 0.2 * Math.hypot(turn.x, turn.y, turn.z));
         p.pos.copy(b.translation() as Vector3);
         p.q.copy(b.rotation() as Quaternion);
-        if (p.pos.y < -20) {
+        if (p.pos.y < -20 || !(speed < TOO_FAST)) {
           this.drop(p);
           continue;
         }
+        fastest = Math.max(fastest, speed + 0.2 * Math.hypot(turn.x, turn.y, turn.z));
         if (p.bleeds > 0 && speed > 3 && Math.random() < 0.3) {
           p.bleeds--;
           this.spray.burst(p.pos, null, 1, 2, 1.6, 0.02 + p.size * 0.03, p.bleeds % 3 ? 0 : 1, 0.1 + p.size * 0.3);

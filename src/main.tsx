@@ -6,6 +6,13 @@ import { installStaleReload } from "./staleReload";
 
 installStaleReload();
 
+// What earlier versions kept of a world that is no longer built.
+try {
+  indexedDB.deleteDatabase("copan-fps");
+} catch {
+  /* storage unavailable */
+}
+
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <App />

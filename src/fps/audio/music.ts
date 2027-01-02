@@ -20,8 +20,10 @@ function download(key: string) {
 
 function read(key: string) {
   if (!decoded.has(key)) {
-    decoder ??= new OfflineAudioContext(1, 1, 48000);
-    const request = download(key).then(bytes => decoder.decodeAudioData(bytes.slice(0)));
+    const request = download(key).then(bytes => {
+      decoder ??= new OfflineAudioContext(1, 1, 48000);
+      return decoder.decodeAudioData(bytes.slice(0));
+    });
     request.catch(() => decoded.delete(key));
     decoded.set(key, request);
   }

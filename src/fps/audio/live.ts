@@ -6,6 +6,8 @@ import { Music, preloadMusic } from "./music";
 import { SFX } from "./sfx";
 
 let mixer: Mixer | null = null;
+/** The browser has no sound to give: play on without it, and don't ask again on every key. */
+let silent = false;
 let music: Music | null = null;
 /** What the worker made before the first click. */
 let waiting: Baked[] = [];
@@ -52,8 +54,15 @@ export function bakeAudio() {
 
 /** Browsers only allow sound after a click or key press: call it from one. */
 export function unlockAudio() {
+  if (silent) return;
   if (!mixer) {
-    const ctx = new AudioContext({ latencyHint: "interactive" });
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ latencyHint: "interactive" });
+    } catch (e) {
+      silent = true;
+      return console.warn("No sound: the browser refused an audio context.", e);
+    }
     const m = (mixer = new Mixer(ctx));
     music = new Music(m);
     const apply = () => {
