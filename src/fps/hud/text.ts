@@ -20,6 +20,9 @@ export const TEXT = {
   settings: t("Ajustes", "Settings"),
   controls: t("Controles", "Controls"),
   back: t("Volver", "Back"),
+  credits: t("Créditos", "Credits"),
+  creditsMusic: t("La música está tocada con grabaciones de instrumentos reales. Las cortamos, afinamos y mezclamos.", "The music is played with recordings of real instruments. We cut, tuned and mixed them."),
+  creditsRest: t("El resto de las fuentes y licencias está en THIRD_PARTY_NOTICES.md, en el código del juego.", "Every other source and licence is in THIRD_PARTY_NOTICES.md, in the game's code."),
   health: t("Vida", "Health"),
   armor: t("Armadura", "Armor"),
   ammo: t("Munición", "Ammo"),
@@ -124,3 +127,10 @@ export const REWARDS: Record<string, { name: L10n; color: string }> = {
   calm: { name: TEXT.calm, color: "#fff2b8" },
   power: { name: TEXT.power, color: "#2ff0a0" },
 };
+
+/** Who recorded what the music is played with: the three whose licence (CC BY 4.0) asks for it. The names stay as their authors wrote them. */
+export const CREDITS: { what: L10n; who: string; name: string; url: string }[] = [
+  { what: t("Batería", "Drums"), who: "Drum samples provided by DrumGizmo.org · Lars Muldjord", name: "MuldjordKit 3", url: "https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit" },
+  { what: t("Guitarra y parlantes", "Guitar and speakers"), who: "Marco Fiorini, Nicolas Brochec, Joakim Borg, Riccardo Pasini", name: "EG-IPT Dataset", url: "https://doi.org/10.5281/zenodo.15205644" },
+  { what: t("Amplificador", "Amplifier"), who: "Štěpán Miklánek, Alec Wright, Vesa Välimäki, Jiří Schimmel", name: "Marshall JVM 410H Dataset", url: "https://doi.org/10.5281/zenodo.7970723" },
+];

@@ -90,9 +90,9 @@ MIT ([LICENSE](LICENSE)). El material de terceros conserva su propia licencia:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - El trazado de Copán viene de [CopánQuest](https://github.com/SaintMikeNode/copanquest) (MIT).
-- Las criaturas, las armas, sus nombres, los modelos, los sonidos y la interfaz son propios. Las
+- Las criaturas, las armas, sus nombres, los modelos, los efectos de sonido y la interfaz son propios. Las
   criaturas y la estructura del combate son ficción, no historia.
-- Los sonidos son propios: los efectos se hicieron en el estudio del proyecto (sintetizados y horneados en el navegador) y la música se genera en el navegador; no se usa el audio de CopánQuest.
+- Los efectos de sonido se hicieron en el estudio del proyecto. La música es propia y está tocada con grabaciones de instrumentos reales de bibliotecas libres (CC0 y CC BY 4.0), con sus autores en THIRD_PARTY_NOTICES.md y en los créditos del juego. No se usa el audio de CopánQuest.
 - El mapa se apoya en datos © OpenStreetMap contributors (ODbL 1.0) y el relieve del terreno en el
   DEM Copernicus GLO-30.
 
@@ -182,8 +182,8 @@ MIT ([LICENSE](LICENSE)). Third-party material keeps its own licence:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 - The layout of Copán comes from [CopánQuest](https://github.com/SaintMikeNode/copanquest) (MIT).
-- The creatures, weapons, their names, the models, the sounds and the interface are original. The
+- The creatures, weapons, their names, the models, the sound effects and the interface are original. The
   creatures and the combat structures are fiction, not history.
-- Sounds are original: effects were made in the project's sound studio (synthesized and baked in the browser) and the music is generated in the browser; no CopánQuest audio is used.
+- The sound effects were made in the project's sound studio. The music is original and played with recordings of real instruments from free libraries (CC0 and CC BY 4.0), with their authors in THIRD_PARTY_NOTICES.md and in the game's credits. No CopánQuest audio is used.
 - The map draws on © OpenStreetMap contributors data (ODbL 1.0) and the terrain relief on the
   Copernicus GLO-30 DEM.

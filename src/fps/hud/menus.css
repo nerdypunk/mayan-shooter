@@ -60,8 +60,11 @@
 .fps-lang button:is(:hover, :focus-visible) { color: var(--bone); }
 .fps-lang button[aria-pressed="true"] { color: var(--bone); border-bottom-color: var(--bone); }
 .fps-menu footer { position: absolute; left: calc(88 * var(--u)); right: calc(40 * var(--u)); bottom: calc(24 * var(--u)); display: flex; justify-content: space-between; align-items: center; font: 600 calc(14 * var(--u)) / 1 "Barlow Condensed", sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #b3ada3; text-shadow: var(--soft); }
-.fps-menu footer a { color: var(--bone); cursor: pointer; border-bottom: calc(1.5 * var(--u)) solid transparent; }
-.fps-menu footer a:is(:hover, :focus-visible) { border-bottom-color: var(--bone); }
+.fps-menu footer > span { display: flex; gap: calc(22 * var(--u)); }
+.fps-menu footer button { padding: 0; color: inherit; border: 0; background: none; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.fps-menu footer a { color: var(--bone); }
+.fps-menu footer :is(a, button) { cursor: pointer; outline: 0; border-bottom: calc(1.5 * var(--u)) solid transparent; }
+.fps-menu footer :is(a, button):is(:hover, :focus-visible) { border-bottom-color: var(--bone); }
 
 /* ---------- How long did you last ---------- */
 .fps-lasted { display: grid; justify-items: center; gap: calc(4 * var(--u)); }
@@ -106,6 +109,10 @@
 .fps-controls dt span { display: flex; align-items: center; gap: calc(4 * var(--u)); }
 .fps-controls dt small { color: var(--dim); }
 .fps-controls kbd { padding: 0 calc(5 * var(--u)); border: calc(1.5 * var(--u)) solid #ffffff66; font: 600 calc(14 * var(--u)) / 1.5 "Barlow Condensed", sans-serif; }
+.fps-credits { display: grid; gap: calc(18 * var(--u)); width: calc(620 * var(--u)); text-align: left; font: 600 calc(16 * var(--u)) / 1.3 "Barlow Condensed", sans-serif; color: var(--dim); text-shadow: var(--soft); }
+.fps-credits dl > div { display: grid; grid-template-columns: calc(170 * var(--u)) 1fr; gap: calc(12 * var(--u)); padding: calc(9 * var(--u)) 0; border-bottom: calc(2 * var(--u)) solid #ffffff1f; }
+.fps-credits a { color: var(--bone); }
+.fps-credits small { display: block; font-size: inherit; }
 .fps-controls dd { font: 600 calc(16 * var(--u)) / 1.15 "Barlow Condensed", sans-serif; color: var(--dim); }
 
 /* ---------- The mouse notice ---------- */

@@ -14,10 +14,10 @@ import { GAME_TITLE } from "./brand";
 import { Icon } from "./glyphs";
 import { framed } from "./mouse";
 import { runTime, survived, timeParts, useHud, type Screen } from "./state";
-import { CONTROLS, TEXT } from "./text";
+import { CONTROLS, CREDITS, TEXT } from "./text";
 import { xp, xpText } from "./xp";
 
-type Page = "main" | "settings" | "controls";
+type Page = "main" | "settings" | "controls" | "credits";
 type MenuScreen = Exclude<Screen, "playing" | "hud">;
 
 const again = () => {
@@ -111,6 +111,24 @@ function Controls() {
         </div>
       ))}
     </dl>
+  );
+}
+
+function Credits() {
+  const l = useL10n();
+  return (
+    <div className="fps-credits">
+      <p>{l(TEXT.creditsMusic)}</p>
+      <dl>
+        {CREDITS.map(({ what, who, name, url }) => (
+          <div key={name}>
+            <dt>{l(what)}</dt>
+            <dd><a href={url} target="_blank" rel="noopener">{name}</a> · CC BY 4.0<small>{who}</small></dd>
+          </div>
+        ))}
+      </dl>
+      <p>{l(TEXT.creditsRest)}</p>
+    </div>
   );
 }
 
@@ -269,6 +287,7 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
           </header>
           {page === "settings" && <Settings />}
           {page === "controls" && <Controls />}
+          {page === "credits" && <Credits />}
           {page === "main" && screen === "dead" && <Lasted />}
           {page === "main" && centred && <Tally dead={screen === "dead"} />}
           {loading && page === "main" && (
@@ -293,7 +312,10 @@ function Menu({ screen, ready, progress }: { screen: MenuScreen; ready: boolean;
       )}
 
       <footer>
-        {framed && screen === "title" ? <a href={ownTab()} target="_blank" rel="noopener">{l(TEXT.framed)}</a> : <span />}
+        <span>
+          {framed && screen === "title" && <a href={ownTab()} target="_blank" rel="noopener">{l(TEXT.framed)}</a>}
+          {screen === "title" && page === "main" && <button onClick={() => setPage("credits")}>{l(TEXT.credits)}</button>}
+        </span>
         <span>{l(TEXT.hint)}</span>
       </footer>
     </main>

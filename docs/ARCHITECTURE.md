@@ -211,10 +211,11 @@ Anything else from code: `playSound(name, { distance, pan, volume, duck })` in `
 
 Events other lanes emit for the HUD and the sound are declared in `hud/events.ts`.
 
-**Music** is written as text patterns in `score.ts` and rendered by a worker: one track per arena (`plaza`,
-`ballcourt`, `acropolis`; any other id gets `plaza`), each with five stems. `music.ts` fades them by fight level:
-0 calm, 1 locked, 2 fighting, 3 last wave, a crowd of 10, a caldera or a boss. Each track is made before its
-fight because it takes seconds; only one is kept in memory.
+**Music** is four recorded songs in `audio/record/stems/`, played with recordings of real instruments: three turn
+by wave and Coloso has its own. Each is three stems in step with each other (pulse: drums and bass, amp: guitars,
+ritual: brass, strings and voices), plus one quiet bed for the whole game. `score.ts` has the gain of each stem at
+four levels, `music.ts` fades them with the fight and keeps one decoded song in memory. There is no generated
+music, not even as a fallback. How to change or print a song: `audio/record/README.md`.
 
 ## Collision groups: `core/physics.ts`
 Use `SHOT_FILTER`, `WORLD_FILTER` and `MOVE_FILTER` for queries. CopánQuest's colliders belong to every

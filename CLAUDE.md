@@ -40,7 +40,8 @@ routes or objectives run `node scripts/check-arenas.mjs` and `node scripts/check
   copy configuration from the `copanquest` repository.
 - Don't edit, push to or run commands in a CopánQuest checkout from this project.
 - Never commit CopánQuest's music or sound effects (Ovani Sound: no redistribution). The game's
-  sounds are its own, in `src/fps/audio/`.
+  sound effects and songs are its own, in `src/fps/audio/`; the songs are played with open recordings (CC0 and
+  CC BY 4.0) listed in `THIRD_PARTY_NOTICES.md`.
 
 ## The world
 
