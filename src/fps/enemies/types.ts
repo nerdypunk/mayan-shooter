@@ -15,6 +15,8 @@ export interface Enemy {
   renderPos: Vector3;
   /** 0 faces north (-z), like the player's. */
   yaw: number;
+  /** Interpolated for drawing. */
+  renderYaw: number;
   /** Set x/z in `think` (and y for flyers); the manager moves the body and handles gravity. */
   vel: Vector3;
   health: number;
@@ -49,6 +51,19 @@ export interface WeakPoint {
   times: number;
 }
 
+/** What keeps a creature from changing its mind in a step: it gathers speed, leans into turns and never flees or jinks. */
+export interface Heft {
+  /** m/s gained in a second; it brakes twice as fast. */
+  accel: number;
+  /** The fastest it walks, whatever the run adds. */
+  top: number;
+  /** The fastest it turns (rad/s), and how fast it gets there (rad/s²). */
+  turn: number;
+  swing: number;
+  /** Share of its speed it keeps going sideways or backwards. */
+  aside: number;
+}
+
 /** Numbers and behaviour of an enemy. Its look is a CreatureDef with the same kind. */
 export interface EnemyDef {
   kind: string;
@@ -70,6 +85,8 @@ export interface EnemyDef {
   rooted?: boolean;
   /** Share of the push it takes from hits (default 1). */
   knockback?: number;
+  /** Heavy on its feet, and it doesn't flinch from anything: see `Heft`. */
+  heft?: Heft;
   /** Below this health it is staggered once, open to a finisher. 0 = never. */
   staggerBelow: number;
   staggerTime: number;

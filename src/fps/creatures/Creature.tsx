@@ -14,23 +14,26 @@ import type { Motion } from "./rig";
 type Appearance = { fade?: number; phase?: number; exposed?: readonly boolean[] };
 
 function motion(enemy: Enemy & Appearance, distance: number): Motion {
-  const { action, actionTime, state, stateTime, def } = enemy;
+  const { action, state, def } = enemy;
+  // The state's own clocks move in steps: back to the moment the picture shows.
+  const lag = clock.drawn - clock.time;
+  const actionTime = Math.max(0, enemy.actionTime + lag), stateTime = Math.max(0, enemy.stateTime + lag);
   const health = enemy.health / def.maxHealth;
   const move = enemy.memory.move ?? 0;
   const phase = enemy.phase ?? (health > 2 / 3 ? 1 : health > 1 / 3 ? 2 : 3);
   const base = { facing: Math.PI, velocity: enemy.vel.length(), distance, health, phase, move,
-    exposed: enemy.exposed, id: enemy.id, clock: clock.time, place: enemy.renderPos, yaw: enemy.yaw,
+    exposed: enemy.exposed, id: enemy.id, clock: clock.drawn, place: enemy.renderPos, yaw: enemy.renderYaw,
     airborne: !enemy.grounded && !enemy.passive };
   if (state === "staggered") return { ...base, state: "stagger", time: stateTime };
   if (action === "stunned") return { ...base, state: "stagger", time: actionTime };
-  const hitAge = clock.time - enemy.hurtAt;
+  const hitAge = Math.max(0, clock.drawn - enemy.hurtAt);
   if (action === "windup" || action === "attack") {
     const pace = action === "windup" && enemy.memory.windup > 0
       ? profiles[def.kind as Kind].windup / enemy.memory.windup : 1;
     return { ...base, state: action, time: actionTime * pace, hitAge };
   }
   const fade = (enemy.fade ?? 0) * .81;
-  return { ...base, state: action === "move" ? "move" : "idle", time: actionTime, hitAge, fade };
+  return { ...base, state: action === "move" || (def.heft && base.velocity > .5) ? "move" : "idle", time: actionTime, hitAge, fade };
 }
 
 export const inHerd = (kind: string) => kind in profiles;
@@ -69,7 +72,7 @@ function createHerd() {
     pile.begin();
     for (const { row, distance } of seen) {
       const enemy = enemies[row], { def, renderPos, state, stateTime } = enemy;
-      place.makeRotationY(enemy.yaw);
+      place.makeRotationY(enemy.renderYaw);
       if (state === "spawning") place.elements[5] = MathUtils.clamp(stateTime / Math.max(.01, def.spawnTime), .01, 1);
       place.setPosition(renderPos);
       const pose = motion(enemy, distance);

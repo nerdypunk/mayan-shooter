@@ -15,7 +15,14 @@ export const STEP = 1 / 60;
 export const FRAME = { systems: 0.4, visuals: 0.5, render: 1 } as const;
 
 /** Seconds of gameplay (stops while paused). Use this for timers, never performance.now(). */
-export const clock = { time: 0 };
+export const clock = {
+  time: 0,
+  /**
+   * The moment the picture shows: `time` moves in steps of STEP, this moves with every drawn frame, and it is
+   * the moment renderPos and renderYaw belong to. Anything that measures speed from them needs this one.
+   */
+  drawn: 0,
+};
 
 export const phys = {
   world: null as unknown as World,

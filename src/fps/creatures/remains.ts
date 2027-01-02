@@ -45,6 +45,6 @@ export function layOut(enemy: Enemy): Piece[] {
   const last = poses.get(enemy) ?? { state: "idle", time: 0, velocity: 0, facing: Math.PI };
   table.pieces = [];
   // Without the flash of the last hit.
-  rig.append({ ...last, hitAge: Infinity, fade: 0, clock: undefined }, placement.makeRotationY(enemy.yaw).setPosition(enemy.renderPos));
+  rig.append({ ...last, hitAge: Infinity, fade: 0, clock: undefined }, placement.makeRotationY(enemy.renderYaw).setPosition(enemy.renderPos));
   return table.pieces;
 }

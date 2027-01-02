@@ -1,5 +1,5 @@
 import type { Object3D } from "three";
-import { bone, joint, muscle, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { bone, joint, muscle, pit, raw, shade, sides, type Sculpt } from "./rig";
 
 type Point = [number, number, number];
 const THIGH = 9, SHIN = 8.3, ANKLE = 1.3;
@@ -292,11 +292,11 @@ export const descarnado: Sculpt = model => {
     body.rotation.y = .2 * run * Math.cos(step) * alive + .3 * flinch;
     chest.rotation.x = (.52 + .035 * breathe + .28 * load - .26 * strike - .45 * flinch + .3 * stun) * alive - .06 * flat + 1.15 * sit;
     chest.rotation.z = (.09 * lame - .1 * run * Math.sin(step) + .1 * stun * Math.sin(t * 2.3)) * alive + .1 * flat;
-    chest.rotation.y = (-.24 * run * Math.cos(step) + .12 * twitch(t)) * alive;
+    chest.rotation.y = (-.24 * run * Math.cos(step)) * alive;
     neck.rotation.x = .2 + .12 * load + .25 * strike - .3 * flinch + .38 * stun - .15 * flat;
     head.rotation.x = (-.68 + .03 * breathe - .28 * load - .3 * strike - .2 * flinch + .5 * stun) * alive - .1 * flat;
-    head.rotation.z = lame * (.24 + .1 * Math.sin(t * 1.3)) + .12 * run * Math.sin(step + .8) + .4 * twitch(t * .8) + .4 * flinch + .3 * flat;
-    head.rotation.y = .14 * Math.sin(t * .9) + .35 * twitch(t + .6) + flat * .5;
+    head.rotation.z = lame * (.24 + .1 * Math.sin(t * 1.3)) + .12 * run * Math.sin(step + .8) + .4 * flinch + .3 * flat;
+    head.rotation.y = .14 * Math.sin(t * .9) + flat * .5;
     jaw.rotation.x = .24 + .07 * breathe + .12 * run * Math.abs(Math.sin(step)) + .55 * load + .5 * strike + .2 * flinch + .25 * stun + .2 * flat;
     jaw.rotation.z = (flayed ? .3 : .1) + .06 * Math.sin(t * 2.1);
     heart.scale.setScalar((.94 + .06 * Math.sin(t * 2.4) + .3 * load) * (1 - .8 * flat));

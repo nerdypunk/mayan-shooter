@@ -3,7 +3,7 @@ import {
 } from "three";
 import { Pile } from "./pile";
 import { Form } from "./skin";
-import { Body, readGait, readJoints } from "./body";
+import { Body, LIVING, readGait, readJoints } from "./body";
 
 export const bone = 0xc7a07b, shade = 0x794b3e, pit = 0x0e0a10, gold = 0x5e4136;
 export const muscle = 0x57151b, clot = 0x270c12, raw = 0x9b1421;
@@ -152,7 +152,7 @@ const LARGE = .032, FAIR = .016;
 const CALM = 14, POSES = 32;
 
 /** Poses creatures of one kind, one after another, into a pile that other kinds can share. */
-export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = new Pile()) {
+export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = new Pile(), manner = LIVING) {
   const model = new Sculpture();
   const animate = sculpt(model);
   shapeBones(model);
@@ -162,7 +162,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
   const joints: Object3D[] = [];
   const vents = new Set(model.vents.map(v => v.part));
   model.root.traverse(part => { if (part !== model.root && !vents.has(part)) joints.push(part); });
-  const shared = readGait(model, joints, animate, scale);
+  const shared = readGait(model, joints, animate, scale, manner);
   // What can come off: a few pieces spread over the body, whatever the number of parts.
   const order = model.blocks.map((_, i) => i).filter(i => !model.blocks[i].glow && !vents.has(model.blocks[i].part))
     .sort((a, b) => a * .618 % 1 - b * .618 % 1);
@@ -180,7 +180,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
   const bodies = new Map<number, Body>();
   const bodyOf = (id: number) => {
     let body = bodies.get(id);
-    if (!body) bodies.set(id, body = new Body(model, joints, shared, scale, id, rest));
+    if (!body) bodies.set(id, body = new Body(model, joints, shared, scale, id, rest, manner));
     return body;
   };
 
@@ -189,11 +189,12 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
     const body = input.clock === undefined ? null : bodyOf(input.id ?? 0);
     const hitAge = state === "hit" ? time : input.hitAge ?? Infinity;
     const far = input.distance ?? 0;
-    const release = smooth(0, .07, time);
-    // Most of the wind-up shows in its first third; the rest is strain.
-    const load = state === "windup" ? .84 * smooth(0, charge * .34, time) + .26 * smooth(charge * .3, charge * .95, time)
+    const { raise, blow, nerves } = manner;
+    const release = smooth(0, .07 * blow, time);
+    // Most of the wind-up shows in its first part; the rest is strain.
+    const load = state === "windup" ? .84 * smooth(0, charge * raise, time) + .26 * smooth(charge * (raise - .04), charge * .95, time)
       : state === "attack" ? 1.1 * (1 - release) : 0;
-    const strike = state === "attack" ? release * (1 - smooth(.1, .41, time)) : 0;
+    const strike = state === "attack" ? release * (1 - smooth(.1 * blow, .41 * blow, time)) : 0;
     const flinch = 1 - smooth(.025, .27, hitAge);
     const burst = state === "death" ? time : 0;
     const stun = state === "stagger" ? smooth(0, .1, time) : state === "death" ? smooth(0, .09, time) : 0;
@@ -207,7 +208,7 @@ export function createRig(sculpt: Sculpt, scale: number, charge: number, pile = 
       const pose: Movement = {
         t: time, stride: time * (6 + Math.min(12, Math.abs(input.velocity))),
         run: state === "move" ? Math.min(1, Math.abs(input.velocity) * .45) : 0,
-        breathe: .77 * Math.sin(time * 3.1) + .18 * Math.sin(time * 6.2) + .4 * twitch(time),
+        breathe: .77 * Math.sin(time * 3.1) + .18 * Math.sin(time * 6.2) + .4 * twitch(time) * nerves,
         load, strike, flinch: body ? flinch * .45 : flinch, stun,
         phase: input.phase ?? 1, exposed: input.exposed, move: input.move,
       };

@@ -1,4 +1,4 @@
-// Descarnado, the flayed dead: shambles in from every side, then lunges. Shoot the head: a body shot
+// Descarnado, the flayed dead: shambles in from every side on a dead leg, rears up, and falls on you. Shoot the head: a body shot
 // only drops it, and now and then it gets up again, an arm short and in a hurry.
 import { emit, on } from "../core/events";
 import { clock } from "../core/system";
@@ -9,15 +9,19 @@ import { chase, face, look, touching, walk } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
 const SHAMBLE = 4;
-/** Far away it stumbles into a run, so it isn't left behind. */
-const HURRY = 8;
-const WINDUP = 0.4;
+/** Far away it drags itself faster, so it isn't left behind. */
+const HURRY = 7.5;
+const WINDUP = 0.52;
 /** After this much of the wind-up it no longer corrects its aim. */
-const LOCK = 0.28;
-const LUNGE_RANGE = 5.6;
-const LUNGE_SPEED = 13;
-const DAMAGE = 11;
-const RING = 4.2;
+const LOCK = 0.4;
+const LUNGE_RANGE = 5.4;
+const LUNGE_SPEED = 12;
+const DAMAGE = 12;
+const BLOW = 0.5;
+/** Where it waits for its turn, on its feet and facing the player. */
+const RING = 3;
+/** Seconds it keeps to the way round it chose. */
+const RESOLVE = 2.5;
 
 /** `phase`: 1 = whole, 2 = lying there, 3 = getting up, 4 = up again without an arm. */
 const WHOLE = 1, DOWN = 2, RISING = 3, MAIMED = 4;
@@ -68,6 +72,8 @@ export const descarnado: EnemyDef = {
   radius: 0.4,
   height: 1.8,
   weak: [{ at: [0, 1.52, -0.4], radius: 0.24, times: 6 }],
+  knockback: 0.6,
+  heft: { accel: 18, top: 9.5, turn: 4.5, swing: 25, aside: 0.55 },
   staggerBelow: 28,
   staggerTime: 2.6,
   spawnTime: 0.9,
@@ -77,8 +83,6 @@ export const descarnado: EnemyDef = {
     if (m.reserve === undefined) {
       m.reserve = Math.random() < RISE_CHANCE ? RESERVE : 0;
       e.health += m.reserve;
-      // The dead don't back off when they are hurt.
-      m.fleeTried = Infinity;
     }
     if (m.reserve && e.health <= m.reserve) {
       m.reserve = 0;
@@ -100,7 +104,7 @@ export const descarnado: EnemyDef = {
       e.exposed[0] = true;
       return setAction(e, "idle");
     }
-    const haste = e.phase === WHOLE ? 1 : 1.35;
+    const haste = e.phase === WHOLE ? 1 : 1.3;
     if (e.action === "windup") {
       if (e.actionTime < LOCK) {
         face(e, dir.x, dir.z, 9, dt);
@@ -120,24 +124,27 @@ export const descarnado: EnemyDef = {
       if (!m.hit && touching(e, 0.6)) {
         m.hit = 1;
         hurtPlayer(DAMAGE, e.pos);
-        // Falls back a step, to where it can be seen and shot.
-        leap(e, -dir.x * 4, 3, -dir.z * 4);
       }
-      if (e.airborne) return;
-      m.restUntil = clock.time + 0.55 / haste;
-      m.nextAt = clock.time + (1.1 + Math.random() * 0.8) / haste;
+      // It lands on its hands and takes a moment to straighten up.
+      if (e.airborne || e.actionTime < BLOW) return;
+      m.restUntil = clock.time + 0.5 / haste;
+      m.nextAt = clock.time + (1 + Math.random() * 0.7) / haste;
       return setAction(e, "idle");
     }
     if (clock.time < m.restUntil) return;
 
-    const way = clear ? spreadOut(e) : 0;
+    if (!(clock.time < m.wayAt)) {
+      m.wayAt = clock.time + RESOLVE;
+      m.way = clear ? spreadOut(e) : 0;
+    }
+    const way = m.way;
     const near = clear && Math.abs(rise) < 2;
     if (near && dist < LUNGE_RANGE && e.grounded && !(clock.time < m.nextAt) && claimAttack(e, "close")) return setAction(e, "windup");
-    const pace = (dist > 11 ? HURRY : SHAMBLE) * haste;
+    const pace = (dist > 8 ? HURRY : SHAMBLE) * haste;
     if (near && dist < 22 && !e.airborne) {
       // The more crowded its side, the less it comes in and the more it goes round.
-      const inward = dist > RING ? 1 - 0.75 * Math.abs(way) : dist < RING - 1.4 ? -0.6 : 0;
-      const around = Math.abs(way) > 0.12 ? way : dist > RING ? 0 : (e.id % 2 ? 0.3 : -0.3);
+      const inward = dist > RING ? 1 - 0.6 * Math.abs(way) : 0;
+      const around = dist > RING && Math.abs(way) > 0.12 ? way : 0;
       const x = dir.x * inward - dir.z * around;
       const z = dir.z * inward + dir.x * around;
       const len = Math.hypot(x, z);

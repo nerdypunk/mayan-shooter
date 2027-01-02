@@ -1,4 +1,4 @@
-import { bone, bronze, glass, joint, pit, raw, shade, sides, twitch, type Sculpt } from "./rig";
+import { bone, bronze, glass, joint, pit, raw, shade, sides, type Sculpt } from "./rig";
 
 const quilt = 0x2d2422, stain = 0x1f1514, hide = 0x1f1210, thread = 0x55402c, wood = 0x2b1a12, ember = 0xb8320c;
 const THIGH = 9, SHIN = 8.6, SOLE = 1.5;
@@ -16,10 +16,7 @@ const CUT: Arm[] = [
   [-.78, 0, .72, -.12, 1.15, .3, .62, .78, .2],
   [-1.5, 0, -1.05, -.1, 1.05, -.55, .36, -.86, -.16],
 ];
-const AIR: Arm = [-1.5, 0, -1.1, -1, .3, -.3, .42, -.3, 0];
 const LIMP: Arm = [.12, 0, -.2, -.24, 1.1, 0, .78, .1, .16];
-
-const ease = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
 export const guerrero: Sculpt = model => {
   const box = model.box.bind(model);
@@ -230,11 +227,8 @@ export const guerrero: Sculpt = model => {
 
   return ({ t, stride, run, breathe, load, strike, flinch, stun, move = 0 }) => {
     const second = move === 1 ? 1 : 0;
-    const air = move === 3 ? ease(t * 9) * (1 - stun) : 0;
-    const shake = twitch(t);
     for (let i = 0; i < pose.length; i++) pose[i] = GUARD[i];
     toward(RUN, run);
-    toward(AIR, air);
     toward(COCKED[second], load);
     toward(CUT[second], strike);
     toward(LIMP, stun);
@@ -242,17 +236,17 @@ export const guerrero: Sculpt = model => {
     const { arm, fore, hand } = right;
     arm.rotation.set(pose[0] + .05 * breathe + run * .16 * Math.sin(stride), 0, pose[2]);
     fore.rotation.x = pose[3];
-    hand.rotation.set(pose[4], 0, pose[5] + .08 * shake);
+    hand.rotation.set(pose[4], 0, pose[5]);
     const sway = Math.sin(stride + Math.PI / 2);
-    left.arm.rotation.set(-.55 + run * (.75 * sway + .2) - 1.05 * load + 1.35 * strike - air * .5 + .5 * stun, 0,
-      .34 + .3 * load + .5 * strike + air * .8 - .2 * stun);
+    left.arm.rotation.set(-.55 + run * (.75 * sway + .2) - 1.05 * load + 1.35 * strike + .5 * stun, 0,
+      .34 + .3 * load + .5 * strike - .2 * stun);
     left.fore.rotation.x = -1.15 - .3 * run + .75 * strike + .9 * stun;
-    left.hand.rotation.x = -.3 + .2 * shake + .5 * load;
+    left.hand.rotation.x = -.3 + .5 * load;
 
     chest.rotation.set(pose[6] + .03 * breathe - .4 * flinch, pose[7] + .12 * run * sway, pose[8] + .05 * run * Math.sin(stride) + .2 * flinch);
     neck.rotation.set(.16 - pose[6] * .55 + .3 * stun, -pose[7] * .5, 0);
-    head.rotation.set(-pose[6] * .3 - .1 + .04 * breathe - .3 * strike + .3 * stun, -pose[7] * .42 + .2 * shake, .1 * Math.sin(t * 1.3) + .2 * shake + .4 * flinch);
-    jaw.rotation.x = .16 + .05 * breathe + .42 * load + .55 * strike + .3 * stun + .1 * shake;
+    head.rotation.set(-pose[6] * .3 - .1 + .04 * breathe - .3 * strike + .3 * stun, -pose[7] * .42, .1 * Math.sin(t * 1.3) + .4 * flinch);
+    jaw.rotation.x = .16 + .05 * breathe + .42 * load + .55 * strike + .3 * stun;
 
     // Hips as high as the longest leg allows, so a foot is always on the ground.
     let reach = 0;
@@ -262,15 +256,15 @@ export const guerrero: Sculpt = model => {
       let thigh = front ? -.72 : .1, knee = front ? .98 : .62;
       thigh += (-.38 + .88 * Math.sin(step) - thigh) * run;
       knee += (.38 + 1.15 * Math.max(0, Math.cos(step)) - knee) * run;
-      thigh += load * (front ? -.3 : -.05) + strike * (front ? -.5 : .55) - air * (front ? .5 : .25) - stun * .2;
-      knee += load * (front ? .45 : .5) + strike * (front ? .1 : -.2) + air * (front ? .5 : 1.1) + stun * .55;
+      thigh += load * (front ? -.3 : -.05) + strike * (front ? -.5 : .55) - stun * .2;
+      knee += load * (front ? .45 : .5) + strike * (front ? .1 : -.2) + stun * .55;
       leg.rotation.set(thigh, 0, s * (.13 + .08 * load));
       shin.rotation.x = knee;
       const lift = run * Math.max(0, Math.cos(step));
       foot.rotation.x = -(thigh + knee) + .5 * lift + (front ? 0 : .18 * (1 - run));
       reach = Math.max(reach, THIGH * Math.cos(thigh) + SHIN * Math.cos(thigh + knee) + SOLE);
     }
-    hips.position.y = reach + run * .7 * Math.abs(Math.cos(stride)) + air * 2;
+    hips.position.y = reach + run * .7 * Math.abs(Math.cos(stride));
     hips.position.z = strike * 2.4 - load * 1.6 - flinch * 1.6;
     hips.rotation.y = pose[7] * .25;
     rags.forEach((rag, i) => {

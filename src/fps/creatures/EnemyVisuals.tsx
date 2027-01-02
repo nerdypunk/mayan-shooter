@@ -31,7 +31,7 @@ function One({ enemy }: { enemy: Enemy }) {
   const look = CREATURES.find((c) => c.kind === enemy.def.kind) ?? CREATURES[0];
   useFrame(() => {
     ref.current?.position.copy(enemy.renderPos);
-    if (ref.current) ref.current.rotation.y = enemy.yaw;
+    if (ref.current) ref.current.rotation.y = enemy.renderYaw;
   }, FRAME.visuals);
   return (
     <group ref={ref} position={enemy.pos}>

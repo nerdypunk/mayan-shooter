@@ -3,6 +3,22 @@
 import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
 import type { Motion, Movement, Sculpture } from "./rig";
 
+/** How a kind carries itself. What isn't given is like the living: quick, loose and restless. */
+export interface Manner {
+  /** Times as long a step for the same speed, so fewer of them. */
+  reach: number;
+  /** 0..1: how much its flesh jumps and trembles by itself. */
+  nerves: number;
+  /** Times as long for its joints to come to rest, and how little they swing past (1 = not at all). */
+  heavy: number;
+  damping: number;
+  /** Share of the wind-up it spends raising the blow; the rest is holding it. */
+  raise: number;
+  /** Times as long for the blow itself. */
+  blow: number;
+}
+export const LIVING: Manner = { reach: 1, nerves: 1, heavy: 1, damping: .44, raise: .34, blow: 1 };
+
 interface Foot {
   /** The joint the sole belongs to, and the joints between it and the body, lowest first. */
   owner: number;
@@ -38,7 +54,7 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const frac = (x: number) => x - Math.floor(x);
 const still = { t: 0, stride: 0, run: 0, breathe: 0, load: 0, strike: 0, flinch: 0, stun: 0, phase: 1 };
 
-export function readGait(model: Sculpture, joints: Object3D[], animate: (m: Movement) => void, scale: number): Anatomy {
+export function readGait(model: Sculpture, joints: Object3D[], animate: (m: Movement) => void, scale: number, manner = LIVING): Anatomy {
   const count = joints.length;
   const index = new Map(joints.map((part, i) => [part, i]));
   const up = joints.map(part => index.get(part.parent!) ?? -1);
@@ -118,8 +134,8 @@ export function readGait(model: Sculpture, joints: Object3D[], animate: (m: Move
   // Coils, hems and tails drag on the ground too, but nothing stands on them.
   const long = legs.filter(leg => leg.reach > height * .2);
   const feet = long.length > 1 ? long : [];
-  const pace = mass.map(k => 2 * Math.PI * (3.1 + 7 / (1 + .32 * k)));
-  const damping = mass.map((_, i) => i === trunk ? .6 : .44);
+  const pace = mass.map(k => 2 * Math.PI * (3.1 + 7 / (1 + .32 * k)) / manner.heavy);
+  const damping = mass.map((_, i) => i === trunk ? Math.max(.6, manner.damping) : manner.damping);
   return { feet, period, trunk, head, height, pace, damping, mass, centre, girth };
 }
 
@@ -173,7 +189,7 @@ export class Body {
   private lift: Float32Array;
   private steps: { at: Vector3; from: Vector3; u: number; time: number; beat: number; grip: number }[];
 
-  constructor(private model: Sculpture, private joints: Object3D[], private anatomy: Anatomy, private scale: number, private id: number, rest: Float32Array) {
+  constructor(private model: Sculpture, private joints: Object3D[], private anatomy: Anatomy, private scale: number, private id: number, rest: Float32Array, private manner = LIVING) {
     this.gore = new Float32Array(model.blocks.length);
     this.t = frac(id * .618) * 20;
     this.stride = frac(id * .381) * anatomy.period;
@@ -246,7 +262,7 @@ export class Body {
     this.breath += dt * rate * 2.6;
     const inhale = Math.sin(this.breath + .5 * Math.sin(this.breath));
     pose.run = this.run;
-    pose.breathe = inhale * (.9 + .9 * this.effort) + .3 * Math.sin(this.t * 23) * hurt;
+    pose.breathe = inhale * (.9 + .9 * this.effort) + .3 * Math.sin(this.t * 23) * hurt * this.manner.nerves;
 
     if (!feet.length) {
       this.stride += dt * (2.5 + Math.min(12, flat) * 1.6);
@@ -256,8 +272,9 @@ export class Body {
     const leg = feet.reduce((sum, f) => sum + f.reach, 0) / feet.length;
     const wide = feet.reduce((sum, f) => sum + Math.hypot(f.home.x, f.home.z), 0) / feet.length;
     const haste = Math.min(1, flat / (2.1 * Math.sqrt(9.8 * leg)));
-    const duty = this.duty = .66 - .24 * haste;
-    const half = this.half = leg * (.24 + .3 * haste);
+    const { reach } = this.manner;
+    const duty = this.duty = (.66 - .24 * haste) / Math.sqrt(reach);
+    const half = this.half = leg * (.24 + .3 * haste) * Math.sqrt(reach);
     const cadence = this.cadence = (flat + Math.abs(this.spin) * wide * .8) * duty / (2 * half);
     this.haste = haste;
     this.stride += dt * cadence * period;
@@ -283,7 +300,7 @@ export class Body {
     const { load, strike, stun, run } = pose;
     const light = 1 / (1 + mass[trunk] * .012);
     const unit = height / this.scale;
-    const strain = Math.max(0, load - .75) * 3;
+    const strain = Math.max(0, load - .75) * 3 * this.manner.nerves;
     const drift = Math.sin(t * .83) + .6 * Math.sin(t * 1.9 + 1);
     const add = (i: number, k: number, by: number) => { lift[i * 6 + k] += by; };
     lift.fill(0);
@@ -302,7 +319,7 @@ export class Body {
       add(head, 0, -light * clamp(ahead * .018, -.12, .2) + .3 * stun + .1 * stun * Math.sin(t * 3.1));
       add(head, 2, -.5 * lift[trunk * 6 + 2] + .2 * stun * Math.sin(t * 1.9 + .6));
     }
-    if (input.state === "idle" || input.state === "move" || stun) this.shudder(stun);
+    if (input.state === "idle" || input.state === "move" || stun) if (this.manner.nerves) this.shudder(stun);
 
     const snap = this.fresh;
     for (let i = 0; i < joints.length; i++) {
@@ -334,7 +351,7 @@ export class Body {
     this.twitchAt = .25 + roll * (stun ? .5 : 1.9);
     const i = Math.floor(frac(roll * 57.3) * this.joints.length);
     if (i === this.anatomy.trunk) return;
-    const force = this.anatomy.pace[i] * (.05 + .1 * frac(roll * 311));
+    const force = this.anatomy.pace[i] * (.05 + .1 * frac(roll * 311)) * this.manner.nerves;
     for (let n = 0; n < 3; n++) this.rate[i * 6 + n] += force * (frac(roll * (17 + n * 40)) - .5) * 2;
   }
 
@@ -401,7 +418,7 @@ export class Body {
       } else if (step.u >= 1 && (beat > step.beat && stray > half * .2 || late || stray > foot.reach * 1.6)) {
         step.u = 0;
         step.from.copy(step.at);
-        step.time = clamp((1 - duty) / Math.max(.1, cadence), .11, .34);
+        step.time = clamp((1 - duty) / Math.max(.1, cadence), .11 * this.manner.reach, .34 * this.manner.reach);
       }
       step.beat = beat;
       if (step.u < 1) {

@@ -62,6 +62,7 @@ from there. The details a player can copy carry the build's commit; anything the
 - Every drawn frame it runs `frame(dt, alpha, camera)`, which computes interpolated positions.
 - In components, use `useFrame(fn, FRAME.visuals)` to read `player.eye`, `enemy.renderPos` or `muzzle`.
   At the default priority you get last frame's value.
+- Speed measured from `renderPos` or `renderYaw` needs `clock.drawn`, which moves every drawn frame; `clock.time` only moves each step.
 - Gameplay timers use `clock.time` (it stops while paused), never `performance.now()`.
 - `reset()` must put a system back to the start of a run: dying and restarting doesn't reload the page.
   Rays see colliders only after a physics step, so look for the ground in `step`, not in `reset`.
@@ -94,6 +95,7 @@ the world so it can't clip into walls. Animate from `state`. Ordinary three.js m
 ### Enemies: `enemies/types.ts`
 `EnemyDef` has the numbers and `think(enemy, dt)`, which sets `vel`, `yaw` and `setAction`. The manager
 moves the capsule, applies gravity, knockback and separation, and handles damage, stagger and death.
+`heft` gives a kind inertia (speed and turns build up, no jinking or fleeing): the skeletons have it.
 States: `spawning → active ⇄ staggered → dying`. Hurt the player with `hurtPlayer(amount, from)` or an
 enemy-owned projectile; `from` is the side they will feel it from, and a third argument `true` says it is one tick of
 something that burns, which gets one soft effect instead of a jolt each time. `enemy.state === "staggered"` is the window for a finisher; `Damage.cause`

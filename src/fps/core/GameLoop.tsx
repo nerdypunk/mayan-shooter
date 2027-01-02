@@ -43,6 +43,7 @@ export function GameLoop() {
     acc.current = Math.min(STEP, Math.max(0, acc.current - steps.current * STEP));
     steps.current = 0;
     const alpha = acc.current / STEP;
+    clock.drawn = clock.time - STEP + acc.current;
     for (const s of SYSTEMS) s.frame?.(Math.min(dt, 0.1), alpha, camera);
   }, FRAME.systems);
 

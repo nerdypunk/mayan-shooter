@@ -39,6 +39,9 @@ interface Live extends Enemy {
   air: Vector3;
   airTime: number;
   staggered: boolean;
+  prevYaw: number;
+  /** The speed its weight carries, for the ones with `heft`. */
+  going: Vector3;
 }
 
 const live: Live[] = [];
@@ -111,6 +114,7 @@ export function relocate(e: Enemy, to?: Vector3) {
   l.airTime = 0;
   l.fall = 0;
   l.push.set(0, 0, 0);
+  l.going.set(0, 0, 0);
   setState(l, "spawning");
 }
 
@@ -150,6 +154,8 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
     prev: pos.clone(),
     renderPos: pos.clone(),
     yaw: o.yaw ?? 0,
+    prevYaw: o.yaw ?? 0,
+    renderYaw: o.yaw ?? 0,
     vel: new Vector3(),
     health: def.maxHealth,
     state: "spawning",
@@ -172,6 +178,7 @@ export function spawnEnemy(kind: string, x: number, y: number, z: number, o: Spa
     air: new Vector3(),
     airTime: 0,
     staggered: false,
+    going: new Vector3(),
   };
   const target: Damageable = {
     id: e.id,
@@ -308,6 +315,22 @@ function separate(e: Live) {
   if (d < min && d > 0.001 && Math.abs(e.pos.y - player.pos.y) < 2) e.vel.addScaledVector(gap, ((min - d) / d) * 10);
 }
 
+/** The speed it wants becomes the speed its weight allows. A blow is thrown with everything, so it starts faster. */
+function carry(e: Live, dt: number) {
+  const { accel, top, aside } = e.def.heft!;
+  const { going, vel } = e;
+  if (e.airborne) return void going.copy(e.air);
+  const wants = Math.hypot(vel.x, vel.z);
+  const striking = e.action === "attack";
+  if (wants > 0.01 && !striking) {
+    const ahead = Math.max(0, (-Math.sin(e.yaw) * vel.x - Math.cos(e.yaw) * vel.z) / wants);
+    vel.multiplyScalar((Math.min(top, wants) / wants) * (aside + (1 - aside) * ahead));
+  }
+  const slows = Math.hypot(vel.x, vel.z) < Math.hypot(going.x, going.z);
+  gap.copy(vel).sub(going).setY(0).clampLength(0, accel * (striking ? 6 : slows ? 2 : 1) * dt);
+  vel.copy(going.add(gap));
+}
+
 const GRAVITY = 25;
 /** No leap lasts this long: it is wedged between two walls. */
 const MAX_AIR = 2.5;
@@ -362,6 +385,7 @@ export const enemySystem: System = {
       e.stateTime += dt;
       e.actionTime += dt;
       e.prev.copy(e.pos);
+      e.prevYaw = e.yaw;
       if (e.state === "dying") {
         if (e.stateTime > e.def.dyingTime) remove(i);
         continue;
@@ -374,11 +398,15 @@ export const enemySystem: System = {
       if (e.state === "active") e.def.think(e, dt);
       if (e.action === "move") e.vel.multiplyScalar(enemyRules.pace);
       separate(e);
+      if (e.def.heft) carry(e, dt);
       moveBody(e, dt);
       if (e.pos.y < -25 || e.airTime > MAX_AIR) relocate(e);
     }
   },
   frame(_dt, alpha) {
-    for (const e of live) e.renderPos.lerpVectors(e.prev, e.pos, alpha);
+    for (const e of live) {
+      e.renderPos.lerpVectors(e.prev, e.pos, alpha);
+      e.renderYaw = e.prevYaw + Math.atan2(Math.sin(e.yaw - e.prevYaw), Math.cos(e.yaw - e.prevYaw)) * alpha;
+    }
   },
 };

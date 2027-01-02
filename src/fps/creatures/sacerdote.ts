@@ -1,4 +1,4 @@
-import { joint, pit, sides, twitch, type Sculpt } from "./rig";
+import { joint, pit, sides, type Sculpt } from "./rig";
 
 type At = [number, number, number];
 
@@ -233,10 +233,10 @@ export const sacerdote: Sculpt = model => {
     chest.rotation.y = -.2 * swing + .28 * draw - .42 * hurl;
     neck.rotation.x = .1;
     skull.rotation.x = -.3 - .02 * breathe - .3 * call - .2 * lift + .5 * stun + .25 * hurl;
-    skull.rotation.y = .16 * Math.sin(t * .9) - .25 * draw + .16 * twitch(t);
-    skull.rotation.z = .11 + .17 * twitch(t + .3) + .3 * flinch;
-    jaw.rotation.x = .1 + .05 * breathe + .42 * load + .55 * strike + .3 * stun + .2 * Math.max(0, twitch(t * .8));
-    heart.scale.setScalar(.92 + .07 * Math.sin(t * 5.3) + .3 * load + .3 * strike);
+    skull.rotation.y = .16 * Math.sin(t * .9) - .25 * draw;
+    skull.rotation.z = .11 + .3 * flinch;
+    jaw.rotation.x = .1 + .05 * breathe + .42 * load + .55 * strike + .3 * stun;
+    heart.scale.setScalar(.92 + .07 * Math.sin(t * 2.4) + .3 * load + .3 * strike);
     for (const { spread, tip, snapped, lean, k } of plumes) {
       spread.rotation.z = lean * (1 + .18 * lift - .1 * call) + .025 * Math.sin(t * 2.3 + k);
       spread.rotation.x = -.34 - .1 * Math.abs(k) * .3 - .14 * run + .05 * Math.sin(t * 1.9 + k * .8) + .18 * hurl;
@@ -273,8 +273,8 @@ export const sacerdote: Sculpt = model => {
       }
       const power = (main ? draw : 0) + (raising ? load * .7 : 0);
       spell.visible = power > .04;
-      spell.scale.setScalar(Math.max(.01, power * (1.05 + .18 * Math.sin(t * 31))));
-      spell.rotation.set(t * 5, t * 7, 0);
+      spell.scale.setScalar(Math.max(.01, power * (1.05 + .18 * Math.sin(t * 11))));
+      spell.rotation.set(t * 2, t * 3, 0);
     }
   };
 };

@@ -41,6 +41,18 @@ export function face(e: Enemy, x: number, z: number, rate: number, dt: number) {
   if (Math.abs(x) + Math.abs(z) < 0.01) return;
   const want = Math.atan2(-x, -z);
   const gap = Math.atan2(Math.sin(want - e.yaw), Math.cos(want - e.yaw));
+  const { heft } = e.def;
+  if (heft) {
+    const m = e.memory;
+    if (!(clock.time - m.turnedAt < 0.1)) m.spin = 0;
+    m.turnedAt = clock.time;
+    const top = Math.min(rate, heft.turn);
+    // Slows down as it gets there, so it never swings past.
+    const spin = Math.max(-top, Math.min(top, gap * Math.sqrt(heft.swing)));
+    m.spin += Math.max(-heft.swing * dt, Math.min(heft.swing * dt, spin - m.spin));
+    e.yaw += m.spin * dt;
+    return;
+  }
   e.yaw += Math.max(-rate * dt, Math.min(rate * dt, gap));
 }
 
@@ -89,7 +101,7 @@ function approach(e: Enemy, speed: number) {
   const running = Math.hypot(player.vel.x, player.vel.z) > 5;
   ahead(e, Math.min(running ? 1.3 : 0.7, dist / (speed + (running ? 2 : 8))), goal);
   const aimed = -dir.x * -Math.sin(player.yaw) - dir.z * -Math.cos(player.yaw) > 0.985;
-  if (aimed && !(clock.time < m.jinkAt)) {
+  if (aimed && !e.def.heft && !(clock.time < m.jinkAt)) {
     m.jinkAt = clock.time + 0.7 + Math.random() * 0.7;
     m.jink = -(m.jink || (e.id % 2 ? 1 : -1));
   }
@@ -213,7 +225,7 @@ export function keepRange(e: Enemy, near: number, far: number, speed: number, dt
  */
 export function breakAway(e: Enemy, speed: number, turn: number, dt: number) {
   const m = e.memory;
-  if (e.def.swarm || e.def.rooted || pushing()) return false;
+  if (e.def.swarm || e.def.rooted || e.def.heft || pushing()) return false;
   const { dir } = seen;
   if (broken() && !m.shooter && (e.def.knockback ?? 1) > 0.3) {
     if (runTo(e, 15, 12, speed * 1.05, turn, dt, squad.rally)) return true;
@@ -248,7 +260,7 @@ export function chase(e: Enemy, speed: number, turn: number, dt: number) {
   if (e.airborne) return;
   const m = e.memory;
   setAction(e, "move");
-  if (m.shooter && takeCover(e, speed, dt)) return;
+  if (m.shooter && !e.def.heft && takeCover(e, speed, dt)) return;
   if (breakAway(e, speed, turn, dt)) return;
   if (pushing() && !e.def.rooted) speed *= 1.1;
   goal.copy(player.pos);

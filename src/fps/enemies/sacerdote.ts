@@ -11,16 +11,16 @@ import { claimAttack } from "./director";
 import { enemies, setAction, spawnEnemy } from "./enemies";
 import { clearWalk, navHeight } from "./nav";
 import { ENEMIES } from "./registry";
-import { ahead, chase, face, keepRange, look, seen } from "./senses";
+import { ahead, chase, face, look, seen, walk } from "./senses";
 import type { Enemy, EnemyDef } from "./types";
 
-const SPEED = 4.6;
+const SPEED = 4.3;
 /** Far away it hurries, so it stays in the fight. */
-const STRIDE = 7;
+const STRIDE = 6.8;
 const NEAR = 15;
 const FAR = 25;
-const WINDUP = 1.1;
-const RECOVERY = 0.7;
+const WINDUP = 1.2;
+const RECOVERY = 0.8;
 /** `memory.move`, which the model reads to pick the gesture. */
 const CURSE = 0;
 const RAISE = 1;
@@ -28,7 +28,7 @@ const RAISE = 1;
 const CURSE_SPEED = 12;
 const CURSE_GRAVITY = 9;
 const CURSE_DAMAGE = 12;
-const CURSE_EVERY = 3.4;
+const CURSE_EVERY = 3.2;
 const BURN_RADIUS = 3;
 const BURN_TIME = 6;
 const BURN_DAMAGE = 4;
@@ -166,14 +166,11 @@ on("session:reset", () => {
   graves.clear();
 });
 
-/** Sidesteps towards whoever can stand between it and the player. */
-function hide(e: Enemy) {
-  const m = e.memory;
-  if (clock.time < m.turnAt) return;
-  m.turnAt = clock.time + 0.9 + Math.random() * 0.8;
+/** The side on which somebody can stand between it and the player. */
+function shielded(e: Enemy) {
   const { dir, dist } = seen;
   let best = 0;
-  m.side = Math.random() < 0.5 ? 1 : -1;
+  let side = 0;
   for (const o of enemies) {
     if (o === e || o.state === "dying" || o.def.flying || o.def.kind === e.def.kind) continue;
     const x = o.pos.x - player.pos.x;
@@ -185,8 +182,31 @@ function hide(e: Enemy) {
     const worth = facing * o.def.radius;
     if (worth <= best) continue;
     best = worth;
-    m.side = x * -dir.z + z * dir.x > 0 ? 1 : -1;
+    side = x * -dir.z + z * dir.x > 0 ? 1 : -1;
   }
+  return side;
+}
+
+/** Some steps to a better place, and then it stands there and stares. Only crowding it makes it walk again. */
+function procession(e: Enemy, dt: number) {
+  const m = e.memory;
+  const { dir, dist } = seen;
+  face(e, dir.x, dir.z, 3.5, dt);
+  if (!(clock.time < m.turnAt)) {
+    const walks = 2 + Math.random();
+    m.walkUntil = clock.time + walks;
+    m.turnAt = m.walkUntil + 2 + Math.random() * 1.5;
+    m.side = shielded(e) || (Math.random() < 0.5 ? 1 : -1);
+  }
+  const back = dist < NEAR ? 1 : 0;
+  if (!back && clock.time > m.walkUntil) return setAction(e, "idle");
+  const pull = back ? -1 : dist > FAR ? 1 : 0;
+  const across = pull ? 0.4 * m.side : m.side;
+  if (walk(e, -dir.z * across + dir.x * pull, dir.x * across + dir.z * pull, SPEED)) return;
+  // Something behind it: it stays, and tries the other way next time.
+  setAction(e, "idle");
+  m.side *= -1;
+  m.walkUntil = 0;
 }
 
 export const sacerdote: EnemyDef = {
@@ -195,6 +215,8 @@ export const sacerdote: EnemyDef = {
   radius: 0.48,
   height: 2.6,
   weak: [{ at: [0, 1.95, -0.2], radius: 0.3, times: 2 }],
+  knockback: 0.5,
+  heft: { accel: 12, top: 8, turn: 3.5, swing: 16, aside: 0.9 },
   staggerBelow: 42,
   staggerTime: 3,
   spawnTime: 0.9,
@@ -203,10 +225,12 @@ export const sacerdote: EnemyDef = {
     const m = e.memory;
     const { dist, clear, dir } = look(e);
     m.raiseAt ??= clock.time + 0.6;
-    m.curseAt ??= clock.time + 2.2;
+    m.curseAt ??= clock.time + 1.8;
+    // It is given sides to come from like the ones that shoot.
+    m.shooter = 1;
     tend(e);
     if (e.action === "windup") {
-      face(e, dir.x, dir.z, 5, dt);
+      face(e, dir.x, dir.z, 3.5, dt);
       if (e.actionTime < WINDUP) return;
       setAction(e, "attack");
       emit("enemy:attack", { enemy: e.id, kind: e.def.kind, pos: e.pos, attack: m.move === RAISE ? "raise" : "curse" });
@@ -234,7 +258,6 @@ export const sacerdote: EnemyDef = {
       m.move = CURSE;
       return setAction(e, "windup");
     }
-    hide(e);
-    keepRange(e, NEAR, FAR, SPEED, dt);
+    procession(e, dt);
   },
 };

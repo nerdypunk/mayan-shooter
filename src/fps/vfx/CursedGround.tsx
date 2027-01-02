@@ -256,8 +256,8 @@ export function CursedGround() {
       if (e.def.kind !== "sacerdote") continue;
       const out = e.state === "dying" ? Math.max(0, 1 - e.stateTime * 1.5) : e.state === "spawning" ? e.stateTime / e.def.spawnTime : 1;
       const low = e.state === "staggered" ? 0.6 : 0;
-      const sin = Math.sin(e.yaw);
-      const cos = Math.cos(e.yaw);
+      const sin = Math.sin(e.renderYaw);
+      const cos = Math.cos(e.renderYaw);
       const power = e.action === "windup" ? 1.9 : 1;
       shine(e, e.renderPos.x - sin * 0.5, e.renderPos.y + 1.9 - low, e.renderPos.z - cos * 0.5, 0.45 * out * power * (0.9 + 0.1 * Math.sin(t * 9)), 6);
       // The coals breathe out through the ribs.
