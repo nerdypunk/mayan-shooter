@@ -8,6 +8,7 @@ import { clock, FRAME, STEP } from "../core/system";
 import { flashLight } from "../lighting/lights";
 import { viewmodelPass } from "../lighting/passes";
 import { player } from "../player/player";
+import { gunJolt } from "../player/shake";
 import { MOVE } from "../player/tuning";
 import { muzzle } from "../weapons/arsenal";
 import { alloyLighting } from "./foundry";
@@ -214,8 +215,8 @@ function Held() {
       10,
       dt,
     );
-    g.position.set(m.x, m.y + m.air, 0);
-    g.rotation.y = m.x * 0.8;
+    g.position.set(m.x + gunJolt.x, m.y + m.air + gunJolt.y, gunJolt.z);
+    g.rotation.set(gunJolt.pitch, m.x * 0.8, gunJolt.roll);
   }, FRAME.visuals);
 
   useFrame(() => {

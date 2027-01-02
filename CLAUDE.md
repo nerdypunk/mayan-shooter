@@ -20,7 +20,7 @@ Node 24. `npm install` first.
 - `?demo` makes the game play itself. `?debug` (or dev) turns on `window.fps`; `?hud` the HUD lab.
 - `npm run playtest`: needs `npm run build` and Chrome; plays through `window.fps`.
 - No browser: `node scripts/survival-sim.mjs routes|runs|check`, `node scripts/check-arenas.mjs`,
-  `node scripts/check-objectives.mjs`, `node scripts/check-missions.mjs`, `node scripts/export-layout.mjs`.
+  `node scripts/check-objectives.mjs`, `node scripts/check-missions.mjs`, `node scripts/check-hurt.mjs`, `node scripts/export-layout.mjs`.
 - `npm run heightmap` regenerates `public/terrain/`. `npm run icons` regenerates `public/icons/`.
 
 Run `npm run typecheck` and `npm run build` before handing back a change; after touching places,
@@ -40,8 +40,9 @@ routes or objectives run `node scripts/check-arenas.mjs` and `node scripts/check
   copy configuration from the `copanquest` repository.
 - Don't edit, push to or run commands in a CopánQuest checkout from this project.
 - Never commit CopánQuest's music or sound effects (Ovani Sound: no redistribution). The game's
-  sound effects and songs are its own, in `src/fps/audio/`; the songs are played with open recordings (CC0 and
-  CC BY 4.0) listed in `THIRD_PARTY_NOTICES.md`.
+  sounds are its own, in `src/fps/audio/`; the guns and bullets are cut from CC0 recordings and the songs are
+  played with CC0 and CC BY 4.0 ones (THIRD_PARTY_NOTICES.md). Any new recording must be allowed in a game that
+  is sold, and be listed there.
 
 ## The world
 

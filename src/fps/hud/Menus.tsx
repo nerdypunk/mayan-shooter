@@ -38,10 +38,10 @@ function Logo() {
   );
 }
 
-function Slider({ label, value, min, max, step, show, onChange }: { label: string; value: number; min: number; max: number; step: number; show: string; onChange: (v: number) => void }) {
+function Slider({ label, hint, value, min, max, step, show, onChange }: { label: string; hint?: string; value: number; min: number; max: number; step: number; show: string; onChange: (v: number) => void }) {
   return (
     <label className="fps-field">
-      <span>{label}</span>
+      <span>{label}{hint && <small>{hint}</small>}</span>
       <input type="range" min={min} max={max} step={step} value={value} style={{ "--fill": `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => onChange(+e.target.value)} />
       <output>{show}</output>
     </label>
@@ -89,11 +89,12 @@ function Settings() {
       </Group>
       <Group title={l(TEXT.picture)}>
         <Slider label={l(TEXT.fov)} value={s.fov} min={60} max={100} step={1} show={`${s.fov}°`} onChange={(fov) => setSettings({ fov })} />
+        <Slider label={l(TEXT.cameraShake)} hint={l(TEXT.cameraShakeHint)} value={s.cameraShake} min={0} max={1} step={0.1} show={s.cameraShake ? percent(s.cameraShake) : l(TEXT.off)} onChange={(cameraShake) => setSettings({ cameraShake })} />
         <Choice<Quality> label={l(TEXT.quality)} value={s.quality} options={[["auto", l(TEXT.auto)], ["high", l(TEXT.high)], ["low", l(TEXT.low)]]} onChange={(quality) => setSettings({ quality })} />
         <Choice label={l(TEXT.showFps)} value={s.showFps} options={yesNo} onChange={(showFps) => setSettings({ showFps })} />
       </Group>
       <Group title={l(TEXT.general)}>
-        <Choice label={l(TEXT.reducedMotion)} hint={l(TEXT.reducedMotionHint)} value={s.reducedMotion} options={yesNo} onChange={(reducedMotion) => setSettings({ reducedMotion })} />
+        <Choice label={l(TEXT.reducedMotion)} hint={l(TEXT.reducedMotionHint)} value={s.reducedMotion} options={yesNo} onChange={(reducedMotion) => setSettings({ reducedMotion, cameraShake: reducedMotion ? 0 : 1 })} />
         <Choice<Lang> label={l(TEXT.language)} value={lang} options={[["es", "Español"], ["en", "English"]]} onChange={setLang} />
       </Group>
     </div>

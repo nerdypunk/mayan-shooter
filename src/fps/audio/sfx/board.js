@@ -16,13 +16,15 @@ const words = {
   use:"Activación|Activate",ready:"Listo|Ready",pickup:"Recoger|Pickup",weapon:"Arma|Weapon",health:"Salud|Health",ammo:"Munición|Ammo",
   lock:"Cierre|Lock",wave:"Oleada|Wave",clear:"Apertura|Release",victory:"Victoria|Victory",ui:"Menú|Menu",move:"Selección|Move",
   press:"Confirmar|Confirm",ambient:"Ambiente|Ambient",wind:"Viento|Wind",night:"Selva nocturna|Jungle at night",
+  bullet:"Bala|Bullet",whiz:"Roce|Near miss",ricochet:"Rebote|Ricochet",bone:"Hueso|Bone",
+  shell:"Casquillo|Shell",brass:"Latón|Brass",hull:"Cartucho|Hull",
   xp:"XP|XP",crush:"Aplastamiento|Crush",chain:"Cadena|Chain",rampage:"Masacre|Rampage",
 };
 const word = key => words[key]?.split("|")[Number(en())] ?? key[0].toUpperCase() + key.slice(1);
 const groups = {weapons:[], combat:[], body:[], world:[], events:[]};
 for (const key of originals) {
-  const name = /^(jaguar|serpiente|eclipse|dry)/.test(key) ? "weapons"
-    : /^(melee|finisher|tool|hit|explosion)/.test(key) ? "combat"
+  const name = /^(jaguar|serpiente|eclipse|dry|shell)/.test(key) ? "weapons"
+    : /^(melee|finisher|tool|hit|bullet|explosion)/.test(key) ? "combat"
     : key.startsWith("player.") ? "body"
     : key.startsWith("ambient.") ? "world"
     : /^(arena|pickup|victory|ui)/.test(key) ? "events" : key.split(".")[0];

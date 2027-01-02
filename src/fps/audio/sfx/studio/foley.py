@@ -4,7 +4,6 @@ from acoustics import (
     add,
     air,
     blank,
-    blast,
     bolt,
     burst,
     clock,
@@ -21,20 +20,9 @@ from acoustics import (
 )
 
 LEVELS = {
-    "hit.stone": -21,
-    "hit.earth": -25,
-    "hit.grass": -25,
-    "hit.wood": -21,
-    "hit.armor": -18,
-    "hit.flesh": -18,
-    "hit.bone": -18,
-    "hit.enemy": -19,
-    "hit.kill": -14,
-    "hit.weak": -16,
     "xp.crush": -22,
     "xp.chain": -19,
     "xp.rampage": -17,
-    "explosion": -9,
     "player.step.stone": -31,
     "player.step.earth": -31,
     "player.step.grass": -31,
@@ -45,6 +33,7 @@ LEVELS = {
     "player.mantle": -22,
     "player.hurt": -15,
     "player.armor": -15,
+    "player.blow": -12,
     "player.death": -11,
     "player.heart": -21,
     "melee.swing": -20,
@@ -81,45 +70,13 @@ def fracture(out, at, scale, gain):
         add(out, at + delay, strike("stone", root * u(1.2, 3.3), 0.14), gain * u(0.24, 0.62))
 
 
-def rubble(out, at, span, count, gain):
-    for delay in u(0, span, count):
-        freq = u(210, 1400)
-        gap = u(0.039, 0.138)
-        level = gain * (1 - 0.68 * delay / span) * u(0.37, 1)
-        for bounce in range(3):
-            add(out, at + delay, strike("stone", freq, 0.38), level)
-            delay += gap
-            gap *= 0.57
-            level *= 0.43
-
-
 def impact(material):
     out = blank(0.55)
-    if material == "stone":
-        add(out, 0, strike("stone", u(490, 720), 0.58), 1.25)
-        add(out, 0.001, burst(0.09, 850, 3300, 0.014), 1.51)
-        add(out, 0.004, strike("stone", u(141, 195)), 0.85)
-        add(out, 0.008, burst(0.19, 181, 1370, 0.028), 0.64)
-        grit(out, 0.012, 0.14, 26, 340, 2900, 0.56)
-        rubble(out, 0.065, 0.24, 7, 0.31)
-    elif material in ("earth", "grass"):
+    if material == "earth":
         add(out, 0, burst(0.23, 74, 420, 0.035), 1.16)
         add(out, 0.003, burst(0.15, 260, 2300, 0.022), 0.66)
         grit(out, 0.006, 0.15, 58, 360, 4900, 0.51)
         grit(out, 0.05, 0.29, 41, 1360, 6700, 0.24)
-        if material == "grass":
-            add(out, 0.001, burst(0.173, 1850, 8400, 0.031), 0.68)
-            grit(out, 0.038, 0.219, 61, 1950, 10000, 0.37)
-    elif material == "wood":
-        add(out, 0, strike("wood", u(112, 159), 1.22), 1.22)
-        fracture(out, 0.003, 0.67, 0.77)
-        for d in u(0.022, 0.107, 12):
-            add(out, d, strike("wood", u(247, 957), 0.27), 0.69 * np.exp(-d * 14))
-        grit(out, 0.021, 0.18, 36, 730, 3300, 0.54)
-    elif material == "bone":
-        fracture(out, 0, 1, 1.12)
-        fracture(out, u(0.033, 0.052), 1.46, 0.57)
-        grit(out, 0.014, 0.097, 25, 790, 2640, 0.58)
     elif material == "armor":
         add(out, 0, strike("iron", u(139, 202), 0.51), 1.17)
         add(out, 0.003, burst(0.09, 230, 1800, 0.012), 0.86)
@@ -132,22 +89,6 @@ def impact(material):
         spray(out, 0.004, 0.107, 34, 0.69)
         spray(out, 0.068, 0.27, 16, 0.24)
     return out
-
-
-def bullet(material):
-    out = impact(material)
-    if material == "flesh":
-        add(out, 0.002, burst(0.18, 54, 172, 0.046), 1.53)
-        for d in u(0.014, 0.102, 9):
-            add(out, d, burst(0.052, 170, 710, 0.008), 0.66)
-            spray(out, d, 0.017, 9, 1.16)
-        spray(out, 0.113, 0.183, 32, 0.59)
-    elif material == "armor":
-        add(out, 0, strike("iron", u(490, 655), 0.23), 1.33)
-        add(out, 0.004, burst(0.083, 1100, 3200, 0.019), 1.45)
-        for d in [0.019, 0.046, 0.063]:
-            add(out, d, strike("iron", u(245, 380), 0.22), 0.65)
-    return room(out, "plaza", 0.043 if material == "bone" else 0.15)
 
 
 def step(surface):
@@ -219,33 +160,17 @@ def player(action):
     elif action == "armor":
         add(out, 0, impact("armor"))
         add(out, 0.009, piston(83, 0.068), 1.77)
+    elif action == "blow":
+        add(out, 0, piston(u(41, 48), 0.115, 2.9), 2.7)
+        add(out, 0.002, burst(0.31, 47, 210, 0.062, 0.002), 1.9)
+        add(out, 0.001, strike("hide", u(62, 84), 1.6), 1.1)
+        add(out, 0.006, burst(0.1, 190, 1150, 0.016), 0.85)
+        add(out, 0.06, burst(0.62, 52, 330, 0.15, 0.04), 0.5)
     elif action == "heart":
         for d, f, a in [(0, u(52, 63), 1), (u(0.131, 0.176), u(67, 82), 0.68)]:
             add(out, d, piston(f, 0.042, 0.54), a)
             add(out, d, burst(0.13, 52, 179, 0.026, 0.005), 0.46 * a)
     return out
-
-
-def crunch(name):
-    out = blank(0.38)
-    kill = name == "hit.kill"
-    weak = name == "hit.weak"
-    add(out, 0, burst(0.12, 160, 640, 0.017), 1.15)
-    add(out, 0.001, burst(0.064, 580, 3600, 0.005), 1.06)
-    add(out, 0.002, strike("hide", u(75, 114), 1.05), 1.39)
-    add(out, 0.004, piston(u(48, 59) if kill else u(73, 93), 0.043 if kill else 0.024, 2.37), 2.14)
-    for d in u(0.004, 0.041 if kill else 0.023, 6 if kill else 3):
-        add(out, d, strike("wood", u(128, 347), 0.24), u(0.41, 0.91))
-        add(out, d, burst(0.038, 450, 2600, 0.004), 0.71)
-    if weak:
-        add(out, 0.034, burst(0.063, 280, 2170, 0.009), 0.97)
-        add(out, 0.035, strike("hide", 143, 0.61), 1.35)
-    if kill:
-        fracture(out, 0.031, 1.37, 1.27)
-        add(out, 0.072, burst(0.137, 64, 212, 0.031), 1.54)
-        add(out, 0.075, strike("hide", 108, 0.86), 1.32)
-        grit(out, 0.069, 0.077, 21, 310, 1870, 0.81)
-    return room(out, "court", 0.125)[: int(RATE * (0.24 if kill else 0.155))]
 
 
 def xp(action):
@@ -269,25 +194,10 @@ def foley(name):
         return room(step(name.split(".")[-1]), "plaza", 0.085)
     if name.startswith("player."):
         return room(player(name.split(".")[1]), "plaza", 0.093)
-    if name.startswith("hit.") and name[4:] in ("stone", "earth", "grass", "wood", "flesh", "armor", "bone"):
-        return bullet(name[4:])
     out = blank(2)
-    if name == "explosion":
-        add(out, 0, burst(0.064, 1410, 6770, 0.009, 0.0001), 4.3)
-        blast(out, 0, 1.14, 1.31)
-        blast(out, u(0.009, 0.016), u(0.61, 0.72), 1.63)
-        add(out, 0.017, burst(0.34, 221, 1430, 0.057), 1.51)
-        add(out, 0.032, burst(1.83, 34, 124, 0.29, 0.018), 1.97)
-        for d in [0.085, 0.149, 0.26]:
-            add(out, d, burst(0.41, 90, 690, 0.067), 1.41 * np.exp(-5 * d))
-        grit(out, 0.083, 0.53, 92, 390, 6100, 1.13)
-        rubble(out, 0.17, 1.31, 38, 0.68)
-        return room(out, "court", 0.37)
     if name.startswith("xp."):
         return xp(name[3:])
-    if name.startswith("hit."):
-        return crunch(name)
-    elif name == "melee.swing":
+    if name == "melee.swing":
         add(out, 0, swipe(0.18, u(1.51, 1.79)))
         add(out, 0.045, swipe(0.205, 0.57), 1.33)
         add(out, 0.076, burst(0.14, 89, 271, 0.034, 0.008), 0.83)

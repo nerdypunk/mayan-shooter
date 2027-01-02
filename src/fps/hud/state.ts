@@ -10,8 +10,6 @@ import { enemies } from "../enemies/enemies";
 import { player } from "../player/player";
 import { isBoss } from "./bosses";
 
-/** At or under this much health the screen and the heartbeat warn. */
-export const LOW_HEALTH = 25;
 
 /** "hud" = the fight HUD as if playing, with the game standing still (the HUD lab). */
 export type Screen = Phase | "hud";

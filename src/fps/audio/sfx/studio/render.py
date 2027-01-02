@@ -7,10 +7,10 @@ from zlib import crc32
 
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 import foley
+import guns
 import numpy as np
 import soundfile as sf
 from acoustics import RATE, band, rng
-from arsenal import LEVELS, weapon
 from bestiary import KINDS, creature, cues
 from ringing import scan
 
@@ -27,11 +27,10 @@ def rms50(x):
 
 def master(x, db, name):
     loop = name.startswith("ambient.") and name != "ambient.thunder"
-    gun = name.endswith(".fire") and not loop
     near = name.split(".")[0] in KINDS or name.endswith(".windup")
-    x = band(x, 27, 11200 if gun or near else 6400)
-    x += (0.35 if gun else 0.15 if near else 0.72) * band(x, 42, 736)
-    if not near and name.startswith(("hit.", "xp.", "pickup.", "ui.", "arena.", "tool.ready")):
+    x = band(x, 27, 11200 if near else 6400)
+    x += (0.15 if near else 0.72) * band(x, 42, 736)
+    if not near and name.startswith(("xp.", "pickup.", "ui.", "arena.", "tool.ready")):
         x = band(x, 31, 2180)
     if loop:
         fade = np.linspace(0, np.pi / 2, RATE)
@@ -42,7 +41,7 @@ def master(x, db, name):
         x = x[: max(RATE // 10, last + 2200)]
         x[:14] *= np.linspace(0, 1, 14)
         x[-2000:] *= np.linspace(1, 0, 2000)
-        if name in ("hit.enemy", "hit.kill", "hit.weak") or name.startswith("xp."):
+        if name.startswith("xp."):
             x[-2000:] *= np.linspace(1, 0, 2000) ** 2
     x = np.tanh(x * (0.51 if db >= -14 else 0.29) / rms50(x))
     x *= 10 ** (db / 20) / rms50(x)
@@ -52,21 +51,22 @@ def master(x, db, name):
 def render(task):
     name, take, db = task
     stem = f"{name}-{take}"
+    if name in guns.LEVELS:
+        return save(stem, guns.takes(name)[take - 1], 0.45 if name.endswith((".fire", "explosion")) else 0.6)
     rng.bit_generator.state = np.random.default_rng(crc32(stem.encode())).bit_generator.state
-    if name in LEVELS:
-        x = weapon(name)
-    elif name in foley.LEVELS:
+    if name in foley.LEVELS:
         x = foley.foley(name)
     elif name in world.LEVELS:
         x = world.world(name)
     else:
         x = creature(*name.split(".", 1))
-    y = master(x, db, name)
+    save(stem, master(x, db, name), 0.56 if name.startswith("ambient.") else 0.36)
+
+
+def save(stem, y, compression):
     dest = BANK / (stem + ".ogg")
     stream = BytesIO()
-    sf.write(
-        stream, y, RATE, format="OGG", subtype="VORBIS", compression_level=0.56 if name.startswith("ambient.") else 0.36
-    )
+    sf.write(stream, y, RATE, format="OGG", subtype="VORBIS", compression_level=compression)
     stream.seek(0)
     if dest.exists() and np.array_equal(sf.read(dest)[0], sf.read(stream)[0]):
         return
@@ -74,8 +74,10 @@ def render(task):
 
 
 def jobs():
-    for name, db in {**LEVELS, **foley.LEVELS, **world.LEVELS}.items():
-        yield name, db, {"serpiente.fire": 8, "jaguar.fire": 6, "jaguar.switch": 6}.get(name, 4)
+    for name, (db, n) in guns.LEVELS.items():
+        yield name, db, n
+    for name, db in {**foley.LEVELS, **world.LEVELS}.items():
+        yield name, db, 4
     for name, db in cues():
         yield name, db, 4
 
